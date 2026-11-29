@@ -211,7 +211,8 @@
     "confirm_decline_body": "Declining will pass this opportunity to another worker. Proceed?",
     "accepted_success": "Job successfully accepted! Please report to site on time.",
     "declined_success": "Job has been declined.",
-    "applied_success": "Application submitted successfully! Poster will review."
+    "applied_success": "Application submitted successfully! Poster will review.",
+    "apply_button": "Apply"
   },
   "worker_map": {
     "title": "Nearby Jobs Map",

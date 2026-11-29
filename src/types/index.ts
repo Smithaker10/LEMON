@@ -64,6 +64,10 @@ export interface WorkerProfile {
   rating: number; // e.g. 4.9
   languages: Language[];
   isShortlisted?: boolean;
+  approvalStatus?: 'approved' | 'pending_approval'; // Admin approval status
+  activationMethod?: 'referral' | 'paid_50' | 'pending';
+  referralCount?: number; // Target 4 referrals to unlock or pay ₹50
+  paymentScreenshotUrl?: string; // If paid ₹50
 }
 
 export type JobStatus = 'upcoming' | 'assigned' | 'accepted' | 'declined' | 'completed' | 'cancelled';
@@ -127,6 +131,7 @@ export interface Job {
   voiceDescriptionUrl?: string;
   groupChatId?: string;
   workerRoles?: WorkerRoleSlot[];  // Per-role wage breakdown
+  attendanceQrCode?: string; // Secret attendance verification QR token for this job
   
   // 10-minute timer for group acceptance
   acceptanceTimerStartedAt?: string; // ISO string

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   ArrowLeft, MapPin, Calendar, Clock, Users, IndianRupee, 
-  CheckCircle2, Clock3, AlertCircle, ShieldCheck, FileText, Phone, MessageSquare
+  CheckCircle2, Clock3, AlertCircle, ShieldCheck, FileText, Phone, MessageSquare, QrCode
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Job } from '../../types';
@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { OpenStreetMap } from '../../components/map/OpenStreetMap';
 import { useAppStore } from '../../store/useAppStore';
 import { GroupChatModal } from '../../components/jobs/GroupChatModal';
+import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
 
 interface PosterJobDetailScreenProps {
   job: Job;
@@ -22,6 +23,7 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
   const { t } = useTranslation();
   const { workers } = useAppStore();
   const [chatOpen, setChatOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   return (
     <div className="space-y-5 pb-20">
@@ -213,18 +215,29 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
           </p>
         )}
 
-        {job.assignedWorkers.length > 0 && (
-          <div className="pt-2">
+        <div className="pt-2 flex flex-col sm:flex-row gap-2">
+          <Button
+            variant="primary"
+            size="lg"
+            className="flex-1"
+            onClick={() => setQrOpen(true)}
+            leftIcon={<QrCode className="w-5 h-5 text-accent" />}
+          >
+            હાજરી QR કોડ (Show Attendance QR)
+          </Button>
+
+          {job.assignedWorkers.length > 0 && (
             <Button
-              variant="primary"
+              variant="secondary"
               size="lg"
+              className="flex-1"
               onClick={() => setChatOpen(true)}
-              leftIcon={<MessageSquare className="w-5 h-5 text-accent" />}
+              leftIcon={<MessageSquare className="w-5 h-5 text-primary" />}
             >
-              Open Temporary Group Chat ({job.assignedWorkers.length + 1} People)
+              ગ્રુપ ચેટ ({job.assignedWorkers.length + 1})
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Activity Timeline */}
@@ -250,6 +263,13 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
         job={job}
         isOpen={chatOpen}
         onClose={() => setChatOpen(false)}
+      />
+
+      {/* Attendance QR Modal */}
+      <JobAttendanceQrModal
+        job={job}
+        isOpen={qrOpen}
+        onClose={() => setQrOpen(false)}
       />
     </div>
   );

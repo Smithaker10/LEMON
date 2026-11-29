@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Briefcase, Calendar, Clock, MapPin, Users, Copy, 
-  Trash2, XCircle, Eye, AlertCircle, CheckCircle2, ChevronRight 
+  Trash2, XCircle, Eye, AlertCircle, CheckCircle2, ChevronRight, QrCode 
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
 import { formatDateToIso, matchesJobDate } from '../../utils/dateUtils';
+import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
 
 interface PosterJobsScreenProps {
   onViewJobDetail: (job: Job) => void;
@@ -23,6 +24,7 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
   const [selectedDate, setSelectedDate] = useState<string>('all');
   const [selectedJobForDelete, setSelectedJobForDelete] = useState<Job | null>(null);
   const [selectedJobForCancel, setSelectedJobForCancel] = useState<Job | null>(null);
+  const [selectedJobForQr, setSelectedJobForQr] = useState<Job | null>(null);
 
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
 
@@ -283,14 +285,24 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
                     </button>
                   </div>
 
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => onViewJobDetail(job)}
-                    rightIcon={<ChevronRight className="w-4 h-4" />}
-                  >
-                    {t('poster_jobs.btn_manage')}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="md"
+                      onClick={() => setSelectedJobForQr(job)}
+                      leftIcon={<QrCode className="w-3.5 h-3.5 text-primary" />}
+                    >
+                      હાજરી QR
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() => onViewJobDetail(job)}
+                      rightIcon={<ChevronRight className="w-4 h-4" />}
+                    >
+                      {t('poster_jobs.btn_manage')}
+                    </Button>
+                  </div>
                 </div>
               </div>
             );
@@ -351,6 +363,13 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
           {t('poster_jobs.delete_dialog_message')}
         </p>
       </Dialog>
+
+      {/* Attendance QR Code Modal */}
+      <JobAttendanceQrModal
+        job={selectedJobForQr}
+        isOpen={Boolean(selectedJobForQr)}
+        onClose={() => setSelectedJobForQr(null)}
+      />
     </div>
   );
 };

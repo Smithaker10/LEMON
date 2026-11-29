@@ -109,6 +109,8 @@ interface AppState {
   approveJobPayment: (jobId: string) => void;
   cancelJobByAdmin: (jobId: string, reason?: string) => void;
   verifyPoster: (posterId: string) => void;
+  approveWorker: (workerId: string) => void;
+  submitWorkerActivation: (method: 'referral' | 'paid_50', screenshotUrl?: string) => void;
   addDispute: (dispute: Omit<DisputeRecord, 'id' | 'createdAt'>) => void;
 }
 
@@ -275,10 +277,40 @@ export const useAppStore = create<AppState>()(
       },
 
       completeOnboarding: (newProfile) => {
-        set({
-          profile: newProfile,
-          isOnboarded: true,
-          activeTab: 'home'
+        const profileWithApproval: WorkerProfile = {
+          ...newProfile,
+          approvalStatus: newProfile.approvalStatus || 'pending_approval'
+        };
+        set((state) => {
+          const existingIdx = state.workers.findIndex(w => w.id === profileWithApproval.id);
+          const updatedWorkers = existingIdx >= 0
+            ? state.workers.map((w, i) => i === existingIdx ? profileWithApproval : w)
+            : [profileWithApproval, ...state.workers];
+          return {
+            profile: profileWithApproval,
+            workers: updatedWorkers,
+            isOnboarded: true,
+            activeTab: 'home'
+          };
+        });
+      },
+
+      submitWorkerActivation: (method: 'referral' | 'paid_50', screenshotUrl?: string) => {
+        set((state) => {
+          const updatedProfile: WorkerProfile = {
+            ...state.profile,
+            activationMethod: method,
+            paymentScreenshotUrl: screenshotUrl || state.profile.paymentScreenshotUrl,
+            approvalStatus: 'pending_approval'
+          };
+          const existingIdx = state.workers.findIndex(w => w.id === updatedProfile.id);
+          const updatedWorkers = existingIdx >= 0
+            ? state.workers.map((w, i) => i === existingIdx ? updatedProfile : w)
+            : [updatedProfile, ...state.workers];
+          return {
+            profile: updatedProfile,
+            workers: updatedWorkers
+          };
         });
       },
 
@@ -643,6 +675,17 @@ export const useAppStore = create<AppState>()(
       verifyPoster: (posterId: string) => {
         set((state) => ({
           posters: state.posters.map((p) => p.id === posterId ? { ...p, verified: !p.verified } : p)
+        }));
+      },
+
+      approveWorker: (workerId: string) => {
+        set((state) => ({
+          workers: state.workers.map((w) =>
+            w.id === workerId ? { ...w, approvalStatus: 'approved' as const } : w
+          ),
+          profile: state.profile.id === workerId
+            ? { ...state.profile, approvalStatus: 'approved' as const }
+            : state.profile
         }));
       },
 

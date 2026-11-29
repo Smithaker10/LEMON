@@ -4,7 +4,7 @@ import { Phone, ArrowRight, ShieldCheck, CheckCircle2, RotateCcw, Camera, X, Ref
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
-import { sendOtp, verifyOtpCode, getStoredOtp } from '../services/otpService';
+import { sendOtp, verifyOtpCode } from '../services/otpService';
 
 type AuthStep = 'phone' | 'otp' | 'photo';
 
@@ -17,7 +17,6 @@ export const AuthScreen: React.FC = () => {
   const [otpCode, setOtpCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
-  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
 
   // Camera state
   const [cameraActive, setCameraActive] = useState(false);
@@ -39,18 +38,10 @@ export const AuthScreen: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const result = await sendOtp(cleanPhone);
+      await sendOtp(cleanPhone);
       login(cleanPhone);
       setStep('otp');
-
-      // Show dev hint if SNS fails (local fallback OTP)
-      const hint = getStoredOtp(cleanPhone);
-      if (hint) {
-        setDevOtpHint(hint);
-        showToast(`OTP મોકલ્યો (Dev hint: ${hint})`, 'info');
-      } else {
-        showToast('OTP SMS મોકલ્યો', 'success');
-      }
+      showToast('OTP મોકલ્યો (OTP sent via SMS)', 'success');
 
       // Start 30s resend timer
       setResendTimer(30);
@@ -81,7 +72,6 @@ export const AuthScreen: React.FC = () => {
 
     if (isValid) {
       showToast('✓ OTP verified! હવે ફોટો લો', 'success');
-      setDevOtpHint(null);
       setStep('photo');
     } else {
       showToast('ખોટો OTP. ફરી પ્રયાસ કરો.', 'error');
@@ -265,11 +255,6 @@ export const AuthScreen: React.FC = () => {
                   className="w-full text-center py-4 rounded-2xl bg-gray-50 border-2 border-primary text-3xl font-heading tracking-[0.5em] text-primary focus:bg-white focus:outline-none"
                   autoFocus
                 />
-                {devOtpHint && (
-                  <p className="text-xs text-center text-emerald-700 font-bold mt-2 bg-emerald-50 rounded-xl py-1">
-                    💡 Dev Mode OTP: <strong>{devOtpHint}</strong>
-                  </p>
-                )}
               </div>
 
               <Button

@@ -21,6 +21,7 @@ export const AdminDashboardScreen: React.FC = () => {
     approveJobPayment, 
     cancelJobByAdmin, 
     verifyPoster,
+    approveWorker,
     setPortal,
     showToast 
   } = useAppStore();
@@ -28,6 +29,7 @@ export const AdminDashboardScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes'>('payments');
   const [searchTerm, setSearchTerm] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'paid' | 'cancelled'>('all');
+  const [workerFilter, setWorkerFilter] = useState<'all' | 'pending' | 'approved'>('all');
   
   // Screenshot modal preview
   const [previewScreenshotUrl, setPreviewScreenshotUrl] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export const AdminDashboardScreen: React.FC = () => {
   // Summary Metrics
   const totalPendingPayments = jobs.filter(j => j.paymentStatus === 'pending_verification' || (j.paymentStatus === 'pending' && !j.adminApproved)).length;
   const totalApprovedPayments = jobs.filter(j => j.paymentStatus === 'paid' && j.adminApproved !== false).length;
+  const totalPendingWorkers = workers.filter(w => w.approvalStatus === 'pending_approval').length;
   const totalRevenue = jobs
     .filter(j => j.paymentStatus === 'paid')
     .reduce((sum, j) => sum + (j.platformPostingFee || (j.workersRequired * 20)), 0);
@@ -205,7 +208,14 @@ export const AdminDashboardScreen: React.FC = () => {
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>શ્રમિકો / Employees ({workers.length})</span>
+            <span className="flex items-center gap-1.5">
+              <span>શ્રમિકો / Employees ({workers.length})</span>
+              {totalPendingWorkers > 0 && (
+                <span className="bg-amber-400 text-primary text-[10px] font-black px-1.5 py-0.2 rounded-full">
+                  {totalPendingWorkers} New
+                </span>
+              )}
+            </span>
           </button>
 
           <button
@@ -503,63 +513,180 @@ export const AdminDashboardScreen: React.FC = () => {
 
         {/* Tab 3: Employees / Workers */}
         {activeTab === 'employees' && (
-          <div className="space-y-3">
-            <h3 className="font-heading text-lg font-bold text-primary">
-              તમામ નોંધાયેલ શ્રમિકો / Employees ({workers.length})
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {workers.map((worker: WorkerProfile) => (
-                <div
-                  key={worker.id}
-                  className="bg-white p-5 rounded-3xl border border-gray-200 shadow-2xs space-y-3"
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-heading text-lg font-bold text-primary">
+                  શ્રમિક પ્રોફાઇલ અને વેરિફિકેશન ({workers.length})
+                </h3>
+                <p className="text-xs text-gray-500">
+                  રેફરલ્સ અથવા ₹50 ફી ચકાસીને શ્રમિકોને કામ માટે મંજૂર કરો (Admin can approve anytime)
+                </p>
+              </div>
+
+              {/* Sub-filter tabs */}
+              <div className="flex items-center gap-1 bg-white p-1 rounded-2xl border border-gray-200">
+                <button
+                  onClick={() => setWorkerFilter('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    workerFilter === 'all'
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'text-gray-600 hover:text-primary'
+                  }`}
                 >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h4 className="font-heading text-base font-bold text-primary">
-                        {worker.name}
-                      </h4>
-                      <p className="text-xs font-bold text-emerald-700 mt-0.5">
-                        📞 {worker.phone}
-                      </p>
-                      <p className="text-xs text-gray-500">📍 {worker.city}</p>
-                    </div>
+                  બધા ({workers.length})
+                </button>
+                <button
+                  onClick={() => setWorkerFilter('pending')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    workerFilter === 'pending'
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-primary'
+                  }`}
+                >
+                  મંજૂરી બાકી ({totalPendingWorkers})
+                </button>
+                <button
+                  onClick={() => setWorkerFilter('approved')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    workerFilter === 'approved'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-primary'
+                  }`}
+                >
+                  મંજૂર થયેલ ({workers.length - totalPendingWorkers})
+                </button>
+              </div>
+            </div>
 
-                    <div className="text-right">
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-accent/30 text-primary uppercase">
-                        {worker.workUnitType}
-                      </span>
-                      <p className="text-[11px] font-bold text-gray-500 mt-1">
-                        ★ {worker.rating} • {worker.completedJobsCount} જોબ્સ
-                      </p>
-                    </div>
-                  </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {workers
+                .filter((w) => {
+                  if (workerFilter === 'pending') return w.approvalStatus === 'pending_approval';
+                  if (workerFilter === 'approved') return w.approvalStatus !== 'pending_approval';
+                  return true;
+                })
+                .map((worker: WorkerProfile) => {
+                  const isPending = worker.approvalStatus === 'pending_approval';
 
-                  {/* Skills badges */}
-                  <div className="flex flex-wrap gap-1">
-                    {worker.skills.map((skill, i) => (
-                      <span
-                        key={i}
-                        className="text-[10px] font-bold bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs pt-2 border-t border-gray-100">
-                    <span className="font-bold text-gray-600">
-                      હાજરી દર: <strong className="text-primary">{worker.attendanceRate}%</strong>
-                    </span>
-
-                    <a
-                      href={`tel:${worker.phone}`}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors font-bold text-xs flex items-center gap-1"
+                  return (
+                    <div
+                      key={worker.id}
+                      className={`bg-white p-5 rounded-3xl border shadow-2xs space-y-3.5 transition-all ${
+                        isPending ? 'border-amber-300 ring-2 ring-amber-100' : 'border-gray-200'
+                      }`}
                     >
-                      <Phone className="w-3.5 h-3.5" /> Call Worker
-                    </a>
-                  </div>
-                </div>
-              ))}
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-heading text-base font-bold text-primary">
+                              {worker.name}
+                            </h4>
+                            {isPending ? (
+                              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-amber-600" /> પેન્ડિંગ (Pending)
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" /> મંજૂર (Approved)
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-bold text-emerald-700 mt-0.5">
+                            📞 {worker.phone}
+                          </p>
+                          <p className="text-xs text-gray-500">📍 {worker.city}</p>
+                        </div>
+
+                        <div className="text-right">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-accent/30 text-primary uppercase">
+                            {worker.workUnitType}
+                          </span>
+                          <p className="text-[11px] font-bold text-gray-500 mt-1">
+                            ★ {worker.rating} • {worker.completedJobsCount} જોબ્સ
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Verification Status Details Box */}
+                      <div className="p-3 bg-gray-50 rounded-2xl border border-gray-100 text-xs space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-gray-600">નોંધણી પદ્ધતિ (Method):</span>
+                          {worker.activationMethod === 'referral' ? (
+                            <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                              👥 રેફરલ: {worker.referralCount || 0} / ૪ મિત્રો
+                            </span>
+                          ) : worker.activationMethod === 'paid_50' ? (
+                            <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                              💳 ₹50 ઓનલાઇન ફી
+                            </span>
+                          ) : (
+                            <span className="font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded">
+                              સામાન્ય નોંધણી
+                            </span>
+                          )}
+                        </div>
+
+                        {worker.paymentScreenshotUrl && (
+                          <div className="flex items-center justify-between pt-1 border-t border-gray-200/60">
+                            <span className="text-gray-600 font-semibold">ચુકવણી રસીદ:</span>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewScreenshotUrl(worker.paymentScreenshotUrl!)}
+                              className="text-xs font-bold text-blue-700 hover:text-blue-800 flex items-center gap-1 underline"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>સ્ક્રીનશોટ જુઓ (View Receipt)</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Skills badges */}
+                      <div className="flex flex-wrap gap-1">
+                        {worker.skills.map((skill, i) => (
+                          <span
+                            key={i}
+                            className="text-[10px] font-bold bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+
+                      {/* Actions footer */}
+                      <div className="flex items-center justify-between text-xs pt-2 border-t border-gray-100 flex-wrap gap-2">
+                        <a
+                          href={`tel:${worker.phone}`}
+                          className="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 transition-colors font-bold text-xs flex items-center gap-1"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-emerald-600" /> Call
+                        </a>
+
+                        <div className="flex items-center gap-2">
+                          {isPending ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                approveWorker(worker.id);
+                                showToast(`શ્રમિક ${worker.name} ની પ્રોફાઇલ સફળતાપૂર્વક મંજૂર કરવામાં આવી!`, 'success');
+                              }}
+                              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>મંજૂર કરો (Approve Worker)</span>
+                            </button>
+                          ) : (
+                            <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                              <span>મંજૂર થયેલ છે</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
             </div>
           </div>
         )}

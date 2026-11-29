@@ -11,6 +11,7 @@ import {
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
+import { LocationPicker } from '../../components/ui/LocationPicker';
 import { RequestedUnitType, WorkerRoleSlot } from '../../types';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
@@ -52,6 +53,7 @@ export const PosterCreateJobScreen: React.FC = () => {
   // ── Step 1: Job basics ─────────────────────────────────────────────────
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
+  const [mapCoords, setMapCoords] = useState<{ lat: number; lng: number }>({ lat: 23.0225, lng: 72.5714 });
   const [unitTypes, setUnitTypes] = useState<RequestedUnitType[]>(['any']);
   const [transportProvided, setTransportProvided] = useState<boolean>(true);
 
@@ -163,6 +165,11 @@ export const PosterCreateJobScreen: React.FC = () => {
       adminApproved: false,
       workerRoles: workerSlots,
       location: location || 'Location TBD',
+      mapCoords: {
+        lat: mapCoords.lat,
+        lng: mapCoords.lng,
+        address: location || 'Ahmedabad, Gujarat'
+      },
       targetDate: targetDate,
       date: formatFriendlyDate(targetDate),
     });
@@ -235,19 +242,19 @@ export const PosterCreateJobScreen: React.FC = () => {
                   />
                 </div>
 
-                {/* Location */}
+                {/* Location with Google Maps Autocomplete & Drop Pin */}
                 <div>
-                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5 block">📍 Location</label>
-                  <div className="relative">
-                    <MapPin className="absolute left-3 top-3.5 w-4 h-4 text-gray-400" />
-                    <input
-                      type="text"
-                      value={location}
-                      onChange={e => setLocation(e.target.value)}
-                      placeholder="e.g. Bopal, Ahmedabad"
-                      className="w-full pl-9 pr-4 py-3 rounded-2xl bg-gray-50 border-2 border-gray-200 focus:border-primary focus:bg-white font-semibold text-primary outline-none"
-                    />
-                  </div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5 block">
+                    📍 સાઇટનું સરનામું (Job Location) *
+                  </label>
+                  <LocationPicker
+                    initialAddress={location}
+                    initialCoords={mapCoords}
+                    onLocationSelect={(addr, c) => {
+                      setLocation(addr);
+                      setMapCoords(c);
+                    }}
+                  />
                 </div>
 
                 {/* Transport */}

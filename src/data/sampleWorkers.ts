@@ -18,7 +18,8 @@ export const SAMPLE_WORKERS: WorkerProfile[] = [
     completedJobsCount: 46,
     joinedDate: 'જાન્યુઆરી ૨૦૨૪',
     rating: 4.9,
-    languages: ['gu', 'hi']
+    languages: ['gu', 'hi'],
+    approvalStatus: 'approved'
   },
   {
     id: 'worker-102',
@@ -37,7 +38,8 @@ export const SAMPLE_WORKERS: WorkerProfile[] = [
     completedJobsCount: 72,
     joinedDate: 'નવેમ્બર ૨૦૨૩',
     rating: 4.8,
-    languages: ['gu', 'hi', 'en']
+    languages: ['gu', 'hi', 'en'],
+    approvalStatus: 'approved'
   },
   {
     id: 'worker-103',
@@ -56,7 +58,8 @@ export const SAMPLE_WORKERS: WorkerProfile[] = [
     completedJobsCount: 54,
     joinedDate: 'ફેબ્રુઆરી ૨૦૨૪',
     rating: 5.0,
-    languages: ['gu', 'hi']
+    languages: ['gu', 'hi'],
+    approvalStatus: 'approved'
   },
   {
     id: 'worker-104',
@@ -75,7 +78,10 @@ export const SAMPLE_WORKERS: WorkerProfile[] = [
     completedJobsCount: 61,
     joinedDate: 'ઓક્ટોબર ૨૦૨૩',
     rating: 4.7,
-    languages: ['gu', 'hi']
+    languages: ['gu', 'hi'],
+    approvalStatus: 'pending_approval',
+    activationMethod: 'referral',
+    referralCount: 2
   },
   {
     id: 'worker-105',
@@ -94,7 +100,10 @@ export const SAMPLE_WORKERS: WorkerProfile[] = [
     completedJobsCount: 31,
     joinedDate: 'માર્ચ ૨૦૨૪',
     rating: 4.8,
-    languages: ['gu', 'hi']
+    languages: ['gu', 'hi'],
+    approvalStatus: 'pending_approval',
+    activationMethod: 'paid_50',
+    paymentScreenshotUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600'
   },
   {
     id: 'worker-106',
@@ -113,7 +122,8 @@ export const SAMPLE_WORKERS: WorkerProfile[] = [
     completedJobsCount: 38,
     joinedDate: 'એપ્રિલ ૨૦૨૪',
     rating: 4.9,
-    languages: ['gu', 'hi']
+    languages: ['gu', 'hi'],
+    approvalStatus: 'approved'
   },
   {
     id: 'worker-107',
@@ -132,6 +142,7 @@ export const SAMPLE_WORKERS: WorkerProfile[] = [
     completedJobsCount: 88,
     joinedDate: 'ઓગસ્ટ ૨૦૨૩',
     rating: 4.9,
-    languages: ['gu', 'hi']
+    languages: ['gu', 'hi'],
+    approvalStatus: 'approved'
   }
 ];

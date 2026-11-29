@@ -258,6 +258,26 @@ export const WorkerMapHome: React.FC = () => {
               compact={true}
             />
           </div>
+
+          {/* Pending Approval Notice Banner */}
+          {profile.approvalStatus === 'pending_approval' && (
+            <div className="pointer-events-auto bg-amber-500 text-white rounded-2xl shadow-lg px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 border border-amber-600">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 shrink-0 text-amber-100" />
+                <div>
+                  <p className="leading-tight">પ્રોફાઇલ એડમિન ચકાસણી હેઠળ છે</p>
+                  <p className="text-[10px] text-amber-100 font-normal">
+                    {profile.activationMethod === 'referral' 
+                      ? `રેફરલ: ${profile.referralCount || 0}/4 (એડમિન મંજૂરી બાકી)` 
+                      : '₹50 ચુકવણી પ્રાપ્ત થઈ (એડમિન મંજૂરી બાકી)'}
+                  </p>
+                </div>
+              </div>
+              <span className="bg-amber-600/80 px-2 py-0.5 rounded-lg text-[10px] uppercase tracking-wider shrink-0">
+                પેન્ડિંગ
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

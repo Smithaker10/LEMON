@@ -11,6 +11,7 @@ interface OpenStreetMapProps {
   selectedJobId?: string;
   onSelectWorker?: (worker: WorkerProfile) => void;
   onSelectJob?: (job: Job) => void;
+  onMapMove?: (newCenter: [number, number]) => void;
   className?: string;
   height?: string;
   fullScreen?: boolean;
@@ -25,6 +26,7 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
   selectedJobId,
   onSelectWorker,
   onSelectJob,
+  onMapMove,
   className = '',
   height = '400px',
   fullScreen = false
@@ -46,6 +48,13 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19
       }).addTo(map);
+
+      if (onMapMove) {
+        map.on('moveend', () => {
+          const c = map.getCenter();
+          onMapMove([c.lat, c.lng]);
+        });
+      }
 
       markersLayerRef.current = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
