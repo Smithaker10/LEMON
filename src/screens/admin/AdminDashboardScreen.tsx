@@ -3,7 +3,7 @@ import {
   ShieldCheck, AlertTriangle, Users, Building2, Briefcase, 
   IndianRupee, Check, X, Eye, Phone, Mail, Search,
   Filter, CheckCircle2, XCircle, ArrowLeft, ExternalLink,
-  Clock, AlertOctagon, RefreshCw
+  Clock, AlertOctagon, RefreshCw, QrCode
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
@@ -101,6 +101,14 @@ export const AdminDashboardScreen: React.FC = () => {
 
           <div className="flex items-center gap-2">
             <button
+              onClick={() => { window.location.hash = '#download'; }}
+              className="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-dark text-xs font-black text-primary transition-colors flex items-center gap-1.5 shadow-xs"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>QR & Download Page</span>
+            </button>
+
+            <button
               onClick={() => setPortal('worker')}
               className="px-3 py-1.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-xs font-bold text-gray-200 transition-colors flex items-center gap-1.5"
             >
@@ -165,6 +173,38 @@ export const AdminDashboardScreen: React.FC = () => {
               </span>
               <span className="text-xs text-gray-500 font-semibold">શ્રમિકો</span>
             </div>
+          </div>
+        </div>
+
+        {/* App Version Broadcast & In-App Updates Card */}
+        <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-4 rounded-3xl border border-gray-700 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-accent text-primary flex items-center justify-center font-bold text-lg shrink-0">
+              📲
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h4 className="font-heading text-sm font-bold text-white">
+                  App Version Broadcast & In-App Updates
+                </h4>
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  Live v1.0.0
+                </span>
+              </div>
+              <p className="text-xs text-gray-300 mt-0.5">
+                GitHub પર કોડ પુશ કરી version.json અપડેટ કરતાં તમામ યૂઝર્સના ફોનમાં સીધું "Update LEMON App" નું પોપઅપ જશે.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              onClick={() => { window.location.hash = '#download'; }}
+              className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-accent text-primary text-xs font-black flex items-center justify-center gap-1.5 hover:bg-accent-dark transition-all shadow-xs"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>વેબસાઇટ & QR કોડ જુઓ</span>
+            </button>
           </div>
         </div>
 

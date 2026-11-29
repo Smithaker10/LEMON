@@ -31,6 +31,9 @@ import { PosterAnalyticsScreen } from './screens/poster/PosterAnalyticsScreen';
 import { PosterProfileScreen } from './screens/poster/PosterProfileScreen';
 import { PosterRoleSelectModal } from './screens/poster/PosterRoleSelectModal';
 import { AdminDashboardScreen } from './screens/admin/AdminDashboardScreen';
+import { DownloadLandingPage } from './screens/DownloadLandingPage';
+import { AppUpdateModal } from './components/ui/AppUpdateModal';
+import { fetchLatestVersion, isNewerVersion, RemoteVersionInfo, CURRENT_APP_VERSION } from './services/appUpdateService';
 
 export const App: React.FC = () => {
   const { 
@@ -51,6 +54,42 @@ export const App: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedPosterJob, setSelectedPosterJob] = useState<Job | null>(null);
   const [posterRoleModalOpen, setPosterRoleModalOpen] = useState(false);
+  const [showDownloadPage, setShowDownloadPage] = useState(
+    typeof window !== 'undefined' && (window.location.hash === '#download' || window.location.pathname === '/download')
+  );
+  const [updateInfo, setUpdateInfo] = useState<RemoteVersionInfo | null>(null);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
+
+  React.useEffect(() => {
+    const handleHash = () => {
+      setShowDownloadPage(window.location.hash === '#download' || window.location.pathname === '/download');
+    };
+    window.addEventListener('hashchange', handleHash);
+
+    // Automatic version check against remote version.json
+    fetchLatestVersion().then((info) => {
+      if (info && isNewerVersion(info.version, CURRENT_APP_VERSION)) {
+        setUpdateInfo(info);
+        setShowUpdateModal(true);
+      }
+    });
+
+    return () => window.removeEventListener('hashchange', handleHash);
+  }, []);
+
+  // Public Download & QR Landing Page
+  if (showDownloadPage) {
+    return (
+      <DownloadLandingPage
+        onBackToApp={() => {
+          if (typeof window !== 'undefined') {
+            window.location.hash = '';
+          }
+          setShowDownloadPage(false);
+        }}
+      />
+    );
+  }
 
   // 1. Authentication Flow
   if (!isAuthenticated) {
@@ -58,6 +97,11 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <AuthScreen />
         <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
       </div>
     );
   }
@@ -68,6 +112,11 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <LanguageSelectScreen />
         <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
       </div>
     );
   }
@@ -79,6 +128,11 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <RoleSelectionScreen />
         <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
       </div>
     );
   }
@@ -88,6 +142,11 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <OnboardingScreen />
         <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
       </div>
     );
   }
@@ -98,6 +157,11 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-gray-100 text-primary">
         <AdminDashboardScreen />
         <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
       </div>
     );
   }
@@ -134,6 +198,11 @@ export const App: React.FC = () => {
 
         {/* Global Toast */}
         <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
       </PosterLayout>
     );
   }
@@ -155,6 +224,11 @@ export const App: React.FC = () => {
           onClose={() => setCheckInModalJob(null)}
         />
         <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
       </div>
     );
   }
@@ -196,6 +270,11 @@ export const App: React.FC = () => {
 
       {/* Global Toast */}
       <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
     </div>
   );
 };

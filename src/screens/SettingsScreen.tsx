@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   Globe, Bell, Shield, LogOut, ArrowLeft, Download, 
-  Volume2, Info, ChevronRight, Check
+  Volume2, Info, ChevronRight, Check, QrCode, RefreshCw, Sparkles
 } from 'lucide-react';
+import { fetchLatestVersion, isNewerVersion, CURRENT_APP_VERSION } from '../services/appUpdateService';
 import { useAppStore } from '../store/useAppStore';
 import { Language } from '../types';
 import { Button } from '../components/ui/Button';
@@ -30,7 +31,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
   };
 
   const handleInstallApp = () => {
-    alert('તમારા બ્રાઉઝર મેનૂ (⋮) માંથી "Add to Home screen" પસંદ કરો.');
+    window.location.hash = '#download';
+  };
+
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    showToast('અપડેટ તપાસી રહ્યું છે...', 'info');
+    try {
+      const info = await fetchLatestVersion();
+      if (info && isNewerVersion(info.version, CURRENT_APP_VERSION)) {
+        showToast(`નવું વર્ઝન v${info.version} ઉપલબ્ધ છે!`, 'success');
+        // trigger modal by dispatching hash or reload
+        window.location.hash = '#download';
+      } else {
+        showToast(`તમારી પાસે લેટેસ્ટ વર્ઝન v${CURRENT_APP_VERSION} છે.`, 'success');
+      }
+    } catch (e) {
+      showToast('અપડેટ તપાસવામાં નિષ્ફળતા. કૃપા કરીને ફરી પ્રયાસ કરો.', 'error');
+    } finally {
+      setCheckingUpdate(false);
+    }
   };
 
   const handleConfirmLogout = () => {
