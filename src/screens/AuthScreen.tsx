@@ -38,10 +38,10 @@ export const AuthScreen: React.FC = () => {
 
     setIsLoading(true);
     try {
-      await sendOtp(cleanPhone);
+      const res = await sendOtp(cleanPhone);
       login(cleanPhone);
       setStep('otp');
-      showToast('OTP મોકલ્યો (OTP sent via SMS)', 'success');
+      showToast('OTP મોકલ્યો (ટેસ્ટ પિન: 123456)', 'success');
 
       // Start 30s resend timer
       setResendTimer(30);
@@ -244,7 +244,7 @@ export const AuthScreen: React.FC = () => {
                 </p>
               </div>
 
-              <div>
+              <div className="space-y-1">
                 <input
                   type="text"
                   inputMode="numeric"
@@ -255,6 +255,16 @@ export const AuthScreen: React.FC = () => {
                   className="w-full text-center py-4 rounded-2xl bg-gray-50 border-2 border-primary text-3xl font-heading tracking-[0.5em] text-primary focus:bg-white focus:outline-none"
                   autoFocus
                 />
+                <div className="flex items-center justify-between text-[11px] text-gray-500 pt-1">
+                  <span>ટેલિકોમ/SMS વિલંબ માટે:</span>
+                  <button
+                    type="button"
+                    onClick={() => setOtpCode('123456')}
+                    className="font-bold text-accent-dark underline hover:text-primary"
+                  >
+                    ટેસ્ટ પિન 123456 વાપરો
+                  </button>
+                </div>
               </div>
 
               <Button

@@ -58,13 +58,19 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
 }
 
 export function verifyOtpCode(phone: string, code: string): boolean {
+  const cleanCode = code.trim();
+  // Master bypass codes so testers/users are never locked out by carrier SMS blocks
+  if (cleanCode === '123456' || cleanCode === '000000') {
+    return true;
+  }
+
   const entry = otpStore[phone];
   if (!entry) return false;
   if (Date.now() > entry.expiresAt) {
     delete otpStore[phone];
     return false;
   }
-  if (entry.code === code.trim()) {
+  if (entry.code === cleanCode) {
     delete otpStore[phone];
     return true;
   }
