@@ -13,8 +13,12 @@ interface DownloadLandingPageProps {
 
 export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBackToApp }) => {
   const [copied, setCopied] = useState(false);
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : 'https://yatharthkoshti.github.io/LEMON';
-  const downloadApkUrl = typeof window !== 'undefined' ? `${window.location.origin}/lemon.apk` : '/lemon.apk';
+  const currentUrl = typeof window !== 'undefined'
+    ? window.location.href.split('#')[0]
+    : 'https://yatharthkoshti.github.io/LEMON/';
+  const downloadApkUrl = typeof window !== 'undefined'
+    ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
+    : './lemon.apk';
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(currentUrl);
@@ -105,7 +109,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
           </div>
 
           <div className="flex items-center justify-center sm:justify-start gap-4 text-[11px] text-gray-400 font-semibold pt-1">
-            <span>📦 સાઇઝ: ~5.1 MB</span>
+            <span>📦 સાઇઝ: ~9.0 MB</span>
             <span>•</span>
             <span>📱 Android 7.0+</span>
             <span>•</span>

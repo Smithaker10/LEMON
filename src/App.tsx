@@ -54,15 +54,24 @@ export const App: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedPosterJob, setSelectedPosterJob] = useState<Job | null>(null);
   const [posterRoleModalOpen, setPosterRoleModalOpen] = useState(false);
+  const isGitHubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
   const [showDownloadPage, setShowDownloadPage] = useState(
-    typeof window !== 'undefined' && (window.location.hash === '#download' || window.location.pathname === '/download')
+    typeof window !== 'undefined' && (
+      isGitHubPages ||
+      window.location.hash === '#download' ||
+      window.location.pathname === '/download'
+    )
   );
   const [updateInfo, setUpdateInfo] = useState<RemoteVersionInfo | null>(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
 
   React.useEffect(() => {
     const handleHash = () => {
-      setShowDownloadPage(window.location.hash === '#download' || window.location.pathname === '/download');
+      setShowDownloadPage(
+        (isGitHubPages && window.location.hash !== '#app') ||
+        window.location.hash === '#download' ||
+        window.location.pathname === '/download'
+      );
     };
     window.addEventListener('hashchange', handleHash);
 
@@ -75,13 +84,13 @@ export const App: React.FC = () => {
     });
 
     return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
+  }, [isGitHubPages]);
 
   // Public Download & QR Landing Page
   if (showDownloadPage) {
     return (
       <DownloadLandingPage
-        onBackToApp={() => {
+        onBackToApp={isGitHubPages ? undefined : () => {
           if (typeof window !== 'undefined') {
             window.location.hash = '';
           }

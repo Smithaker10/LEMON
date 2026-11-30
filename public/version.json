@@ -6,7 +6,7 @@
   "titleGu": "લેમન એપ નવું વર્ઝન ઉપલબ્ધ છે!",
   "releaseNotes": "• Live site pin-drop & address autocomplete\n• Confidential Attendance QR code scanner\n• Worker verification: 4 referrals or ₹50 fee\n• Instant admin approval control desk",
   "releaseNotesGu": "• નકશા પર પિન ડ્રોપ અને અમદાવાદ સરનામાં ઓટો-કમ્પ્લીટ\n• સાઇટ હાજરી માટે સુરક્ષિત QR કોડ સ્કેનર\n• શ્રમિક વેરિફિકેશન: ૪ રેફરલ અથવા ₹૫૦ ફી\n• એડમિન કંટ્રોલ સેન્ટર અને લાઇવ મંજૂરી",
-  "apkUrl": "https://github.com/yatharthkoshti/LEMON/raw/main/public/lemon.apk",
-  "websiteUrl": "https://github.com/yatharthkoshti/LEMON",
+  "apkUrl": "https://yatharthkoshti.github.io/LEMON/lemon.apk",
+  "websiteUrl": "https://yatharthkoshti.github.io/LEMON/",
   "updatedAt": "2026-11-29"
 }

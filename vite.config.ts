@@ -9,6 +9,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/*.png'],
+      workbox: {
+        navigateFallbackDenylist: [/\.apk$/]
+      },
       manifest: {
         name: 'LEMON - મજૂર ચોક (Worker App)',
         short_name: 'LEMON',

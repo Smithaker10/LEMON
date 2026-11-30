@@ -18,7 +18,10 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   if (!isOpen || !updateInfo) return null;
 
   const handleDownloadUpdate = () => {
-    const downloadUrl = updateInfo.apkUrl || `${window.location.origin}/lemon.apk`;
+    const fallbackUrl = typeof window !== 'undefined'
+      ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
+      : './lemon.apk';
+    const downloadUrl = updateInfo.apkUrl || fallbackUrl;
     window.open(downloadUrl, '_blank');
   };
 
