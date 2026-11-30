@@ -11,7 +11,16 @@ const ADMIN_PASSWORD = 'NG7E2SHL';
 
 export const RoleSelectionScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { setPortal, completeRoleSelection, showToast } = useAppStore();
+  const {
+    setPortal,
+    completeRoleSelection,
+    showToast,
+    pendingReferralCode,
+    creditReferralEnrollment,
+    phone,
+    profile,
+    posterProfile
+  } = useAppStore();
 
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [username, setUsername] = useState('');
@@ -20,6 +29,12 @@ export const RoleSelectionScreen: React.FC = () => {
   const [error, setError] = useState(false);
 
   const handleSelectRole = (role: 'worker' | 'job_poster' | 'admin') => {
+    if ((role === 'worker' || role === 'job_poster') && pendingReferralCode) {
+      const displayName = role === 'worker'
+        ? (profile.name || `Worker (${phone})`)
+        : (posterProfile.companyName || posterProfile.name || `Contractor (${phone})`);
+      creditReferralEnrollment(pendingReferralCode, phone, displayName, role);
+    }
     setPortal(role);
     completeRoleSelection();
   };

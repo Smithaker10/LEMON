@@ -201,3 +201,29 @@ export interface NotificationItem {
 export type NavigationTab = 'home' | 'jobs' | 'map' | 'my_work' | 'notifications' | 'profile';
 
 export type PosterTab = 'overview' | 'create_job' | 'jobs' | 'workers' | 'map' | 'analytics' | 'profile';
+
+export interface ReferralEnrollment {
+  id: string;
+  phone: string;
+  name: string;
+  role: 'worker' | 'job_poster';
+  rewardAmount: number;
+  enrolledAt: string;
+}
+
+export interface ReferralAccount {
+  id: string;
+  code: string;
+  ownerName: string;
+  ownerPhone: string;
+  ownerRole: 'worker' | 'job_poster' | 'admin' | 'partner';
+  source: 'admin_assigned' | 'profile_generated';
+  workersReferred: number;
+  contractorsReferred: number;
+  totalEarned: number;
+  payoutStatus: 'unverified' | 'pending_verification' | 'verified' | 'paid';
+  upiScannerUrl?: string;
+  upiScannerUploadedAt?: string;
+  createdAt: string;
+  enrollments: ReferralEnrollment[];
+}

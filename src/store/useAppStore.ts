@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { 
   Language, WorkerProfile, Job, NotificationItem, NavigationTab, 
-  UserRole, PosterType, PosterProfile, PosterTab, JobAssignment, ChatMessage, DisputeRecord 
+  UserRole, PosterType, PosterProfile, PosterTab, JobAssignment, ChatMessage, DisputeRecord,
+  ReferralAccount, ReferralEnrollment
 } from '../types';
 import { INITIAL_JOBS, INITIAL_NOTIFICATIONS } from '../data/sampleJobs';
 import { SAMPLE_WORKERS } from '../data/sampleWorkers';
@@ -112,6 +113,17 @@ interface AppState {
   approveWorker: (workerId: string) => void;
   submitWorkerActivation: (method: 'referral' | 'paid_50', screenshotUrl?: string) => void;
   addDispute: (dispute: Omit<DisputeRecord, 'id' | 'createdAt'>) => void;
+
+  // Referral System
+  referralAccounts: ReferralAccount[];
+  pendingReferralCode: string | null;
+  setPendingReferralCode: (code: string | null) => void;
+  generateMyReferralCode: (ownerName: string, ownerPhone: string, ownerRole: 'worker' | 'job_poster') => string;
+  adminAddReferralPerson: (data: { ownerName: string; ownerPhone: string; ownerRole: 'worker' | 'job_poster' | 'partner'; customCode?: string }) => { success: boolean; code?: string; error?: string };
+  creditReferralEnrollment: (code: string, enrolledPhone: string, enrolledName: string, role: 'worker' | 'job_poster') => void;
+  uploadReferralUpiScanner: (code: string, scannerUrl: string) => void;
+  verifyReferralPayout: (code: string, status: 'verified' | 'paid' | 'unverified') => void;
+  enterAdminViaCode: (phone: string) => void;
 }
 
 
@@ -169,9 +181,30 @@ const DEFAULT_POSTER: PosterProfile = {
   totalSpent: 0
 };
 
+const generateUniqueCode = (existingCodes: string[]): string => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  let attempts = 0;
+  do {
+    let suffix = '';
+    for (let i = 0; i < 4; i++) {
+      suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    code = `LEM${suffix}`;
+    attempts++;
+  } while (
+    (existingCodes.includes(code) || code === '123456' || code === '240715') &&
+    attempts < 50
+  );
+  return code;
+};
+
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
+      referralAccounts: [],
+      pendingReferralCode: null,
+      setPendingReferralCode: (code) => set({ pendingReferralCode: code }),
       currentPortal: 'worker',
       setPortal: (portal) => set({ currentPortal: portal }),
       hasSelectedRole: false,
@@ -698,6 +731,140 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ disputes: [newDispute, ...state.disputes] }));
       },
 
+      generateMyReferralCode: (ownerName: string, ownerPhone: string, ownerRole: 'worker' | 'job_poster') => {
+        const state = get();
+        const cleanPhone = ownerPhone.replace(/\D/g, '');
+        const existing = state.referralAccounts.find(
+          (r) => r.ownerPhone.replace(/\D/g, '') === cleanPhone && cleanPhone.length > 0
+        );
+        if (existing) return existing.code;
+
+        const existingCodes = state.referralAccounts.map((r) => r.code.toUpperCase());
+        const newCode = generateUniqueCode(existingCodes);
+        const newAccount: ReferralAccount = {
+          id: `ref-${Date.now()}`,
+          code: newCode,
+          ownerName: ownerName || 'LEMON User',
+          ownerPhone: cleanPhone || ownerPhone,
+          ownerRole,
+          source: 'profile_generated',
+          workersReferred: 0,
+          contractorsReferred: 0,
+          totalEarned: 0,
+          payoutStatus: 'unverified',
+          createdAt: new Date().toISOString(),
+          enrollments: []
+        };
+        set((s) => ({ referralAccounts: [newAccount, ...s.referralAccounts] }));
+        return newCode;
+      },
+
+      adminAddReferralPerson: ({ ownerName, ownerPhone, ownerRole, customCode }) => {
+        const state = get();
+        const existingCodes = state.referralAccounts.map((r) => r.code.toUpperCase());
+        const normalizedCustom = customCode?.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+        if (normalizedCustom) {
+          if (normalizedCustom === '123456' || normalizedCustom === '240715') {
+            return { success: false, error: '123456 અને 240715 સિસ્ટમ કોડ છે. કૃપા કરીને બીજો કોડ પસંદ કરો.' };
+          }
+          if (existingCodes.includes(normalizedCustom)) {
+            return { success: false, error: 'આ રેફરલ કોડ પહેલેથી જ અસ્તિત્વમાં છે.' };
+          }
+        }
+
+        const code = normalizedCustom || generateUniqueCode(existingCodes);
+        const newAccount: ReferralAccount = {
+          id: `ref-${Date.now()}`,
+          code,
+          ownerName: ownerName.trim(),
+          ownerPhone: ownerPhone.trim().replace(/\D/g, ''),
+          ownerRole,
+          source: 'admin_assigned',
+          workersReferred: 0,
+          contractorsReferred: 0,
+          totalEarned: 0,
+          payoutStatus: 'unverified',
+          createdAt: new Date().toISOString(),
+          enrollments: []
+        };
+        set((s) => ({ referralAccounts: [newAccount, ...s.referralAccounts] }));
+        return { success: true, code };
+      },
+
+      creditReferralEnrollment: (code: string, enrolledPhone: string, enrolledName: string, role: 'worker' | 'job_poster') => {
+        const cleanCode = code.trim().toUpperCase();
+        if (!cleanCode || cleanCode === '123456' || cleanCode === '240715') {
+          set({ pendingReferralCode: null });
+          return;
+        }
+        const cleanPhone = enrolledPhone.replace(/\D/g, '');
+        const rewardAmount = role === 'worker' ? 20 : 100;
+
+        set((state) => {
+          const updated = state.referralAccounts.map((acc) => {
+            if (acc.code.toUpperCase() !== cleanCode) return acc;
+            // Avoid self-referral or duplicate credit for same phone
+            if (acc.ownerPhone.replace(/\D/g, '') === cleanPhone && cleanPhone.length > 0) return acc;
+            if (acc.enrollments.some((e) => e.phone.replace(/\D/g, '') === cleanPhone && cleanPhone.length > 0)) {
+              return acc;
+            }
+            const enrollment: ReferralEnrollment = {
+              id: `enr-${Date.now()}`,
+              phone: cleanPhone || enrolledPhone,
+              name: enrolledName || 'New Member',
+              role,
+              rewardAmount,
+              enrolledAt: new Date().toISOString()
+            };
+            return {
+              ...acc,
+              workersReferred: acc.workersReferred + (role === 'worker' ? 1 : 0),
+              contractorsReferred: acc.contractorsReferred + (role === 'job_poster' ? 1 : 0),
+              totalEarned: acc.totalEarned + rewardAmount,
+              enrollments: [enrollment, ...acc.enrollments]
+            };
+          });
+          return { referralAccounts: updated, pendingReferralCode: null };
+        });
+      },
+
+      uploadReferralUpiScanner: (code: string, scannerUrl: string) => {
+        const cleanCode = code.trim().toUpperCase();
+        set((state) => ({
+          referralAccounts: state.referralAccounts.map((acc) =>
+            acc.code.toUpperCase() === cleanCode
+              ? {
+                  ...acc,
+                  upiScannerUrl: scannerUrl,
+                  upiScannerUploadedAt: new Date().toISOString(),
+                  payoutStatus: acc.payoutStatus === 'paid' ? 'paid' : 'pending_verification'
+                }
+              : acc
+          )
+        }));
+      },
+
+      verifyReferralPayout: (code: string, status: 'verified' | 'paid' | 'unverified') => {
+        const cleanCode = code.trim().toUpperCase();
+        set((state) => ({
+          referralAccounts: state.referralAccounts.map((acc) =>
+            acc.code.toUpperCase() === cleanCode ? { ...acc, payoutStatus: status } : acc
+          )
+        }));
+      },
+
+      enterAdminViaCode: (phone: string) => {
+        set({
+          phone,
+          isAuthenticated: true,
+          hasSelectedLanguage: true,
+          hasSelectedRole: true,
+          currentPortal: 'admin',
+          pendingReferralCode: null
+        });
+      },
+
       logout: () => {
         set({
           isAuthenticated: false,
@@ -705,6 +872,7 @@ export const useAppStore = create<AppState>()(
           hasSelectedRole: false,
           isOnboarded: false,
           phone: '',
+          pendingReferralCode: null,
           selectedJobForDetails: null,
           activeTab: 'home',
           posterTab: 'overview',
@@ -732,7 +900,9 @@ export const useAppStore = create<AppState>()(
         speechEnabled: state.speechEnabled,
         chatMessages: state.chatMessages,
         posters: state.posters,
-        disputes: state.disputes
+        disputes: state.disputes,
+        referralAccounts: state.referralAccounts,
+        pendingReferralCode: state.pendingReferralCode
       })
     }
   )

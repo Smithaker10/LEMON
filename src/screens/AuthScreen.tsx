@@ -4,19 +4,25 @@ import { Phone, ArrowRight, ShieldCheck, CheckCircle2, RotateCcw, Camera, X, Ref
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
-import { sendOtp, verifyOtpCode } from '../services/otpService';
 
 type AuthStep = 'phone' | 'otp' | 'photo';
 
 export const AuthScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { login, showToast, updateProfile, verifyOtp } = useAppStore();
+  const {
+    login,
+    showToast,
+    updateProfile,
+    verifyOtp,
+    referralAccounts,
+    setPendingReferralCode,
+    enterAdminViaCode
+  } = useAppStore();
 
   const [step, setStep] = useState<AuthStep>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [resendTimer, setResendTimer] = useState(0);
 
   // Camera state
   const [cameraActive, setCameraActive] = useState(false);
@@ -26,7 +32,7 @@ export const AuthScreen: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  // ── OTP FLOW ──────────────────────────────────────────────────────────────
+  // ── REFERRAL / ACCESS CODE FLOW ──────────────────────────────────────────
 
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -36,51 +42,48 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    setIsLoading(true);
-    try {
-      const res = await sendOtp(cleanPhone);
-      login(cleanPhone);
-      setStep('otp');
-      showToast('OTP મોકલ્યો (ટેસ્ટ પિન: 123456)', 'success');
-
-      // Start 30s resend timer
-      setResendTimer(30);
-      const interval = setInterval(() => {
-        setResendTimer(prev => {
-          if (prev <= 1) { clearInterval(interval); return 0; }
-          return prev - 1;
-        });
-      }, 1000);
-    } catch (err) {
-      showToast('OTP મોકલવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો', 'error');
-    } finally {
-      setIsLoading(false);
-    }
+    login(cleanPhone);
+    setStep('otp');
+    showToast('હવે રેફરલ કોડ દાખલ કરો (અથવા 123456 વાપરો)', 'info');
   };
 
   const handleVerifyOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const cleanPhone = phoneNumber.trim().replace(/\D/g, '');
-    if (otpCode.length < 6) {
-      showToast('6 અંકનો OTP દાખલ કરો', 'error');
+    const cleanCode = otpCode.trim().toUpperCase();
+
+    if (cleanCode.length < 4) {
+      showToast('કૃપા કરીને માન્ય રેફરલ કોડ દાખલ કરો (અથવા 123456)', 'error');
       return;
     }
 
-    setIsLoading(true);
-    const isValid = verifyOtpCode(cleanPhone, otpCode);
-    setIsLoading(false);
+    // 1. Admin access code
+    if (cleanCode === '240715') {
+      enterAdminViaCode(cleanPhone);
+      showToast('👑 Admin Access Granted!', 'success');
+      return;
+    }
 
-    if (isValid) {
-      showToast('✓ OTP verified! હવે ફોટો લો', 'success');
+    // 2. Default universal referral code
+    if (cleanCode === '123456') {
+      setPendingReferralCode(null);
+      showToast('✓ કોડ માન્ય! હવે ફોટો લો', 'success');
+      setStep('photo');
+      return;
+    }
+
+    // 3. Unique user-generated or admin-assigned referral code
+    const matchedReferral = referralAccounts.find(
+      (r) => r.code.toUpperCase() === cleanCode
+    );
+
+    if (matchedReferral) {
+      setPendingReferralCode(matchedReferral.code);
+      showToast(`✓ રેફરલ કોડ (${matchedReferral.code}) માન્ય! હવે ફોટો લો`, 'success');
       setStep('photo');
     } else {
-      showToast('ખોટો OTP. ફરી પ્રયાસ કરો.', 'error');
+      showToast('અમાન્ય રેફરલ કોડ. માન્ય કોડ અથવા 123456 દાખલ કરો.', 'error');
     }
-  };
-
-  const handleResend = async () => {
-    setOtpCode('');
-    await handleSendOtp();
   };
 
   // ── CAMERA FLOW ───────────────────────────────────────────────────────────
@@ -222,12 +225,12 @@ export const AuthScreen: React.FC = () => {
                 isLoading={isLoading}
                 rightIcon={<ArrowRight className="w-6 h-6" />}
               >
-                OTP મોકલો (Send OTP)
+                આગળ વધો (Continue)
               </Button>
             </motion.form>
           )}
 
-          {/* ── STEP 2: OTP ── */}
+          {/* ── STEP 2: Referral Code / Access Code ── */}
           {step === 'otp' && (
             <motion.form
               key="otp"
@@ -238,31 +241,30 @@ export const AuthScreen: React.FC = () => {
               className="space-y-6"
             >
               <div>
-                <h2 className="text-2xl font-extrabold text-primary">{t('auth.otp_title')}</h2>
+                <h2 className="text-2xl font-extrabold text-primary">રેફરલ કોડ દાખલ કરો</h2>
                 <p className="text-sm font-semibold text-secondary mt-1">
-                  {t('auth.otp_sent_to')} <span className="font-extrabold text-primary">+91 {phoneNumber}</span>
+                  <span className="font-extrabold text-primary">+91 {phoneNumber}</span> — એપમાં પ્રવેશવા માટે તમારો રેફરલ કોડ દાખલ કરો
                 </p>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <input
                   type="text"
-                  inputMode="numeric"
-                  maxLength={6}
+                  maxLength={12}
                   value={otpCode}
-                  onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="● ● ● ● ● ●"
-                  className="w-full text-center py-4 rounded-2xl bg-gray-50 border-2 border-primary text-3xl font-heading tracking-[0.5em] text-primary focus:bg-white focus:outline-none"
+                  onChange={e => setOtpCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  placeholder="123456"
+                  className="w-full text-center py-4 rounded-2xl bg-gray-50 border-2 border-primary text-3xl font-heading tracking-[0.25em] text-primary focus:bg-white focus:outline-none uppercase"
                   autoFocus
                 />
-                <div className="flex items-center justify-between text-[11px] text-gray-500 pt-1">
-                  <span>ટેલિકોમ/SMS વિલંબ માટે:</span>
+                <div className="flex items-center justify-between text-xs text-gray-600 pt-1 bg-amber-50/70 px-3 py-2 rounded-xl border border-amber-200">
+                  <span>રેફરલ કોડ ના હોય તો:</span>
                   <button
                     type="button"
                     onClick={() => setOtpCode('123456')}
-                    className="font-bold text-accent-dark underline hover:text-primary"
+                    className="font-extrabold text-primary underline hover:text-accent-dark"
                   >
-                    ટેસ્ટ પિન 123456 વાપરો
+                    123456 વાપરો (Default Code)
                   </button>
                 </div>
               </div>
@@ -272,20 +274,13 @@ export const AuthScreen: React.FC = () => {
                 isLoading={isLoading}
                 rightIcon={<CheckCircle2 className="w-6 h-6 text-accent" />}
               >
-                {t('auth.verify_otp')}
+                એપમાં પ્રવેશ કરો (Enter App)
               </Button>
 
               <div className="flex items-center justify-between pt-2">
                 <button type="button" onClick={() => setStep('phone')}
                   className="text-xs font-bold text-secondary hover:text-primary underline">
                   નંબર બદલો (Change Number)
-                </button>
-                <button type="button"
-                  onClick={handleResend}
-                  disabled={resendTimer > 0}
-                  className="text-xs font-bold text-primary flex items-center gap-1 hover:underline disabled:opacity-40">
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  {resendTimer > 0 ? `ફરી મોકલો (${resendTimer}s)` : t('auth.resend_otp')}
                 </button>
               </div>
             </motion.form>

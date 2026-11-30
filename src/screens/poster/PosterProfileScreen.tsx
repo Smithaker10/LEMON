@@ -4,6 +4,7 @@ import { Building2, Mail, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check } fro
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
+import { ReferralProfileSection } from '../../components/ui/ReferralProfileSection';
 
 interface PosterProfileScreenProps {
   onOpenRoleModal: () => void;
@@ -11,7 +12,7 @@ interface PosterProfileScreenProps {
 
 export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpenRoleModal }) => {
   const { t } = useTranslation();
-  const { posterProfile, updatePosterProfile, logout, showToast } = useAppStore();
+  const { posterProfile, phone, updatePosterProfile, logout, showToast } = useAppStore();
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(posterProfile.name);
@@ -138,6 +139,13 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
           </div>
         )}
       </div>
+
+      {/* Refer & Earn Section */}
+      <ReferralProfileSection
+        ownerName={posterProfile.name || posterProfile.companyName || 'Contractor'}
+        ownerPhone={posterProfile.phone || phone}
+        ownerRole="job_poster"
+      />
 
       {/* Logout button */}
       <div className="pt-2">

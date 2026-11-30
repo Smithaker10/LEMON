@@ -3,7 +3,7 @@ import {
   ShieldCheck, AlertTriangle, Users, Building2, Briefcase, 
   IndianRupee, Check, X, Eye, Phone, Mail, Search,
   Filter, CheckCircle2, XCircle, ArrowLeft, ExternalLink,
-  Clock, AlertOctagon, RefreshCw, QrCode
+  Clock, AlertOctagon, RefreshCw, QrCode, Gift, UserPlus, Copy
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
@@ -22,11 +22,18 @@ export const AdminDashboardScreen: React.FC = () => {
     cancelJobByAdmin, 
     verifyPoster,
     approveWorker,
+    referralAccounts,
+    adminAddReferralPerson,
+    verifyReferralPayout,
     setPortal,
     showToast 
   } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes' | 'referrals'>('payments');
+  const [refName, setRefName] = useState('');
+  const [refPhone, setRefPhone] = useState('');
+  const [refCustomCode, setRefCustomCode] = useState('');
+  const [refRole, setRefRole] = useState<'partner' | 'worker' | 'job_poster'>('partner');
   const [searchTerm, setSearchTerm] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'paid' | 'cancelled'>('all');
   const [workerFilter, setWorkerFilter] = useState<'all' | 'pending' | 'approved'>('all');
@@ -268,6 +275,18 @@ export const AdminDashboardScreen: React.FC = () => {
           >
             <AlertOctagon className="w-4 h-4 text-red-500" />
             <span>ફરિયાદો / Disputes ({disputes.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('referrals')}
+            className={`flex-1 min-w-[160px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'referrals'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-gray-600 hover:text-primary hover:bg-gray-50'
+            }`}
+          >
+            <Gift className="w-4 h-4 text-amber-500" />
+            <span>રેફરલ & કમાણી ({referralAccounts.length})</span>
           </button>
         </div>
 
@@ -788,6 +807,260 @@ export const AdminDashboardScreen: React.FC = () => {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Tab 5: Referral Codes & Payouts */}
+        {activeTab === 'referrals' && (
+          <div className="space-y-5">
+            {/* Summary Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-white p-4 rounded-3xl border border-gray-200 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase text-secondary block">Total Referral Codes</span>
+                <span className="font-heading text-2xl font-black text-primary">{referralAccounts.length}</span>
+              </div>
+              <div className="bg-white p-4 rounded-3xl border border-gray-200 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase text-secondary block">Workers Enrolled (₹20)</span>
+                <span className="font-heading text-2xl font-black text-emerald-700">
+                  {referralAccounts.reduce((s, a) => s + a.workersReferred, 0)}
+                </span>
+              </div>
+              <div className="bg-white p-4 rounded-3xl border border-gray-200 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase text-secondary block">Contractors Enrolled (₹100)</span>
+                <span className="font-heading text-2xl font-black text-blue-700">
+                  {referralAccounts.reduce((s, a) => s + a.contractorsReferred, 0)}
+                </span>
+              </div>
+              <div className="bg-white p-4 rounded-3xl border border-gray-200 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase text-secondary block">Total Referral Earnings</span>
+                <span className="font-heading text-2xl font-black text-amber-700">
+                  ₹{referralAccounts.reduce((s, a) => s + a.totalEarned, 0)}
+                </span>
+              </div>
+            </div>
+
+            {/* Add Person & Assign Referral Code Form */}
+            <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-2xs space-y-4">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-heading text-base font-extrabold text-primary">
+                    નવા વ્યક્તિને રેફરલ કોડ આપો (Add Person & Assign Referral Code)
+                  </h3>
+                  <p className="text-xs text-secondary font-medium">
+                    તેમના દ્વારા જોડાનાર મજૂર દીઠ ₹૨૦ અને કોન્ટ્રાક્ટર દીઠ ₹૧૦૦ મળશે.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-secondary uppercase mb-1">નામ (Name) *</label>
+                  <input
+                    type="text"
+                    value={refName}
+                    onChange={(e) => setRefName(e.target.value)}
+                    placeholder="દા.ત. રાજેશ પટેલ"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-semibold focus:border-primary outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-secondary uppercase mb-1">ફોન નંબર (Phone) *</label>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={refPhone}
+                    onChange={(e) => setRefPhone(e.target.value.replace(/\D/g, ''))}
+                    placeholder="9825012345"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-semibold focus:border-primary outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-secondary uppercase mb-1">પ્રકાર (Role)</label>
+                  <select
+                    value={refRole}
+                    onChange={(e) => setRefRole(e.target.value as 'partner' | 'worker' | 'job_poster')}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-semibold focus:border-primary outline-none"
+                  >
+                    <option value="partner">પાર્ટનર / પ્રમોટર (Partner)</option>
+                    <option value="worker">શ્રમિક (Worker)</option>
+                    <option value="job_poster">કોન્ટ્રાક્ટર (Contractor)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-secondary uppercase mb-1">કસ્ટમ કોડ (Optional)</label>
+                  <input
+                    type="text"
+                    maxLength={12}
+                    value={refCustomCode}
+                    onChange={(e) => setRefCustomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                    placeholder="ખાલી રાખો તો Auto"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-bold uppercase focus:border-primary outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => {
+                    if (!refName.trim() || refPhone.trim().length < 10) {
+                      showToast('કૃપા કરીને નામ અને 10 અંકનો ફોન નંબર દાખલ કરો', 'error');
+                      return;
+                    }
+                    const res = adminAddReferralPerson({
+                      ownerName: refName,
+                      ownerPhone: refPhone,
+                      ownerRole: refRole,
+                      customCode: refCustomCode || undefined
+                    });
+                    if (res.success) {
+                      showToast(`✓ ${refName} ને રેફરલ કોડ ${res.code} આપવામાં આવ્યો!`, 'success');
+                      setRefName('');
+                      setRefPhone('');
+                      setRefCustomCode('');
+                    } else {
+                      showToast(res.error || 'કોડ બનાવવામાં ભૂલ થઈ', 'error');
+                    }
+                  }}
+                >
+                  + રેફરલ કોડ બનાવો (Create & Assign Code)
+                </Button>
+              </div>
+            </div>
+
+            {/* All Referral Codes List */}
+            <div className="space-y-3">
+              <h3 className="font-heading text-base font-extrabold text-primary px-1">
+                તમામ રેફરલ કોડ્સ, જોડાયેલા લોકો અને કમાણી (All Referral Codes & Payouts)
+              </h3>
+
+              {referralAccounts.length === 0 ? (
+                <div className="bg-white rounded-3xl p-8 border border-gray-200 text-center text-sm text-secondary font-semibold">
+                  હજુ સુધી કોઈ રેફરલ કોડ બનેલ નથી. ઉપરથી નવો વ્યક્તિ ઉમેરો અથવા યૂઝર્સ તેમની પ્રોફાઇલમાંથી કોડ બનાવશે.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {referralAccounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="bg-white rounded-3xl p-4 border border-gray-200 shadow-2xs space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-heading text-lg font-black text-primary bg-accent/40 px-2.5 py-0.5 rounded-xl border border-accent">
+                              {acc.code}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(acc.code);
+                                showToast(`કોડ ${acc.code} કોપી થયો!`, 'success');
+                              }}
+                              className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700"
+                              title="Copy code"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                              {acc.source === 'admin_assigned' ? 'Admin Assigned' : 'Profile Generated'}
+                            </span>
+                          </div>
+                          <h4 className="font-bold text-sm text-primary mt-1.5">
+                            {acc.ownerName} • <span className="text-secondary">+91 {acc.ownerPhone}</span>
+                          </h4>
+                        </div>
+
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                            acc.payoutStatus === 'paid'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : acc.payoutStatus === 'verified'
+                              ? 'bg-green-100 text-green-800'
+                              : acc.payoutStatus === 'pending_verification'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-900'
+                          }`}
+                        >
+                          {acc.payoutStatus}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-2 text-center bg-gray-50 p-2.5 rounded-2xl border border-gray-100">
+                        <div>
+                          <span className="text-[10px] font-bold text-secondary block">Workers</span>
+                          <span className="font-heading text-base font-black text-emerald-700">{acc.workersReferred}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-secondary block">Contractors</span>
+                          <span className="font-heading text-base font-black text-blue-700">{acc.contractorsReferred}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-secondary block">Total Joined</span>
+                          <span className="font-heading text-base font-black text-primary">
+                            {acc.workersReferred + acc.contractorsReferred}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-secondary block">Earned</span>
+                          <span className="font-heading text-base font-black text-amber-700">₹{acc.totalEarned}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        {acc.upiScannerUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewScreenshotUrl(acc.upiScannerUrl!)}
+                            className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold flex items-center gap-1.5 border border-blue-200"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View UPI Scanner</span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-amber-700">
+                            ⚠️ UPI સ્કેનર સ્ક્રીનશોટ અપલોડ બાકી
+                          </span>
+                        )}
+
+                        <div className="flex items-center gap-1.5">
+                          {acc.payoutStatus !== 'verified' && acc.payoutStatus !== 'paid' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                verifyReferralPayout(acc.code, 'verified');
+                                showToast(`✓ ${acc.code} નું UPI ચકાસાયું (Verified)!`, 'success');
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Verify</span>
+                            </button>
+                          )}
+                          {acc.payoutStatus !== 'paid' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                verifyReferralPayout(acc.code, 'paid');
+                                showToast(`✓ ${acc.code} ને પેમેન્ટ ચૂકવાયેલ તરીકે માર્ક કર્યું!`, 'success');
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold flex items-center gap-1"
+                            >
+                              <IndianRupee className="w-3.5 h-3.5" />
+                              <span>Mark Paid</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

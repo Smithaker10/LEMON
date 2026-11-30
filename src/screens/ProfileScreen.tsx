@@ -7,6 +7,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { Avatar } from '../components/ui/Avatar';
 import { SpeechButton } from '../components/ui/SpeechButton';
+import { ReferralProfileSection } from '../components/ui/ReferralProfileSection';
 import { SKILLS_CATALOG } from '../data/skillsCatalog';
 
 interface ProfileScreenProps {
@@ -15,7 +16,7 @@ interface ProfileScreenProps {
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) => {
   const { t } = useTranslation();
-  const { profile, language, showToast } = useAppStore();
+  const { profile, phone, language, showToast } = useAppStore();
 
   const getSkillObject = (id: string) => {
     return SKILLS_CATALOG.find((s) => s.id === id);
@@ -214,6 +215,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
           </div>
         </div>
       </div>
+      {/* Refer & Earn Section */}
+      <ReferralProfileSection
+        ownerName={profile.name || 'Worker'}
+        ownerPhone={profile.phone || phone}
+        ownerRole="worker"
+      />
     </div>
   );
 };

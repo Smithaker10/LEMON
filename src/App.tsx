@@ -90,9 +90,9 @@ export const App: React.FC = () => {
   if (showDownloadPage) {
     return (
       <DownloadLandingPage
-        onBackToApp={isGitHubPages ? undefined : () => {
+        onBackToApp={() => {
           if (typeof window !== 'undefined') {
-            window.location.hash = '';
+            window.location.hash = '#app';
           }
           setShowDownloadPage(false);
         }}
