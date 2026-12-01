@@ -45,6 +45,7 @@ export interface WorkerProfile {
   id: string;
   name: string;
   phone: string; // Worker phone is stored in worker profile, but NEVER exposed to job posters
+  aadhaarNumber?: string; // 12-digit Aadhaar number for worker identity verification
   photoUrl: string; // Worker photo is stored, but NEVER exposed to job posters (only initials/avatar badge)
   city: string;
   locationCoords: { lat: number; lng: number };

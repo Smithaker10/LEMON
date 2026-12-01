@@ -218,6 +218,13 @@ export const AuthScreen: React.FC = () => {
                     autoFocus
                   />
                 </div>
+                <p className="mt-2.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+                  📌 નોંધ: આ નંબરનો ઉપયોગ તમને તમારી પ્રાદેશિક ભાષામાં કામ (Jobs) આપવા માટે કરવામાં આવશે.
+                  <br />
+                  <span className="text-[11px] text-amber-800">
+                    (Note: This number will be used to provide jobs in your regional language.)
+                  </span>
+                </p>
               </div>
 
               <Button
