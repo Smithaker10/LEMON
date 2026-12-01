@@ -57,8 +57,8 @@ export const RoleSelectionScreen: React.FC = () => {
         animate={{ opacity: 1, y: 0 }}
         className="text-center mb-6"
       >
-        <div className="w-16 h-16 bg-white rounded-3xl shadow-soft flex items-center justify-center mx-auto mb-3 border border-gray-100">
-          <span className="text-3xl">🍋</span>
+        <div className="w-16 h-16 rounded-3xl overflow-hidden shadow-soft mx-auto mb-3 border border-gray-100">
+          <img src="./logo.jpg" alt="LEMON Logo" className="w-full h-full object-cover" />
         </div>
         <h1 className="text-2xl md:text-3xl font-heading font-bold text-primary mb-1">
           {t('role_selection.title')}

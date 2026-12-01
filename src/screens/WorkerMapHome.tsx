@@ -194,8 +194,8 @@ export const WorkerMapHome: React.FC = () => {
           {/* Top Brand Bar */}
           <div className="flex items-start justify-between gap-2">
             <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-soft px-3 py-2 flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
-                <span className="text-lg">🍋</span>
+              <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0">
+                <img src="./logo.jpg" alt="LEMON" className="w-full h-full object-cover" />
               </div>
               <div>
                 <p className="font-heading text-lg leading-none text-primary">LEMON</p>
