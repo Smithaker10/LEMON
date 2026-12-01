@@ -32,13 +32,21 @@ const COMMON_ROLES = [
   'Karigar (કારીગર)',
   'Mistri (મિસ્ત્રી)',
   'Helper (હેલ્પર)',
-  'Tile Worker (ટાઇલ)',
-  'Plumber (પ્લમ્બર)',
-  'Electrician (ઇ.)',
-  'Painter (પેઇન્ટર)',
   'Driver (ડ્રાઇવર)',
   'Loader (લોડર)',
   'Cleaner (ક્લીનર)',
+  'Custom (અન્ય / કસ્ટમ)',
+];
+
+const KARIGAR_SUBCATEGORIES = [
+  'Tiles Karigar (ટાઇલ્સ)',
+  'Saliya Karigar (સળિયા / Steel)',
+  'Plumber (પ્લમ્બર)',
+  'Electrician (ઇલેક્ટ્રિશિયન)',
+  'Carpenter (સુથાર)',
+  'Painter (પેઇન્ટર)',
+  'Plaster Karigar (પ્લાસ્ટર)',
+  'Custom Karigar (કસ્ટમ)',
 ];
 
 const UPI_ID = 'koshtiyatharth7777-1@okicici';
@@ -46,7 +54,7 @@ const UPI_ID = 'koshtiyatharth7777-1@okicici';
 export const PosterCreateJobScreen: React.FC = () => {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'gu';
-  const { createJob, setPosterTab, showToast } = useAppStore();
+  const { createJob, setPosterTab, showToast, workers, jobs, posterProfile } = useAppStore();
   const { openMenu } = usePosterMenu();
   const [step, setStep] = useState(1);
 
@@ -82,7 +90,31 @@ export const PosterCreateJobScreen: React.FC = () => {
   const [voiceUrl, setVoiceUrl] = useState('');
   const [textDescription, setTextDescription] = useState('');
 
-  // ── Step 4: Payment ────────────────────────────────────────────────────
+  // ── Step 4: Previous Workers Notification & Fill Mode ──────────────────
+  const previousWorkersList = useMemo(() => {
+    const workedIds = new Set<string>();
+    jobs.forEach(j => {
+      if (j.posterId === posterProfile.id || j.status === 'completed' || j.assignedWorkers.length > 0) {
+        j.assignedWorkers.forEach(aw => workedIds.add(aw.workerId));
+      }
+    });
+    const matched = workers.filter(w => workedIds.has(w.id));
+    return matched.length > 0 ? matched : workers.slice(0, 5);
+  }, [workers, jobs, posterProfile.id]);
+
+  const [notifyPreviousWorkers, setNotifyPreviousWorkers] = useState(true);
+  const [selectedPrevWorkerIds, setSelectedPrevWorkerIds] = useState<string[]>(() =>
+    previousWorkersList.map(w => w.id)
+  );
+  const [fillMode, setFillMode] = useState<'previous_only' | 'mixed'>('mixed');
+
+  const togglePrevWorker = (id: string) => {
+    setSelectedPrevWorkerIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  // ── Step 5: Payment ────────────────────────────────────────────────────
   const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState('');
   const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
@@ -151,6 +183,17 @@ export const PosterCreateJobScreen: React.FC = () => {
       return;
     }
 
+    const invitedAssignments = notifyPreviousWorkers
+      ? previousWorkersList
+          .filter(w => selectedPrevWorkerIds.includes(w.id))
+          .map(w => ({
+            workerId: w.id,
+            workerName: w.name,
+            skills: w.skills,
+            status: 'invited' as const,
+          }))
+      : [];
+
     createJob({
       title: title || 'General Labour Required',
       dailyWage: blendedDailyWage,
@@ -158,12 +201,17 @@ export const PosterCreateJobScreen: React.FC = () => {
       requestedUnitTypes: unitTypes.length ? unitTypes : ['any'],
       transportProvided,
       voiceDescriptionUrl: voiceUrl || undefined,
-      description: textDescription || 'Job description not provided.',
+      description: `${textDescription || 'Job description not provided.'}${
+        notifyPreviousWorkers
+          ? ` [${fillMode === 'previous_only' ? 'Only Previous Workers' : 'Mix of Previous & New Workers'}]`
+          : ''
+      }`,
       paymentStatus: 'pending_verification',
       paymentScreenshotUrl,
       platformPostingFee,
       adminApproved: false,
       workerRoles: workerSlots,
+      assignedWorkers: invitedAssignments,
       location: location || 'Location TBD',
       mapCoords: {
         lat: mapCoords.lat,
@@ -174,11 +222,16 @@ export const PosterCreateJobScreen: React.FC = () => {
       date: formatFriendlyDate(targetDate),
     });
 
-    showToast(`✓ Job posted! Admin reviewing ₹${platformPostingFee} payment.`, 'success');
+    showToast(
+      notifyPreviousWorkers && invitedAssignments.length > 0
+        ? `✓ Job posted! ${invitedAssignments.length} જૂના શ્રમિકોને નોટિફિકેશન મોકલાયું.`
+        : `✓ Job posted! Admin reviewing ₹${platformPostingFee} payment.`,
+      'success'
+    );
     setPosterTab('jobs');
   };
 
-  const TOTAL_STEPS = 4;
+  const TOTAL_STEPS = 5;
 
   return (
     <div className="absolute inset-0 bg-gray-50 z-40 overflow-y-auto pb-28">
@@ -335,16 +388,84 @@ export const PosterCreateJobScreen: React.FC = () => {
                         )}
                       </div>
 
-                      {/* Role selector */}
-                      <div>
-                        <label className="text-xs font-semibold text-gray-400 mb-1 block">Role / Skill</label>
+                      {/* Role selector + Karigar sub-menu + Custom input */}
+                      <div className="space-y-2">
+                        <label className="text-xs font-semibold text-gray-400 block">Role / Skill</label>
                         <select
-                          value={slot.role}
-                          onChange={e => updateSlot(i, { role: e.target.value })}
+                          value={
+                            COMMON_ROLES.includes(slot.role)
+                              ? slot.role
+                              : KARIGAR_SUBCATEGORIES.includes(slot.role) || slot.role.startsWith('Karigar:')
+                              ? 'Karigar (કારીગર)'
+                              : 'Custom (અન્ય / કસ્ટમ)'
+                          }
+                          onChange={e => {
+                            const val = e.target.value;
+                            if (val === 'Karigar (કારીગર)') {
+                              updateSlot(i, { role: 'Tiles Karigar (ટાઇલ્સ)' });
+                            } else if (val === 'Custom (અન્ય / કસ્ટમ)') {
+                              updateSlot(i, { role: 'Custom:' });
+                            } else {
+                              updateSlot(i, { role: val });
+                            }
+                          }}
                           className="w-full px-3 py-2.5 rounded-xl bg-white border-2 border-gray-200 focus:border-primary font-semibold text-primary outline-none text-sm"
                         >
                           {COMMON_ROLES.map(r => <option key={r}>{r}</option>)}
                         </select>
+
+                        {/* Karigar Sub-categories menu (Tiles, Saliya, etc.) */}
+                        {(KARIGAR_SUBCATEGORIES.includes(slot.role) || slot.role.startsWith('Karigar:')) && (
+                          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-2">
+                            <span className="text-[11px] font-bold text-amber-900 block">
+                              કારીગર પ્રકાર પસંદ કરો (Karigar Category):
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {KARIGAR_SUBCATEGORIES.map(sub => {
+                                const isCustomSub = sub.startsWith('Custom Karigar');
+                                const isSelected = isCustomSub
+                                  ? slot.role.startsWith('Karigar:')
+                                  : slot.role === sub;
+                                return (
+                                  <button
+                                    key={sub}
+                                    type="button"
+                                    onClick={() => updateSlot(i, { role: isCustomSub ? 'Karigar: ' : sub })}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                                      isSelected
+                                        ? 'bg-primary text-white border-primary'
+                                        : 'bg-white text-gray-700 border-gray-200 hover:border-primary'
+                                    }`}
+                                  >
+                                    {sub}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {slot.role.startsWith('Karigar:') && (
+                              <input
+                                type="text"
+                                value={slot.role.replace(/^Karigar:\s*/, '')}
+                                onChange={e => updateSlot(i, { role: `Karigar: ${e.target.value}` })}
+                                placeholder="તમારી કારીગર કેટેગરી લખો (દા.ત. POP, Marble)..."
+                                className="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold text-primary outline-none"
+                              />
+                            )}
+                          </div>
+                        )}
+
+                        {/* Top-level Custom Category input */}
+                        {!COMMON_ROLES.includes(slot.role) &&
+                          !KARIGAR_SUBCATEGORIES.includes(slot.role) &&
+                          !slot.role.startsWith('Karigar:') && (
+                          <input
+                            type="text"
+                            value={slot.role.replace(/^Custom:\s*/, '')}
+                            onChange={e => updateSlot(i, { role: `Custom: ${e.target.value}` })}
+                            placeholder="તમારી કસ્ટમ કેટેગરી લખો (Type custom role)..."
+                            className="w-full px-3 py-2 rounded-xl bg-white border-2 border-primary/40 text-xs font-bold text-primary outline-none"
+                          />
+                        )}
                       </div>
 
                       {/* Count + Wage row */}
@@ -446,8 +567,130 @@ export const PosterCreateJobScreen: React.FC = () => {
             </motion.div>
           )}
 
-          {/* ── STEP 4: Payment ── */}
+          {/* ── STEP 4: Notify Previous Workers & Fill Mode ── */}
           {step === 4 && (
+            <motion.div key="step4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
+              <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-heading font-bold text-xl text-primary">👷 જૂના શ્રમિકોને નોટિફાય કરો</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      તમે પહેલાં સાથે કામ કરેલ ઉપલબ્ધ શ્રમિકોને ({formatFriendlyDate(targetDate)}) સીધું આમંત્રણ મોકલો
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotifyPreviousWorkers(!notifyPreviousWorkers)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      notifyPreviousWorkers ? 'bg-emerald-600 text-white' : 'bg-gray-200 text-gray-600'
+                    }`}
+                  >
+                    {notifyPreviousWorkers ? 'ચાલુ (ON)' : 'બંધ (OFF)'}
+                  </button>
+                </div>
+
+                {notifyPreviousWorkers && (
+                  <>
+                    <div className="flex items-center justify-between text-xs bg-gray-50 px-3 py-2 rounded-xl border border-gray-200">
+                      <span className="font-bold text-primary">
+                        પસંદ કરેલ: {selectedPrevWorkerIds.length} / {previousWorkersList.length} શ્રમિકો
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedPrevWorkerIds(
+                            selectedPrevWorkerIds.length === previousWorkersList.length
+                              ? []
+                              : previousWorkersList.map(w => w.id)
+                          )
+                        }
+                        className="font-extrabold text-primary underline"
+                      >
+                        {selectedPrevWorkerIds.length === previousWorkersList.length ? 'બધા અનચેક કરો' : 'બધા પસંદ કરો (Select All)'}
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {previousWorkersList.map((w) => {
+                        const checked = selectedPrevWorkerIds.includes(w.id);
+                        return (
+                          <label
+                            key={w.id}
+                            className={`flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-all ${
+                              checked ? 'bg-emerald-50/70 border-emerald-400' : 'bg-gray-50 border-gray-200'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => togglePrevWorker(w.id)}
+                                className="w-4 h-4 accent-emerald-600"
+                              />
+                              <div>
+                                <p className="text-sm font-bold text-primary">{w.name}</p>
+                                <p className="text-[11px] font-semibold text-gray-500">
+                                  ID: <span className="font-mono text-primary">{w.id}</span> • ★ {w.rating} • ₹{w.dailyWage}/દિવસ
+                                </p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                              Available
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    {/* Fill Mode Selection */}
+                    <div className="space-y-2 pt-2 border-t border-gray-100">
+                      <label className="text-xs font-bold text-gray-600 uppercase block">
+                        કામ ભરવાનો પ્રકાર (Job Fill Option):
+                      </label>
+                      <div className="grid grid-cols-1 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setFillMode('previous_only')}
+                          className={`p-3 rounded-2xl border-2 text-left transition-all ${
+                            fillMode === 'previous_only'
+                              ? 'border-primary bg-primary/5'
+                              : 'border-gray-200 bg-white'
+                          }`}
+                        >
+                          <p className="text-xs font-extrabold text-primary">
+                            માત્ર જૂના શ્રમિકોથી કામ ભરો (Only Previous Workers)
+                          </p>
+                          <p className="text-[11px] text-gray-500">
+                            માત્ર ઉપર પસંદ કરેલ તમારા વિશ્વાસુ શ્રમિકોને જ કામ આપો.
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setFillMode('mixed')}
+                          className={`p-3 rounded-2xl border-2 text-left transition-all ${
+                            fillMode === 'mixed'
+                              ? 'border-primary bg-primary/5'
+                              : 'border-gray-200 bg-white'
+                          }`}
+                        >
+                          <p className="text-xs font-extrabold text-primary">
+                            જૂના અને નવા બંને શ્રમિકો (Mix of Previous & New Workers)
+                          </p>
+                          <p className="text-[11px] text-gray-500">
+                            પહેલાં જૂના શ્રમિકોને નોટિફાય કરો અને બાકીની જગ્યા નવા શ્રમિકોથી ભરો.
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {/* ── STEP 5: Payment ── */}
+          {step === 5 && (
             <motion.div key="step4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
               <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 space-y-5">
                 <h2 className="font-heading font-bold text-xl text-primary">💳 Platform Fee Payment</h2>
@@ -543,7 +786,7 @@ export const PosterCreateJobScreen: React.FC = () => {
       {/* Bottom Action */}
       <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md p-4 border-t border-gray-100 z-30">
         <div className="max-w-md mx-auto flex gap-3">
-          {step < 4 ? (
+          {step < 5 ? (
             <Button
               variant="primary"
               className="w-full h-14 text-lg font-bold"
@@ -551,7 +794,7 @@ export const PosterCreateJobScreen: React.FC = () => {
               rightIcon={<ArrowRight />}
               disabled={step === 1 && !title.trim()}
             >
-              {step === 3 ? `ચુકવણી કરવા આગળ વધો (Pay ₹${platformPostingFee})` : 'આગળ (Next)'}
+              {step === 4 ? `ચુકવણી કરવા આગળ વધો (Pay ₹${platformPostingFee})` : 'આગળ (Next)'}
             </Button>
           ) : (
             <Button

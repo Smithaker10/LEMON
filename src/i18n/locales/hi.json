@@ -212,7 +212,13 @@
     "accepted_success": "काम सफलतापूर्वक स्वीकार कर लिया गया! समय पर साइट पर पहुँचें।",
     "declined_success": "काम अस्वीकार कर दिया गया है।",
     "applied_success": "आपका आवेदन सफलतापूर्वक भेज दिया गया है!",
-    "apply_button": "आवेदन करें (Apply)"
+    "apply_button": "आवेदन करें (Apply)",
+    "transport_provided": "वाहन सुविधा उपलब्ध",
+    "transport_self": "स्वयं आना होगा",
+    "voice_note": "वॉइस नोट",
+    "job_details": "काम का विवरण",
+    "listen_summary": "सुनें",
+    "assigned_badge": "असाइन किया गया"
   },
   "worker_map": {
     "title": "आसपास के काम का नक्शा",
@@ -240,7 +246,9 @@
     "tab_cancelled": "रद्द हुआ",
     "no_work_in_tab": "इस श्रेणी में कोई काम नहीं है",
     "mark_completed": "काम पूर्ण घोषित करें",
-    "work_completed_toast": "बधाई हो! काम पूर्ण होने की पुष्टि हो गई है।"
+    "work_completed_toast": "बधाई हो! काम पूर्ण होने की पुष्टि हो गई है।",
+    "status_completed": "पूर्ण",
+    "completed_success": "काम सफलतापूर्वक पूरा हुआ!"
   },
   "notifications": {
     "title": "सूचनाएं (Notifications)",
@@ -327,7 +335,8 @@
     "btn_view_map": "नक्शे पर कारीगर देखें",
     "btn_view_jobs": "सभी काम देखें",
     "recent_activity": "हाल की गतिविधि",
-    "nearby_workers_heading": "उपलब्ध नजदीकी कारीगर"
+    "nearby_workers_heading": "उपलब्ध नजदीकी कारीगर",
+    "btn_browse_workers": "कारीगर देखें (Browse Workers)"
   },
   "create_job": {
     "heading": "नया काम पोस्ट करें",
@@ -378,7 +387,20 @@
     "action_delete": "हटाएं",
     "job_duplicated_toast": "काम की प्रतिलिपि बना दी गई है",
     "job_cancelled_toast": "काम रद्द कर दिया गया है",
-    "job_deleted_toast": "काम हटा दिया गया है"
+    "job_deleted_toast": "काम हटा दिया गया है",
+    "btn_duplicate": "डुप्लिकेट",
+    "btn_cancel": "रद्द करें",
+    "btn_manage": "प्रबंधित करें",
+    "no_jobs_title": "अभी कोई काम पोस्ट नहीं हुआ",
+    "no_jobs_desc": "नया काम पोस्ट करने के लिए 'Create Job' दबाएँ।",
+    "cancel_dialog_title": "क्या यह काम रद्द करना है?",
+    "cancel_dialog_confirm": "हाँ, रद्द करें",
+    "cancel_dialog_cancel": "नहीं, रखें",
+    "cancel_dialog_message": "क्या आप वाकई यह काम रद्द करना चाहते हैं?",
+    "delete_dialog_title": "क्या यह काम हटाना है?",
+    "delete_dialog_confirm": "हाँ, हटाएँ",
+    "delete_dialog_cancel": "रद्द करें",
+    "delete_dialog_message": "यह काम स्थायी रूप से हट जाएगा।"
   },
   "poster_workers": {
     "title": "पास के कुशल श्रमिक",
@@ -436,7 +458,11 @@
     "no_nearby_jobs": "पास कोई नौकरी नहीं मिली। ऑनलाइन रहें!",
     "no_work_items": "अभी काम नहीं है। पास की नौकरियों के लिए आवेदन करें!",
     "job_detail_title": "नौकरी विवरण",
-    "back_to_list": "← सूची पर वापस"
+    "back_to_list": "← सूची पर वापस",
+    "active_job_alert": "सक्रिय काम",
+    "acceptance_timer": "स्वीकृति टाइमर",
+    "timer_desc": "समय समाप्त होने से पहले स्वीकार करें",
+    "already_active_job": "आपके पास पहले से एक सक्रिय काम है। पूरा होने के बाद नया काम स्वीकार करें।"
   },
   "map_home_poster": {
     "workers_nearby": "{{count}} पास के कारीगर",
@@ -538,5 +564,19 @@
     "poster_title": "मैं जॉब पोस्टर हूं",
     "poster_desc": "काम दें और कारीगर रखें",
     "continue": "आगे बढ़ें"
+  },
+  "voice_recorder": {
+    "record": "वॉइस रिकॉर्ड करें",
+    "delete": "हटाएं"
+  },
+  "workers": {
+    "attendance": "उपस्थिति"
+  },
+  "unit_type": {
+    "individual": "अकेला व्यक्ति",
+    "group": "समूह",
+    "family": "परिवार",
+    "friends": "दोस्त",
+    "mixed": "कोई भी / मिक्स"
   }
 }

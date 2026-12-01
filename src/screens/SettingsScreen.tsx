@@ -18,11 +18,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
   const { t } = useTranslation();
   const { 
     language, setLanguage, logout, showToast, 
-    speechEnabled, toggleSpeechEnabled, setPortal 
+    speechEnabled, toggleSpeechEnabled, submitDataDeletionRequest, dataDeletionRequests, phone
   } = useAppStore();
 
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [langDialogOpen, setLangDialogOpen] = useState(false);
+  const [deleteDataDialogOpen, setDeleteDataDialogOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+
+  const hasPendingDeletion = dataDeletionRequests.some(
+    (r) => r.phone === phone && r.status === 'pending'
+  );
 
   const handleSelectLang = (lang: Language) => {
     setLanguage(lang);
@@ -135,39 +141,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           </div>
         </div>
 
-        {/* PWA Install Button */}
+        {/* Security & Data Deletion Request */}
         <div
-          onClick={handleInstallApp}
-          className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer transition-colors"
+          onClick={() => setDeleteDataDialogOpen(true)}
+          className="p-4 flex items-center justify-between hover:bg-red-50/40 cursor-pointer transition-colors"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
-              <Download className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-primary">
-                {t('settings.install_app')}
-              </h4>
-              <p className="text-xs text-secondary font-medium">
-                {t('settings.install_desc')}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-5 h-5 text-gray-400" />
-        </div>
-
-        {/* Privacy & Safety */}
-        <div className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer transition-colors">
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center">
               <Shield className="w-5 h-5" />
             </div>
             <div>
               <h4 className="text-sm font-bold text-primary">
-                {t('settings.privacy')}
+                સુરક્ષા અને ડેટા ડિલીટ વિનંતી (Security & Delete My Data)
               </h4>
               <p className="text-xs text-secondary font-medium">
-                તમારો ડેટા સુરક્ષિત અને ગુપ્ત છે
+                {hasPendingDeletion
+                  ? '✓ તમારી ડેટા ડિલીટ કરવાની વિનંતી મોકલાયેલ છે (Pending)'
+                  : 'તમારો તમામ ડેટા ડિલીટ કરવા માટે વિનંતી મોકલો'}
               </p>
             </div>
           </div>
@@ -189,31 +179,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
               </p>
             </div>
           </div>
-          <span className="text-xs font-bold text-gray-400">PWA v1.0</span>
-        </div>
-
-        {/* Admin Control Center Link */}
-        <div
-          onClick={() => {
-            onBack();
-            setPortal('admin');
-          }}
-          className="p-4 flex items-center justify-between hover:bg-yellow-50/50 cursor-pointer transition-colors bg-amber-50/30"
-        >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-gray-900 text-accent flex items-center justify-center font-bold">
-              👑
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-primary">
-                Admin Control Center (સંચાલક ડેશબોર્ડ)
-              </h4>
-              <p className="text-xs text-secondary font-medium">
-                ચુકવણી ચકાસણી, કોન્ટ્રાક્ટર્સ અને જોબ મેનેજમેન્ટ
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-5 h-5 text-gray-400" />
+          <span className="text-xs font-bold text-gray-400">v{CURRENT_APP_VERSION}</span>
         </div>
 
         {/* Logout */}
@@ -263,6 +229,35 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
               {language === l.id && <Check className="w-5 h-5 text-primary stroke-[3]" />}
             </button>
           ))}
+        </div>
+      </Dialog>
+
+      {/* Data Deletion Request Dialog */}
+      <Dialog
+        isOpen={deleteDataDialogOpen}
+        onClose={() => setDeleteDataDialogOpen(false)}
+        title="તમામ ડેટા ડિલીટ કરવાની વિનંતી (Request Data Deletion)"
+        confirmText="હા, વિનંતી મોકલો (Submit Request)"
+        cancelText="રદ કરો"
+        confirmVariant="danger"
+        onConfirm={() => {
+          submitDataDeletionRequest(deleteReason);
+          setDeleteDataDialogOpen(false);
+          setDeleteReason('');
+          showToast('✓ તમારી તમામ ડેટા ડિલીટ કરવાની વિનંતી સફળતાપૂર્વક નોંધાઈ છે!', 'success');
+        }}
+      >
+        <div className="space-y-3">
+          <p className="text-sm font-semibold text-gray-800">
+            શું તમે તમારો પ્રોફાઇલ, ફોન નંબર, ફોટો અને તમામ ડેટા કાયમ માટે ડિલીટ કરવાની વિનંતી મોકલવા માંગો છો?
+          </p>
+          <textarea
+            rows={2}
+            value={deleteReason}
+            onChange={(e) => setDeleteReason(e.target.value)}
+            placeholder="કારણ લખો (Optional)..."
+            className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-primary outline-none"
+          />
         </div>
       </Dialog>
 

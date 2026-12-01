@@ -212,7 +212,13 @@
     "confirm_decline_body": "આ કામ નકારવાથી તે અન્ય શ્રમિકને ફાળવવામાં આવશે. આગળ વધવું છે?",
     "accepted_success": "કામ સફળતાપૂર્વક સ્વીકારાયું! સાઇટ પર સમયસર પહોંચો.",
     "declined_success": "કામ નકારવામાં આવ્યું છે.",
-    "applied_success": "તમારી અરજી મોકલાઈ ગઈ છે! પોસ્ટર મંજૂર કરતા જ જાણ થશે."
+    "applied_success": "તમારી અરજી મોકલાઈ ગઈ છે! પોસ્ટર મંજૂર કરતા જ જાણ થશે.",
+    "transport_provided": "વાહન સુવિધા છે",
+    "transport_self": "પોતે આવવું",
+    "voice_note": "વોઇસ નોટ",
+    "job_details": "કામની વિગત",
+    "listen_summary": "સાંભળો",
+    "assigned_badge": "ફાળવેલ"
   },
   "worker_map": {
     "title": "નજીકના કામનો નકશો",
@@ -240,7 +246,9 @@
     "tab_cancelled": "રદ થયેલ",
     "no_work_in_tab": "આ શ્રેણીમાં કોઈ કામ નથી",
     "mark_completed": "કામ પૂરું થયું જાહેર કરો",
-    "work_completed_toast": "અભિનંદન! કામ પૂરું થયાની પુષ્ટિ થઈ ગઈ છે."
+    "work_completed_toast": "અભિનંદન! કામ પૂરું થયાની પુષ્ટિ થઈ ગઈ છે.",
+    "status_completed": "પૂર્ણ થયું",
+    "completed_success": "કામ સફળતાપૂર્વક પૂર્ણ થયું!"
   },
   "notifications": {
     "title": "સૂચનાઓ (Notifications)",
@@ -327,7 +335,8 @@
     "btn_view_map": "મેપ પર કારીગરો જુઓ",
     "btn_view_jobs": "બધા કામ તપાસો",
     "recent_activity": "તાજેતરની પ્રવૃત્તિ",
-    "nearby_workers_heading": "નજીકના ઉપલબ્ધ કારીગરો"
+    "nearby_workers_heading": "નજીકના ઉપલબ્ધ કારીગરો",
+    "btn_browse_workers": "શ્રમિકો જુઓ (Browse Workers)"
   },
   "create_job": {
     "heading": "નવું કામ પોસ્ટ કરો",
@@ -378,7 +387,20 @@
     "action_delete": "કાઢી નાખો",
     "job_duplicated_toast": "કામની નકલ બની ગઈ છે",
     "job_cancelled_toast": "કામ રદ કરવામાં આવ્યું છે",
-    "job_deleted_toast": "કામ ડિલીટ થઈ ગયું છે"
+    "job_deleted_toast": "કામ ડિલીટ થઈ ગયું છે",
+    "btn_duplicate": "ડુપ્લિકેટ",
+    "btn_cancel": "રદ કરો",
+    "btn_manage": "મેનેજ કરો",
+    "no_jobs_title": "હજુ કોઈ કામ પોસ્ટ થયું નથી",
+    "no_jobs_desc": "નવું કામ પોસ્ટ કરવા માટે 'Create Job' પર ક્લિક કરો.",
+    "cancel_dialog_title": "શું આ કામ રદ કરવું છે?",
+    "cancel_dialog_confirm": "હા, રદ કરો",
+    "cancel_dialog_cancel": "ના, રાખો",
+    "cancel_dialog_message": "શું તમે ખરેખર આ કામ રદ કરવા માંગો છો?",
+    "delete_dialog_title": "શું આ કામ ડિલીટ કરવું છે?",
+    "delete_dialog_confirm": "હા, ડિલીટ કરો",
+    "delete_dialog_cancel": "રદ કરો",
+    "delete_dialog_message": "આ કામ કાયમ માટે દૂર થઈ જશે."
   },
   "poster_workers": {
     "title": "નજીકના કુશળ શ્રમિકો",
@@ -436,7 +458,11 @@
     "no_nearby_jobs": "નજીક કામ મળ્યું નથી. ઓનલાઇન રહો!",
     "no_work_items": "હજુ કામ નથી. નજીકના કામ માટે અરજી કરો!",
     "job_detail_title": "કામની વિગત",
-    "back_to_list": "← યાદી પર પાછા"
+    "back_to_list": "← યાદી પર પાછા",
+    "active_job_alert": "સક્રિય કામ",
+    "acceptance_timer": "સ્વીકૃતિ ટાઇમર",
+    "timer_desc": "ટાઇમર પૂરો થાય તે પહેલાં સ્વીકારો",
+    "already_active_job": "તમારી પાસે હાલમાં સક્રિય જોબ છે. પૂર્ણ થાય પછી નવું કામ સ્વીકારી શકાશે."
   },
   "map_home_poster": {
     "workers_nearby": "{{count}} નજીકના કારીગરો",
@@ -538,5 +564,19 @@
     "poster_title": "હું જોબ પોસ્ટર છું",
     "poster_desc": "કામ આપો અને કારીગરો રાખો",
     "continue": "આગળ વધો"
+  },
+  "voice_recorder": {
+    "record": "વોઇસ રેકોર્ડ કરો",
+    "delete": "ડિલીટ"
+  },
+  "workers": {
+    "attendance": "હાજરી"
+  },
+  "unit_type": {
+    "individual": "એક વ્યક્તિ",
+    "group": "ગ્રુપ",
+    "family": "પરિવાર",
+    "friends": "મિત્રો",
+    "mixed": "કોઈપણ / મિક્સ"
   }
 }

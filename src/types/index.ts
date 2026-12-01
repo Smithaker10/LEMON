@@ -180,11 +180,22 @@ export interface PosterProfile {
   city: string;
   email: string;
   phone: string;
+  photoUrl?: string;
   locationCoords: { lat: number; lng: number };
   verified: boolean;
   totalJobsPosted: number;
   activeJobsCount: number;
   totalSpent: number;
+}
+
+export interface DataDeletionRequest {
+  id: string;
+  phone: string;
+  name: string;
+  role: UserRole;
+  reason?: string;
+  requestedAt: string;
+  status: 'pending' | 'processed';
 }
 
 export interface NotificationItem {

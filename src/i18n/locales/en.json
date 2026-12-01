@@ -212,7 +212,13 @@
     "accepted_success": "Job successfully accepted! Please report to site on time.",
     "declined_success": "Job has been declined.",
     "applied_success": "Application submitted successfully! Poster will review.",
-    "apply_button": "Apply"
+    "apply_button": "Apply",
+    "transport_provided": "Transport Included",
+    "transport_self": "Self Travel",
+    "voice_note": "Voice Note",
+    "job_details": "Job Details",
+    "listen_summary": "Listen Summary",
+    "assigned_badge": "Assigned"
   },
   "worker_map": {
     "title": "Nearby Jobs Map",
@@ -240,7 +246,9 @@
     "tab_cancelled": "Cancelled",
     "no_work_in_tab": "No jobs found in this category",
     "mark_completed": "Mark as Completed",
-    "work_completed_toast": "Great job! Work completion has been recorded."
+    "work_completed_toast": "Great job! Work completion has been recorded.",
+    "status_completed": "Completed",
+    "completed_success": "Job marked as completed!"
   },
   "notifications": {
     "title": "Notifications",
@@ -327,7 +335,8 @@
     "btn_view_map": "View Map",
     "btn_view_jobs": "View Posted Jobs",
     "recent_activity": "Recent Activity",
-    "nearby_workers_heading": "Workers Nearby"
+    "nearby_workers_heading": "Workers Nearby",
+    "btn_browse_workers": "Browse Workers"
   },
   "create_job": {
     "heading": "Post a Temporary Job",
@@ -378,7 +387,20 @@
     "action_delete": "Delete",
     "job_duplicated_toast": "Job duplicated successfully",
     "job_cancelled_toast": "Job has been cancelled",
-    "job_deleted_toast": "Job removed from dashboard"
+    "job_deleted_toast": "Job removed from dashboard",
+    "btn_duplicate": "Duplicate",
+    "btn_cancel": "Cancel",
+    "btn_manage": "Manage",
+    "no_jobs_title": "No Jobs Posted Yet",
+    "no_jobs_desc": "Tap Create Job to post your first job and hire workers.",
+    "cancel_dialog_title": "Cancel This Job?",
+    "cancel_dialog_confirm": "Yes, Cancel Job",
+    "cancel_dialog_cancel": "Keep Job",
+    "cancel_dialog_message": "Are you sure you want to cancel this job?",
+    "delete_dialog_title": "Delete This Job?",
+    "delete_dialog_confirm": "Yes, Delete",
+    "delete_dialog_cancel": "Keep",
+    "delete_dialog_message": "This will permanently remove the job."
   },
   "poster_workers": {
     "title": "Nearby Skilled Workers",
@@ -436,7 +458,11 @@
     "no_nearby_jobs": "No jobs found nearby. Stay online and we'll notify you!",
     "no_work_items": "No work items yet. Apply for nearby jobs!",
     "job_detail_title": "Job Details",
-    "back_to_list": "← Back to list"
+    "back_to_list": "← Back to list",
+    "active_job_alert": "Active Job",
+    "acceptance_timer": "Acceptance Timer",
+    "timer_desc": "Accept before timer expires",
+    "already_active_job": "You already have an active job. Complete it before accepting a new one."
   },
   "map_home_poster": {
     "workers_nearby": "{{count}} workers nearby",
@@ -538,5 +564,19 @@
     "poster_title": "I'm a Job Poster",
     "poster_desc": "Post jobs & hire workers",
     "continue": "Continue"
+  },
+  "voice_recorder": {
+    "record": "Record Voice",
+    "delete": "Delete"
+  },
+  "workers": {
+    "attendance": "Attendance"
+  },
+  "unit_type": {
+    "individual": "Individual",
+    "group": "Group",
+    "family": "Family",
+    "friends": "Friends",
+    "mixed": "Mixed / Any"
   }
 }

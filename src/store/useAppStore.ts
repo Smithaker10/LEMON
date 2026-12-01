@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { 
   Language, WorkerProfile, Job, NotificationItem, NavigationTab, 
   UserRole, PosterType, PosterProfile, PosterTab, JobAssignment, ChatMessage, DisputeRecord,
-  ReferralAccount, ReferralEnrollment
+  ReferralAccount, ReferralEnrollment, DataDeletionRequest
 } from '../types';
 import { INITIAL_JOBS, INITIAL_NOTIFICATIONS } from '../data/sampleJobs';
 import { SAMPLE_WORKERS } from '../data/sampleWorkers';
@@ -34,6 +34,8 @@ interface AppState {
   profile: WorkerProfile;
 
   // Job Poster Profile & Flow
+  isPosterOnboarded: boolean;
+  completePosterOnboarding: (profile: PosterProfile) => void;
   hasSelectedPosterRole: boolean;
   posterProfile: PosterProfile;
   posterTab: PosterTab;
@@ -124,6 +126,10 @@ interface AppState {
   uploadReferralUpiScanner: (code: string, scannerUrl: string) => void;
   verifyReferralPayout: (code: string, status: 'verified' | 'paid' | 'unverified') => void;
   enterAdminViaCode: (phone: string) => void;
+
+  // Data Deletion Requests (Security & Privacy)
+  dataDeletionRequests: DataDeletionRequest[];
+  submitDataDeletionRequest: (reason?: string) => void;
 }
 
 
@@ -214,9 +220,11 @@ export const useAppStore = create<AppState>()(
       phone: '',
       hasSelectedLanguage: false,
       isOnboarded: false,
+      isPosterOnboarded: false,
       isAvailableToday: true,
       language: 'gu',
       profile: DEFAULT_PROFILE,
+      dataDeletionRequests: [],
 
       hasSelectedPosterRole: true,
       posterProfile: DEFAULT_POSTER,
@@ -281,8 +289,46 @@ export const useAppStore = create<AppState>()(
         profile: { ...state.profile, members: state.profile.members.filter(m => m.id !== memberId) }
       })),
 
-      login: (phone: string) => {
-        set({ phone });
+      login: (newPhone: string) => {
+        const cleanNew = newPhone.replace(/\D/g, '');
+        set((state) => {
+          const cleanOld = (state.phone || '').replace(/\D/g, '');
+          const isDifferentNumber = cleanNew !== cleanOld;
+          return {
+            phone: cleanNew,
+            profile: isDifferentNumber
+              ? { ...DEFAULT_PROFILE, id: `worker-${cleanNew || Date.now()}`, phone: cleanNew }
+              : { ...state.profile, phone: cleanNew, photoUrl: '' },
+            posterProfile: isDifferentNumber
+              ? { ...DEFAULT_POSTER, id: `poster-${cleanNew || Date.now()}`, phone: cleanNew }
+              : { ...state.posterProfile, phone: cleanNew },
+            ...(isDifferentNumber
+              ? {
+                  isOnboarded: false,
+                  isPosterOnboarded: false,
+                  hasSelectedRole: false,
+                  hasSelectedLanguage: false,
+                  isAuthenticated: false,
+                }
+              : {}),
+          };
+        });
+      },
+
+      completePosterOnboarding: (newPosterProfile: PosterProfile) => {
+        set((state) => {
+          const existingIdx = state.posters.findIndex(p => p.id === newPosterProfile.id);
+          const updatedPosters = existingIdx >= 0
+            ? state.posters.map((p, i) => i === existingIdx ? newPosterProfile : p)
+            : [newPosterProfile, ...state.posters];
+          return {
+            posterProfile: newPosterProfile,
+            posters: updatedPosters,
+            isPosterOnboarded: true,
+            hasSelectedPosterRole: true,
+            posterTab: 'overview'
+          };
+        });
       },
 
       verifyOtp: (code: string) => {
@@ -865,13 +911,34 @@ export const useAppStore = create<AppState>()(
         });
       },
 
+      submitDataDeletionRequest: (reason?: string) => {
+        const state = get();
+        const req: DataDeletionRequest = {
+          id: `del-${Date.now()}`,
+          phone: state.phone || state.profile.phone || state.posterProfile.phone,
+          name: state.currentPortal === 'job_poster'
+            ? (state.posterProfile.name || state.posterProfile.companyName || 'Contractor')
+            : (state.profile.name || 'Worker'),
+          role: state.currentPortal,
+          reason: reason?.trim() || 'User requested full account & data deletion',
+          requestedAt: new Date().toISOString(),
+          status: 'pending'
+        };
+        set((s) => ({
+          dataDeletionRequests: [req, ...s.dataDeletionRequests]
+        }));
+      },
+
       logout: () => {
         set({
           isAuthenticated: false,
           hasSelectedLanguage: false,
           hasSelectedRole: false,
           isOnboarded: false,
+          isPosterOnboarded: false,
           phone: '',
+          profile: DEFAULT_PROFILE,
+          posterProfile: DEFAULT_POSTER,
           pendingReferralCode: null,
           selectedJobForDetails: null,
           activeTab: 'home',
@@ -889,6 +956,7 @@ export const useAppStore = create<AppState>()(
         hasSelectedLanguage: state.hasSelectedLanguage,
         hasSelectedRole: state.hasSelectedRole,
         isOnboarded: state.isOnboarded,
+        isPosterOnboarded: state.isPosterOnboarded,
         isAvailableToday: state.isAvailableToday,
         language: state.language,
         profile: state.profile,
@@ -902,7 +970,8 @@ export const useAppStore = create<AppState>()(
         posters: state.posters,
         disputes: state.disputes,
         referralAccounts: state.referralAccounts,
-        pendingReferralCode: state.pendingReferralCode
+        pendingReferralCode: state.pendingReferralCode,
+        dataDeletionRequests: state.dataDeletionRequests
       })
     }
   )

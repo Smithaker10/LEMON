@@ -13,6 +13,7 @@ export const AuthScreen: React.FC = () => {
     login,
     showToast,
     updateProfile,
+    updatePosterProfile,
     verifyOtp,
     referralAccounts,
     setPendingReferralCode,
@@ -67,7 +68,8 @@ export const AuthScreen: React.FC = () => {
     // 2. Default universal referral code
     if (cleanCode === '123456') {
       setPendingReferralCode(null);
-      showToast('✓ કોડ માન્ય! હવે ફોટો લો', 'success');
+      setCapturedPhoto(null);
+      showToast('✓ કોડ માન્ય! હવે લાઇવ ફોટો લો', 'success');
       setStep('photo');
       return;
     }
@@ -79,7 +81,8 @@ export const AuthScreen: React.FC = () => {
 
     if (matchedReferral) {
       setPendingReferralCode(matchedReferral.code);
-      showToast(`✓ રેફરલ કોડ (${matchedReferral.code}) માન્ય! હવે ફોટો લો`, 'success');
+      setCapturedPhoto(null);
+      showToast(`✓ રેફરલ કોડ (${matchedReferral.code}) માન્ય! હવે લાઇવ ફોટો લો`, 'success');
       setStep('photo');
     } else {
       showToast('અમાન્ય રેફરલ કોડ. માન્ય કોડ અથવા 123456 દાખલ કરો.', 'error');
@@ -147,14 +150,17 @@ export const AuthScreen: React.FC = () => {
   }, [startCamera]);
 
   const handleFinishWithPhoto = async () => {
+    if (!capturedPhoto) {
+      showToast('કૃપા કરીને પહેલા લાઇવ સેલ્ફી ફોટો લો', 'error');
+      return;
+    }
     setIsLoading(true);
     try {
-      if (capturedPhoto) {
-        updateProfile({ photoUrl: capturedPhoto });
-      }
+      updateProfile({ photoUrl: capturedPhoto });
+      updatePosterProfile({ photoUrl: capturedPhoto });
       // Mark as authenticated — App.tsx will route to onboarding/home
       verifyOtp('authenticated');
-      showToast('✓ પ્રોફાઇલ ફોટો સાચવ્યો!', 'success');
+      showToast('✓ લાઇવ પ્રોફાઇલ ફોટો સાચવ્યો!', 'success');
     } finally {
       setIsLoading(false);
     }
@@ -374,9 +380,11 @@ export const AuthScreen: React.FC = () => {
                 </div>
               )}
 
-              <button onClick={handleSkipPhoto} className="w-full text-center text-xs font-medium text-gray-400 underline">
-                હમણાં છોડો, પછી ઉમેરો (Skip for now)
-              </button>
+              {!capturedPhoto && (
+                <p className="w-full text-center text-xs font-semibold text-amber-800 bg-amber-50 rounded-xl py-2 px-3 border border-amber-200">
+                  * આગળ વધવા માટે લાઇવ સેલ્ફી ફોટો લેવો ફરજિયાત છે.
+                </p>
+              )}
             </motion.div>
           )}
 

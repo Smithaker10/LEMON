@@ -1,0 +1,249 @@
+import React, { useState, useRef, useCallback } from 'react';
+import { motion } from 'framer-motion';
+import {
+  User, Building2, Phone, MapPin, Camera, CheckCircle2, RefreshCw, Briefcase
+} from 'lucide-react';
+import { useAppStore } from '../../store/useAppStore';
+import { Button } from '../../components/ui/Button';
+import { PosterProfile, PosterType } from '../../types';
+
+export const PosterOnboardingScreen: React.FC = () => {
+  const { posterProfile, phone, completePosterOnboarding, showToast } = useAppStore();
+
+  const [name, setName] = useState(posterProfile.name || '');
+  const [companyName, setCompanyName] = useState(posterProfile.companyName || '');
+  const [contactPhone, setContactPhone] = useState(posterProfile.phone || phone || '');
+  const [city, setCity] = useState(posterProfile.city || 'અમદાવાદ');
+  const [posterType, setPosterType] = useState<PosterType>(posterProfile.posterType || 'business');
+  const [photoUrl, setPhotoUrl] = useState<string>(posterProfile.photoUrl || '');
+
+  // Live selfie camera state
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const startCamera = useCallback(async () => {
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } }
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+      }
+      setCameraActive(true);
+    } catch {
+      showToast('કૅમેરા ખોલવામાં ભૂલ. કૃપા કરીને કૅમેરા પરવાનગી આપો.', 'error');
+    }
+  }, [showToast]);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraActive(false);
+  }, []);
+
+  const capturePhoto = useCallback(() => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0);
+    setPhotoUrl(canvas.toDataURL('image/jpeg', 0.85));
+    stopCamera();
+  }, [stopCamera]);
+
+  const handleComplete = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (name.trim().length < 2) {
+      showToast('કૃપા કરીને તમારું નામ દાખલ કરો', 'error');
+      return;
+    }
+    if (companyName.trim().length < 2) {
+      showToast('કૃપા કરીને કંપની / વ્યવસાયનું નામ દાખલ કરો', 'error');
+      return;
+    }
+    if (!photoUrl) {
+      showToast('કૃપા કરીને લાઇવ સેલ્ફી ફોટો લો', 'error');
+      return;
+    }
+
+    const cleanPhone = contactPhone.replace(/\D/g, '') || phone;
+    const completed: PosterProfile = {
+      ...posterProfile,
+      id: posterProfile.id && posterProfile.id !== 'poster-empty' ? posterProfile.id : `poster-${cleanPhone || Date.now()}`,
+      name: name.trim(),
+      companyName: companyName.trim(),
+      phone: cleanPhone,
+      city: city.trim() || 'અમદાવાદ',
+      posterType,
+      photoUrl,
+      verified: true
+    };
+
+    completePosterOnboarding(completed);
+    showToast('✓ કોન્ટ્રાક્ટર પ્રોફાઇલ તૈયાર થઈ ગઈ છે!', 'success');
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-3 sm:p-4 font-body">
+      <motion.form
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        onSubmit={handleComplete}
+        className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden flex flex-col"
+      >
+        <div className="p-6 bg-primary text-white">
+          <div className="flex items-center gap-2.5 mb-2">
+            <Briefcase className="w-6 h-6 text-accent" />
+            <span className="text-xs font-black uppercase tracking-wider text-accent">
+              Contractor Onboarding
+            </span>
+          </div>
+          <h1 className="text-2xl font-bold font-heading">
+            કોન્ટ્રાક્ટર / કંપની પ્રોફાઇલ બનાવો
+          </h1>
+          <p className="text-xs text-gray-300 mt-1">
+            તમારું નામ, કંપનીનું નામ અને લાઇવ સેલ્ફી ઉમેરો
+          </p>
+        </div>
+
+        <div className="p-5 sm:p-6 space-y-4">
+          {/* Live Selfie */}
+          <div className="flex flex-col items-center space-y-2">
+            <div className="w-28 h-28 rounded-3xl overflow-hidden bg-gray-900 border-2 border-primary relative flex items-center justify-center">
+              {cameraActive ? (
+                <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover scale-x-[-1]" />
+              ) : photoUrl ? (
+                <img src={photoUrl} alt="Contractor Selfie" className="w-full h-full object-cover" />
+              ) : (
+                <Camera className="w-8 h-8 text-gray-400" />
+              )}
+              <canvas ref={canvasRef} className="hidden" />
+            </div>
+
+            {cameraActive ? (
+              <button
+                type="button"
+                onClick={capturePhoto}
+                className="px-4 py-1.5 rounded-xl bg-primary text-white text-xs font-bold"
+              >
+                📸 ફોટો ક્લિક કરો
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startCamera}
+                className="px-3.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{photoUrl ? 'લાઇવ સેલ્ફી ફરીથી લો' : 'લાઇવ સેલ્ફી લો *'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Name */}
+          <div>
+            <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+              તમારું પૂરું નામ (Your Name) *
+            </label>
+            <div className="relative">
+              <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="દા.ત. મહેશભાઈ પટેલ"
+                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold text-primary focus:border-primary outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Company Name */}
+          <div>
+            <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+              કંપની / વ્યવસાયનું નામ (Company Name) *
+            </label>
+            <div className="relative">
+              <Building2 className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="દા.ત. શિવાલય કન્સ્ટ્રક્શન"
+                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold text-primary focus:border-primary outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Phone (pre-filled) */}
+          <div>
+            <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+              ફોન નંબર (Phone Number)
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="tel"
+                maxLength={10}
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, ''))}
+                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-gray-100 border border-gray-200 text-sm font-bold text-primary outline-none"
+              />
+            </div>
+          </div>
+
+          {/* City & Poster Type */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-600 mb-1">શહેર (City)</label>
+              <div className="relative">
+                <MapPin className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-600 mb-1">પ્રકાર (Type)</label>
+              <select
+                value={posterType}
+                onChange={(e) => setPosterType(e.target.value as PosterType)}
+                className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+              >
+                <option value="business">બિઝનેસ / બિલ્ડર</option>
+                <option value="staffing_agency">સ્ટાફિંગ એજન્સી</option>
+                <option value="individual">વ્યક્તિગત ક્લાયન્ટ</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6 border-t border-gray-100">
+          <Button
+            variant="primary"
+            size="lg"
+            type="submit"
+            className="w-full"
+            rightIcon={<CheckCircle2 className="w-5 h-5" />}
+          >
+            પ્રોફાઇલ સાચવો અને આગળ વધો
+          </Button>
+        </div>
+      </motion.form>
+    </div>
+  );
+};

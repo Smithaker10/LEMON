@@ -30,6 +30,7 @@ import { PosterWorkersScreen } from './screens/poster/PosterWorkersScreen';
 import { PosterAnalyticsScreen } from './screens/poster/PosterAnalyticsScreen';
 import { PosterProfileScreen } from './screens/poster/PosterProfileScreen';
 import { PosterRoleSelectModal } from './screens/poster/PosterRoleSelectModal';
+import { PosterOnboardingScreen } from './screens/poster/PosterOnboardingScreen';
 import { AdminDashboardScreen } from './screens/admin/AdminDashboardScreen';
 import { DownloadLandingPage } from './screens/DownloadLandingPage';
 import { AppUpdateModal } from './components/ui/AppUpdateModal';
@@ -41,8 +42,11 @@ export const App: React.FC = () => {
     isAuthenticated, 
     hasSelectedLanguage, 
     isOnboarded, 
+    isPosterOnboarded,
     activeTab, 
+    setActiveTab,
     posterTab,
+    setPosterTab,
     selectedJobForDetails, 
     closeJobDetails,
     checkInModalJob,
@@ -85,6 +89,69 @@ export const App: React.FC = () => {
 
     return () => window.removeEventListener('hashchange', handleHash);
   }, [isGitHubPages]);
+
+  // Android hardware back button & browser popstate navigation handler
+  React.useEffect(() => {
+    (window as any).__lemonHandleBack = () => {
+      if (showUpdateModal) {
+        setShowUpdateModal(false);
+        return true;
+      }
+      if (showDownloadPage && !isGitHubPages) {
+        window.location.hash = '';
+        setShowDownloadPage(false);
+        return true;
+      }
+      if (selectedJobForDetails) {
+        closeJobDetails();
+        return true;
+      }
+      if (checkInModalJob) {
+        setCheckInModalJob(null);
+        return true;
+      }
+      if (isSettingsOpen) {
+        setIsSettingsOpen(false);
+        return true;
+      }
+      if (selectedPosterJob) {
+        setSelectedPosterJob(null);
+        return true;
+      }
+      if (posterRoleModalOpen) {
+        setPosterRoleModalOpen(false);
+        return true;
+      }
+      if (currentPortal === 'worker' && activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
+      }
+      if (currentPortal === 'job_poster' && posterTab !== 'overview') {
+        setPosterTab('overview');
+        return true;
+      }
+      return false;
+    };
+
+    const onPopState = () => {
+      const handled = (window as any).__lemonHandleBack?.();
+      if (handled) {
+        window.history.pushState({ lemon: true }, '');
+      }
+    };
+
+    window.history.pushState({ lemon: true }, '');
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      delete (window as any).__lemonHandleBack;
+    };
+  }, [
+    showUpdateModal, showDownloadPage, isGitHubPages, selectedJobForDetails,
+    checkInModalJob, isSettingsOpen, selectedPosterJob, posterRoleModalOpen,
+    currentPortal, activeTab, posterTab, closeJobDetails, setCheckInModalJob,
+    setActiveTab, setPosterTab
+  ]);
 
   // Public Download & QR Landing Page
   if (showDownloadPage) {
@@ -165,6 +232,21 @@ export const App: React.FC = () => {
     return (
       <div className="min-h-screen bg-gray-100 text-primary">
         <AdminDashboardScreen />
+        <Toast />
+      <AppUpdateModal
+        isOpen={showUpdateModal}
+        updateInfo={updateInfo}
+        onClose={() => setShowUpdateModal(false)}
+      />
+      </div>
+    );
+  }
+
+  // 3.8 Contractor (Job Poster) Onboarding Flow
+  if (currentPortal === 'job_poster' && !isPosterOnboarded) {
+    return (
+      <div className="min-h-screen bg-background text-primary">
+        <PosterOnboardingScreen />
         <Toast />
       <AppUpdateModal
         isOpen={showUpdateModal}

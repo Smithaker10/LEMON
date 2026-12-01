@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Building2, Mail, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check } from 'lucide-react';
+import { Building2, Mail, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check, Briefcase, Users, IndianRupee, CheckCircle2 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { ReferralProfileSection } from '../../components/ui/ReferralProfileSection';
+import { Avatar } from '../../components/ui/Avatar';
 
 interface PosterProfileScreenProps {
   onOpenRoleModal: () => void;
@@ -12,7 +13,11 @@ interface PosterProfileScreenProps {
 
 export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpenRoleModal }) => {
   const { t } = useTranslation();
-  const { posterProfile, phone, updatePosterProfile, logout, showToast } = useAppStore();
+  const { posterProfile, phone, jobs, setPosterTab, updatePosterProfile, logout, showToast } = useAppStore();
+
+  const liveJobsCount = jobs.filter(j => j.status === 'upcoming' || j.status === 'assigned' || j.status === 'accepted').length;
+  const totalAssignedWorkers = jobs.reduce((sum, j) => sum + (j.workersAssignedCount || j.assignedWorkers?.length || 0), 0);
+  const totalSpent = jobs.filter(j => j.paymentStatus === 'paid').reduce((sum, j) => sum + (j.totalJobCost || 0), 0);
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(posterProfile.name);
@@ -40,18 +45,26 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
       </div>
 
       {/* Main Profile Card */}
-      <div className="bg-card rounded-4xl p-6 border border-gray-100 shadow-soft space-y-4">
+      <div className="bg-card rounded-4xl p-6 border border-gray-100 shadow-soft space-y-4 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-2 bg-accent" />
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl bg-primary text-white flex items-center justify-center font-heading text-2xl shadow-soft">
-              🍋
-            </div>
+          <div className="flex items-center gap-3.5">
+            <Avatar
+              src={posterProfile.photoUrl || ''}
+              name={posterProfile.name || posterProfile.companyName || 'Contractor'}
+              size="lg"
+              verified={true}
+            />
             <div>
-              <h3 className="text-xl font-bold text-primary">
-                {posterProfile.companyName}
+              <h3 className="text-xl font-extrabold text-primary">
+                {posterProfile.companyName || 'મારી કંપની'}
               </h3>
-              <span className="text-xs font-semibold text-secondary">
-                સંપર્ક વ્યક્તિ: {posterProfile.name}
+              <span className="text-xs font-bold text-secondary block">
+                સંપર્ક વ્યક્તિ: {posterProfile.name || 'Contractor'}
+              </span>
+              <span className="inline-flex items-center gap-1 mt-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[10px] font-black">
+                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                <span>ID: {posterProfile.id}</span>
               </span>
             </div>
           </div>
@@ -130,14 +143,58 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
             </div>
             <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl">
               <Phone className="w-4 h-4 text-secondary" />
-              <span>+91 {posterProfile.phone}</span>
+              <span>+91 {posterProfile.phone || phone}</span>
             </div>
             <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl">
               <MapPin className="w-4 h-4 text-lemonRed" />
-              <span>{posterProfile.city}</span>
+              <span>{posterProfile.city || 'અમદાવાદ'}</span>
             </div>
           </div>
         )}
+      </div>
+
+      {/* Contractor Dashboard & Live Jobs Metrics */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setPosterTab('jobs')}
+          className="bg-card rounded-3xl p-4 border border-gray-100 shadow-soft text-center hover:border-primary transition-all"
+        >
+          <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto mb-2">
+            <Briefcase className="w-5 h-5" />
+          </div>
+          <span className="text-xs font-bold text-secondary block">લાઇવ જોબ્સ (Live Jobs)</span>
+          <span className="font-heading text-3xl text-emerald-700 block mt-0.5">{liveJobsCount}</span>
+          <span className="text-[11px] font-semibold text-primary underline">જોવા માટે ક્લિક કરો</span>
+        </button>
+
+        <div className="bg-card rounded-3xl p-4 border border-gray-100 shadow-soft text-center">
+          <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center mx-auto mb-2">
+            <Users className="w-5 h-5" />
+          </div>
+          <span className="text-xs font-bold text-secondary block">કુલ શ્રમિકો (Workers)</span>
+          <span className="font-heading text-3xl text-primary block mt-0.5">{totalAssignedWorkers}</span>
+          <span className="text-[11px] font-semibold text-gray-500">કુલ કામ: {jobs.length}</span>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-3xl p-4 border border-gray-100 shadow-soft flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-yellow-50 border border-accent/60 flex items-center justify-center">
+            <IndianRupee className="w-6 h-6 text-primary" />
+          </div>
+          <div>
+            <span className="text-xs font-bold text-secondary block">કુલ ખર્ચ (Total Spent)</span>
+            <span className="font-heading text-2xl text-primary">₹{totalSpent.toLocaleString()}</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPosterTab('overview')}
+          className="text-xs font-bold text-primary bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-xl"
+        >
+          ડેશબોર્ડ જુઓ
+        </button>
       </div>
 
       {/* Refer & Earn Section */}

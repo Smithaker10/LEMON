@@ -102,10 +102,10 @@ export const PosterWorkersScreen: React.FC = () => {
                     <h3 className="text-base font-bold text-primary">
                       {worker.name}
                     </h3>
-                    <p className="text-xs text-secondary flex items-center gap-1 mt-0.5">
-                      <Phone className="w-3 h-3" /> {worker.phone}
-                    </p>
-                    <span className="text-[11px] font-semibold text-secondary flex items-center gap-1">
+                    <span className="inline-block text-[10px] font-black uppercase bg-gray-100 text-primary px-2 py-0.5 rounded-md border border-gray-200 mt-0.5">
+                      ID: {worker.id}
+                    </span>
+                    <span className="text-[11px] font-semibold text-secondary flex items-center gap-1 mt-0.5">
                       <MapPin className="w-3 h-3 text-lemonRed" />
                       <span>{worker.city.split(' ')[0]} (૨.૪ કિમી દૂર)</span>
                     </span>
