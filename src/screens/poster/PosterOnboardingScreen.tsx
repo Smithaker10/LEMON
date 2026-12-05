@@ -7,11 +7,14 @@ import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { ExperienceLevel, GenderOption, PosterProfile, PosterType, SkillCategory } from '../../types';
 import { compressImageFile } from '../../utils/imageCompress';
+import { normalizePhone10 } from '../../utils/syncMerge';
 
 export const PosterOnboardingScreen: React.FC = () => {
   const {
     posterProfile,
     phone,
+    pendingAuthPhoto,
+    setPendingAuthPhoto,
     pendingReferralCode,
     updateReferralEnrollmentName,
     completePosterOnboarding,
@@ -29,7 +32,7 @@ export const PosterOnboardingScreen: React.FC = () => {
     posterProfile.primaryCategory || 'construction'
   );
   const [experience, setExperience] = useState<ExperienceLevel>(posterProfile.experience || '1-3');
-  const [photoUrl, setPhotoUrl] = useState<string>(posterProfile.photoUrl || '');
+  const [photoUrl, setPhotoUrl] = useState<string>(posterProfile.photoUrl || pendingAuthPhoto || '');
   const [aadhaarNumber, setAadhaarNumber] = useState<string>(posterProfile.aadhaarNumber || '');
 
   // Live selfie camera state
@@ -112,7 +115,7 @@ export const PosterOnboardingScreen: React.FC = () => {
       return;
     }
 
-    const cleanPhone = contactPhone.replace(/\D/g, '') || phone;
+    const cleanPhone = normalizePhone10(contactPhone) || normalizePhone10(phone);
     const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
     const completed: PosterProfile = {
       ...posterProfile,
@@ -133,6 +136,7 @@ export const PosterOnboardingScreen: React.FC = () => {
     };
 
     completePosterOnboarding(completed);
+    setPendingAuthPhoto(null);
     if (pendingReferralCode) {
       updateReferralEnrollmentName(pendingReferralCode, cleanPhone, companyName.trim() || name.trim());
     }

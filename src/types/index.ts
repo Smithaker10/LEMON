@@ -93,6 +93,7 @@ export interface WorkerProfile {
   ratingsReceived?: RatingEntry[];
   languages: Language[];
   isShortlisted?: boolean;
+  isAvailableToday?: boolean;
   approvalStatus?: 'approved' | 'pending_approval'; // Admin approval status
   activationMethod?: 'referral' | 'paid_50' | 'pending';
   referralCount?: number; // Target 4 referrals to unlock or pay ₹50

@@ -39,7 +39,12 @@ import {
   mergePosterRecords,
   mergeDisputeRecords,
   mergeDeletionRecords,
+  normalizePhone10,
+  findBestWorkerByPhone,
+  findBestPosterByPhone,
 } from '../utils/syncMerge';
+
+let activeSyncPromise: Promise<boolean> | null = null;
 
 const BACKUP_STORAGE_KEY = 'dlc_backup_v1';
 const SYNC_CHANNEL_NAME = 'lemon_sync_channel_v1';
@@ -96,6 +101,8 @@ interface AppState {
   // Auth & General
   isAuthenticated: boolean;
   phone: string;
+  pendingAuthPhoto: string | null;
+  setPendingAuthPhoto: (url: string | null) => void;
   hasSelectedLanguage: boolean;
   isOnboarded: boolean;
   isAvailableToday: boolean;
@@ -405,20 +412,33 @@ export const useAppStore = create<AppState>()(
 
       const upsertWorkerInDirectory = (workers: WorkerProfile[], updated: WorkerProfile) => {
         if (!updated.id || updated.id === 'worker-empty') return workers;
-        const idx = workers.findIndex((w) => w.id === updated.id);
-        if (idx >= 0) {
-          return workers.map((w, i) => (i === idx ? updated : w));
-        }
-        return [updated, ...workers];
+        const cleanUpdPhone = normalizePhone10(updated.phone);
+        const filtered = workers.filter((w) => {
+          if (w.id === updated.id) return false;
+          if (cleanUpdPhone.length >= 10 && normalizePhone10(w.phone) === cleanUpdPhone && !w.name?.trim()) {
+            return false;
+          }
+          return true;
+        });
+        return [updated, ...filtered];
       };
 
       const upsertPosterInDirectory = (posters: PosterProfile[], updated: PosterProfile) => {
         if (!updated.id || updated.id === 'poster-empty') return posters;
-        const idx = posters.findIndex((p) => p.id === updated.id);
-        if (idx >= 0) {
-          return posters.map((p, i) => (i === idx ? updated : p));
-        }
-        return [updated, ...posters];
+        const cleanUpdPhone = normalizePhone10(updated.phone);
+        const filtered = posters.filter((p) => {
+          if (p.id === updated.id) return false;
+          if (
+            cleanUpdPhone.length >= 10 &&
+            normalizePhone10(p.phone) === cleanUpdPhone &&
+            !p.companyName?.trim() &&
+            !p.name?.trim()
+          ) {
+            return false;
+          }
+          return true;
+        });
+        return [updated, ...filtered];
       };
 
       return {
@@ -432,6 +452,8 @@ export const useAppStore = create<AppState>()(
 
         isAuthenticated: false,
         phone: '',
+        pendingAuthPhoto: null,
+        setPendingAuthPhoto: (url) => set({ pendingAuthPhoto: url }),
         hasSelectedLanguage: false,
         isOnboarded: false,
         isPosterOnboarded: false,
@@ -566,37 +588,44 @@ export const useAppStore = create<AppState>()(
         },
 
         login: (newPhone: string) => {
-          const cleanNew = newPhone.replace(/\D/g, '');
+          const cleanNew = normalizePhone10(newPhone);
           set((state) => {
-            const cleanOld = (state.phone || '').replace(/\D/g, '');
+            const cleanOld = normalizePhone10(state.phone);
             const isDifferentNumber = cleanNew !== cleanOld;
 
-            const existingWorker = state.workers.find(
-              (w) => w.phone.replace(/\D/g, '') === cleanNew && cleanNew.length >= 10
-            );
-            const existingPoster = state.posters.find(
-              (p) => p.phone.replace(/\D/g, '') === cleanNew && cleanNew.length >= 10
+            const existingWorker = findBestWorkerByPhone(state.workers, cleanNew);
+            const existingPoster = findBestPosterByPhone(state.posters, cleanNew);
+
+            const resolvedProfile =
+              existingWorker ||
+              (!isDifferentNumber && state.profile.id !== 'worker-empty'
+                ? { ...state.profile, phone: cleanNew }
+                : { ...DEFAULT_PROFILE, id: `worker-${cleanNew || Date.now()}`, phone: cleanNew });
+
+            const resolvedPoster =
+              existingPoster ||
+              (!isDifferentNumber && state.posterProfile.id !== 'poster-empty'
+                ? { ...state.posterProfile, phone: cleanNew }
+                : { ...DEFAULT_POSTER, id: `poster-${cleanNew || Date.now()}`, phone: cleanNew });
+
+            const workerOnboarded = Boolean(resolvedProfile.name?.trim());
+            const posterOnboarded = Boolean(
+              resolvedPoster.companyName?.trim() || resolvedPoster.name?.trim()
             );
 
             return {
               phone: cleanNew,
-              profile: existingWorker
-                ? existingWorker
-                : isDifferentNumber
-                ? { ...DEFAULT_PROFILE, id: `worker-${cleanNew || Date.now()}`, phone: cleanNew }
-                : { ...state.profile, phone: cleanNew },
-              posterProfile: existingPoster
-                ? existingPoster
-                : isDifferentNumber
-                ? { ...DEFAULT_POSTER, id: `poster-${cleanNew || Date.now()}`, phone: cleanNew }
-                : { ...state.posterProfile, phone: cleanNew },
+              profile: resolvedProfile,
+              posterProfile: resolvedPoster,
+              isAvailableToday: resolvedProfile.isAvailableToday ?? state.isAvailableToday,
+              isOnboarded: workerOnboarded,
+              isPosterOnboarded: posterOnboarded,
               ...(isDifferentNumber
                 ? {
-                    isOnboarded: Boolean(existingWorker?.name),
-                    isPosterOnboarded: Boolean(existingPoster?.companyName),
                     hasSelectedRole: false,
                     hasSelectedLanguage: false,
                     isAuthenticated: false,
+                    pendingAuthPhoto: null,
                   }
                 : {}),
             };
@@ -696,11 +725,42 @@ export const useAppStore = create<AppState>()(
         },
 
         toggleAvailability: () => {
-          set((state) => ({ isAvailableToday: !state.isAvailableToday }));
+          set((state) => {
+            const nextAvail = !state.isAvailableToday;
+            if (state.profile.id !== 'worker-empty') {
+              const updatedProfile = stampRecord({
+                ...state.profile,
+                isAvailableToday: nextAvail,
+              });
+              persistRecordToCloud('workers', updatedProfile, true);
+              return {
+                isAvailableToday: nextAvail,
+                profile: updatedProfile,
+                workers: upsertWorkerInDirectory(state.workers, updatedProfile),
+              };
+            }
+            return { isAvailableToday: nextAvail };
+          });
+          broadcastCrossTabUpdate('worker_availability');
         },
 
         setAvailability: (available: boolean) => {
-          set({ isAvailableToday: available });
+          set((state) => {
+            if (state.profile.id !== 'worker-empty') {
+              const updatedProfile = stampRecord({
+                ...state.profile,
+                isAvailableToday: available,
+              });
+              persistRecordToCloud('workers', updatedProfile, true);
+              return {
+                isAvailableToday: available,
+                profile: updatedProfile,
+                workers: upsertWorkerInDirectory(state.workers, updatedProfile),
+              };
+            }
+            return { isAvailableToday: available };
+          });
+          broadcastCrossTabUpdate('worker_availability');
         },
 
         // Worker applies to a nearby job (concurrency & capacity guarded)
@@ -839,7 +899,7 @@ export const useAppStore = create<AppState>()(
               savedJob = stampRecord({
                 ...job,
                 status: 'accepted' as const,
-                workersAssignedCount: Math.min(job.workersRequired, activeCount),
+                workersAssignedCount: activeCount,
                 assignedWorkers: updatedAssignments,
                 timeline: [
                   ...job.timeline,
@@ -1953,135 +2013,161 @@ export const useAppStore = create<AppState>()(
         },
 
         syncFromCloud: async () => {
-          const currentState = get();
-          if (currentState.isSyncing) return false;
-          set({ isSyncing: true });
+          if (activeSyncPromise) {
+            return activeSyncPromise;
+          }
 
-          try {
-            // 1. Flush any queued offline/failed writes first
-            const queue = [...get().pendingSyncQueue];
-            const remainingQueue: PendingSyncItem[] = [];
-            for (const item of queue) {
-              const res = item.useMerge
-                ? await saveRecordWithMerge(item.collection, item.record)
-                : await saveRecordToCloud(item.collection, item.record);
-              if (!res.ok) {
-                remainingQueue.push(item);
-              }
-            }
+          activeSyncPromise = (async () => {
+            set({ isSyncing: true });
 
-            // 2. Pull full remote state
-            const remote = await syncAllFromCloud();
-            if (!remote.ok) {
-              set({
-                isSyncing: false,
-                syncError: remote.error || 'Sync failed',
-                pendingSyncQueue: remainingQueue,
-              });
-              return false;
-            }
-
-            set((state) => {
-              // Capture any remote tombstones so deleted items stay deleted
-              const tombstones = { ...state.deletedTombstones };
-              for (const list of [
-                remote.jobs,
-                remote.workers,
-                remote.posters,
-                remote.referralAccounts,
-              ]) {
-                for (const item of list || []) {
-                  if (item?.id && item?.deletedAt) {
-                    tombstones[item.id] = item.deletedAt;
-                  }
+            try {
+              const queue = [...get().pendingSyncQueue];
+              const remainingQueue: PendingSyncItem[] = [];
+              for (const item of queue) {
+                const res = item.useMerge
+                  ? await saveRecordWithMerge(item.collection, item.record)
+                  : await saveRecordToCloud(item.collection, item.record);
+                if (!res.ok) {
+                  remainingQueue.push(item);
                 }
               }
 
-              const mergedJobs = mergeCollectionById<Job>(
-                state.jobs,
-                remote.jobs,
-                mergeJobRecords,
-                tombstones
-              );
-              const mergedWorkers = mergeCollectionById<WorkerProfile>(
-                state.workers,
-                remote.workers,
-                mergeWorkerRecords,
-                tombstones
-              );
-              const mergedPosters = mergeCollectionById<PosterProfile>(
-                state.posters,
-                remote.posters,
-                mergePosterRecords,
-                tombstones
-              );
-              const mergedReferrals = mergeCollectionById<ReferralAccount>(
-                state.referralAccounts,
-                remote.referralAccounts,
-                mergeReferralRecords,
-                tombstones
-              );
-              const mergedDisputes = mergeCollectionById<DisputeRecord>(
-                state.disputes,
-                remote.disputes,
-                mergeDisputeRecords,
-                tombstones
-              );
-              const mergedDeletions = mergeCollectionById<DataDeletionRequest>(
-                state.dataDeletionRequests,
-                remote.dataDeletionRequests,
-                mergeDeletionRecords,
-                tombstones
-              );
+              const remote = await syncAllFromCloud();
+              if (!remote.ok) {
+                set({
+                  isSyncing: false,
+                  syncError: remote.error || 'Sync failed',
+                  pendingSyncQueue: remainingQueue,
+                });
+                return false;
+              }
 
-              // Keep active worker profile in sync with directory (e.g. Admin approval / ID verification!)
-              const syncedProfile =
-                state.profile.id !== 'worker-empty'
-                  ? mergedWorkers.find((w) => w.id === state.profile.id) || state.profile
-                  : state.profile;
+              set((state) => {
+                const tombstones = { ...state.deletedTombstones };
+                for (const list of [
+                  remote.jobs,
+                  remote.workers,
+                  remote.posters,
+                  remote.referralAccounts,
+                ]) {
+                  for (const item of list || []) {
+                    if (item?.id && item?.deletedAt) {
+                      tombstones[item.id] = item.deletedAt;
+                    }
+                  }
+                }
 
-              // Keep active poster profile in sync with directory (e.g. Admin verified toggle!)
-              const syncedPosterProfile =
-                state.posterProfile.id !== 'poster-empty'
-                  ? mergedPosters.find((p) => p.id === state.posterProfile.id) ||
-                    state.posterProfile
-                  : state.posterProfile;
+                const mergedJobs = mergeCollectionById<Job>(
+                  state.jobs,
+                  remote.jobs,
+                  mergeJobRecords,
+                  tombstones
+                );
+                const mergedWorkers = mergeCollectionById<WorkerProfile>(
+                  state.workers,
+                  remote.workers,
+                  mergeWorkerRecords,
+                  tombstones
+                );
+                const mergedPosters = mergeCollectionById<PosterProfile>(
+                  state.posters,
+                  remote.posters,
+                  mergePosterRecords,
+                  tombstones
+                );
+                const mergedReferrals = mergeCollectionById<ReferralAccount>(
+                  state.referralAccounts,
+                  remote.referralAccounts,
+                  mergeReferralRecords,
+                  tombstones
+                );
+                const mergedDisputes = mergeCollectionById<DisputeRecord>(
+                  state.disputes,
+                  remote.disputes,
+                  mergeDisputeRecords,
+                  tombstones
+                );
+                const mergedDeletions = mergeCollectionById<DataDeletionRequest>(
+                  state.dataDeletionRequests,
+                  remote.dataDeletionRequests,
+                  mergeDeletionRecords,
+                  tombstones
+                );
 
-              // Keep open job modal synced
-              const syncedSelectedJob = state.selectedJobForDetails
-                ? mergedJobs.find((j) => j.id === state.selectedJobForDetails?.id) || null
-                : null;
+                const activePhone = normalizePhone10(state.phone);
+                const matchedWorkerById =
+                  state.profile.id !== 'worker-empty'
+                    ? mergedWorkers.find((w) => w.id === state.profile.id)
+                    : undefined;
+                const matchedWorkerByPhone =
+                  activePhone.length >= 10
+                    ? findBestWorkerByPhone(mergedWorkers, activePhone)
+                    : undefined;
+                const syncedProfile = matchedWorkerById || matchedWorkerByPhone || state.profile;
 
-              const syncedCheckInJob = state.checkInModalJob
-                ? mergedJobs.find((j) => j.id === state.checkInModalJob?.id) || null
-                : null;
+                const matchedPosterById =
+                  state.posterProfile.id !== 'poster-empty'
+                    ? mergedPosters.find((p) => p.id === state.posterProfile.id)
+                    : undefined;
+                const matchedPosterByPhone =
+                  activePhone.length >= 10
+                    ? findBestPosterByPhone(mergedPosters, activePhone)
+                    : undefined;
+                const syncedPosterProfile =
+                  matchedPosterById || matchedPosterByPhone || state.posterProfile;
 
-              return {
-                jobs: mergedJobs,
-                workers: mergedWorkers,
-                posters: mergedPosters,
-                referralAccounts: mergedReferrals,
-                disputes: mergedDisputes,
-                dataDeletionRequests: mergedDeletions,
-                chatMessages: recomputeChatMessagesFromJobs(state.chatMessages, mergedJobs),
-                profile: syncedProfile,
-                posterProfile: syncedPosterProfile,
-                selectedJobForDetails: syncedSelectedJob,
-                checkInModalJob: syncedCheckInJob,
-                deletedTombstones: tombstones,
-                pendingSyncQueue: remainingQueue,
-                isSyncing: false,
-                lastSyncedAt: remote.syncedAt,
-                syncError: null,
-              };
-            });
-            return true;
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            console.warn('[CloudSync] syncFromCloud error:', msg);
-            set({ isSyncing: false, syncError: msg });
-            return false;
-          }
+                const restoredWorkerOnboarded =
+                  state.isOnboarded ||
+                  Boolean(syncedProfile.id !== 'worker-empty' && syncedProfile.name?.trim());
+                const restoredPosterOnboarded =
+                  state.isPosterOnboarded ||
+                  Boolean(
+                    syncedPosterProfile.id !== 'poster-empty' &&
+                      (syncedPosterProfile.companyName?.trim() || syncedPosterProfile.name?.trim())
+                  );
+
+                const syncedSelectedJob = state.selectedJobForDetails
+                  ? mergedJobs.find((j) => j.id === state.selectedJobForDetails?.id) || null
+                  : null;
+
+                const syncedCheckInJob = state.checkInModalJob
+                  ? mergedJobs.find((j) => j.id === state.checkInModalJob?.id) || null
+                  : null;
+
+                return {
+                  jobs: mergedJobs,
+                  workers: mergedWorkers,
+                  posters: mergedPosters,
+                  referralAccounts: mergedReferrals,
+                  disputes: mergedDisputes,
+                  dataDeletionRequests: mergedDeletions,
+                  chatMessages: recomputeChatMessagesFromJobs(state.chatMessages, mergedJobs),
+                  profile: syncedProfile,
+                  posterProfile: syncedPosterProfile,
+                  isOnboarded: restoredWorkerOnboarded,
+                  isPosterOnboarded: restoredPosterOnboarded,
+                  isAvailableToday: syncedProfile.isAvailableToday ?? state.isAvailableToday,
+                  selectedJobForDetails: syncedSelectedJob,
+                  checkInModalJob: syncedCheckInJob,
+                  deletedTombstones: tombstones,
+                  pendingSyncQueue: remainingQueue,
+                  isSyncing: false,
+                  lastSyncedAt: remote.syncedAt,
+                  syncError: null,
+                };
+              });
+              return true;
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              console.warn('[CloudSync] syncFromCloud error:', msg);
+              set({ isSyncing: false, syncError: msg });
+              return false;
+            } finally {
+              activeSyncPromise = null;
+            }
+          })();
+
+          return activeSyncPromise;
         },
 
         logout: () => {
@@ -2092,6 +2178,7 @@ export const useAppStore = create<AppState>()(
             isOnboarded: false,
             isPosterOnboarded: false,
             phone: '',
+            pendingAuthPhoto: null,
             profile: DEFAULT_PROFILE,
             posterProfile: DEFAULT_POSTER,
             pendingReferralCode: null,

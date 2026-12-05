@@ -10,17 +10,18 @@ import { Button } from '../components/ui/Button';
 import { ExperienceLevel, GenderOption, IdDocumentType, SkillCategory, WorkerProfile } from '../types';
 import { SKILLS_CATALOG, GUJARAT_CITIES } from '../data/skillsCatalog';
 import { compressImageFile } from '../utils/imageCompress';
+import { normalizePhone10 } from '../utils/syncMerge';
 
 export const OnboardingScreen: React.FC = () => {
   const {
     profile,
     phone,
+    pendingAuthPhoto,
+    setPendingAuthPhoto,
     referralAccounts,
     pendingReferralCode,
     generateMyReferralCode,
     updateReferralEnrollmentName,
-    setWorkUnitType,
-    updateProfile,
     completeOnboarding,
     showToast
   } = useAppStore();
@@ -149,12 +150,14 @@ export const OnboardingScreen: React.FC = () => {
     const cleanId = idDocType === 'aadhaar'
       ? aadhaarNumber.replace(/\D/g, '')
       : aadhaarNumber.replace(/\s+/g, '').trim().toUpperCase();
-    setWorkUnitType('individual');
+    const cleanPhone = normalizePhone10(profile.phone || phone);
 
     const completedProfile: WorkerProfile = {
       ...profile,
+      id: profile.id && profile.id !== 'worker-empty' ? profile.id : `worker-${cleanPhone || Date.now()}`,
       name: fullName.trim() || 'નવો શ્રમિક (Worker)',
-      phone: profile.phone || phone,
+      phone: cleanPhone,
+      photoUrl: profile.photoUrl || pendingAuthPhoto || '',
       gender,
       age: parseInt(age, 10) || 25,
       primaryCategory,
@@ -174,10 +177,10 @@ export const OnboardingScreen: React.FC = () => {
       paymentScreenshotUrl: activationMethod === 'paid_50' ? (paymentScreenshot || undefined) : undefined,
     };
 
-    updateProfile(completedProfile);
     completeOnboarding(completedProfile);
+    setPendingAuthPhoto(null);
     if (pendingReferralCode) {
-      updateReferralEnrollmentName(pendingReferralCode, completedProfile.phone, completedProfile.name);
+      updateReferralEnrollmentName(pendingReferralCode, cleanPhone, completedProfile.name);
     }
     showToast('પ્રોફાઇલ અને ID એડમિન ચકાસણી માટે મોકલાયેલ છે!', 'success');
   };

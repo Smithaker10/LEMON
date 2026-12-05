@@ -17,7 +17,13 @@ export const RoleSelectionScreen: React.FC = () => {
     creditReferralEnrollment,
     phone,
     profile,
-    posterProfile
+    posterProfile,
+    isOnboarded,
+    isPosterOnboarded,
+    pendingAuthPhoto,
+    setPendingAuthPhoto,
+    updateProfile,
+    updatePosterProfile,
   } = useAppStore();
 
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -28,6 +34,19 @@ export const RoleSelectionScreen: React.FC = () => {
   const [error, setError] = useState(false);
 
   const handleSelectRole = (role: 'worker' | 'job_poster' | 'admin') => {
+    if (role === 'worker' && pendingAuthPhoto && isOnboarded && profile.id !== 'worker-empty') {
+      updateProfile({ photoUrl: pendingAuthPhoto });
+      setPendingAuthPhoto(null);
+    } else if (
+      role === 'job_poster' &&
+      pendingAuthPhoto &&
+      isPosterOnboarded &&
+      posterProfile.id !== 'poster-empty'
+    ) {
+      updatePosterProfile({ photoUrl: pendingAuthPhoto });
+      setPendingAuthPhoto(null);
+    }
+
     if ((role === 'worker' || role === 'job_poster') && pendingReferralCode) {
       const displayName = role === 'worker'
         ? (profile.name || `Worker (${phone})`)
@@ -90,6 +109,11 @@ export const RoleSelectionScreen: React.FC = () => {
           <span className="mt-4 px-3 py-1 rounded-full bg-emerald-200 text-emerald-800 text-xs font-bold uppercase">
             મજૂર / મિસ્ત્રી (Labourer / Mistri)
           </span>
+          {isOnboarded && profile.name && (
+            <span className="mt-2 px-3 py-1 rounded-full bg-white border border-emerald-400 text-emerald-900 text-[11px] font-black">
+              ✓ ખાતું ઉપલબ્ધ: {profile.name}
+            </span>
+          )}
         </motion.button>
 
         {/* Job Poster Card - Red */}
@@ -111,6 +135,11 @@ export const RoleSelectionScreen: React.FC = () => {
           <span className="mt-4 px-3 py-1 rounded-full bg-red-200 text-red-800 text-xs font-bold uppercase">
             ઠેકેદાર / શેઠ (Employer)
           </span>
+          {isPosterOnboarded && (posterProfile.companyName || posterProfile.name) && (
+            <span className="mt-2 px-3 py-1 rounded-full bg-white border border-red-400 text-red-900 text-[11px] font-black">
+              ✓ ખાતું ઉપલબ્ધ: {posterProfile.companyName || posterProfile.name}
+            </span>
+          )}
         </motion.button>
       </div>
 

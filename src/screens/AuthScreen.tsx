@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
 import { compressImageFile } from '../utils/imageCompress';
 import { verifyAdminLogin } from '../services/cloudSync';
+import { normalizePhone10 } from '../utils/syncMerge';
 
 type AuthStep = 'phone' | 'otp' | 'photo';
 
@@ -14,13 +15,16 @@ export const AuthScreen: React.FC = () => {
   const {
     login,
     showToast,
-    updateProfile,
-    updatePosterProfile,
+    setPendingAuthPhoto,
     verifyOtp,
     referralAccounts,
     setPendingReferralCode,
     enterAdminViaCode,
-    syncFromCloud
+    syncFromCloud,
+    profile,
+    posterProfile,
+    isOnboarded,
+    isPosterOnboarded,
   } = useAppStore();
 
   const [step, setStep] = useState<AuthStep>('phone');
@@ -41,15 +45,30 @@ export const AuthScreen: React.FC = () => {
 
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const cleanPhone = phoneNumber.trim().replace(/\D/g, '');
+    const cleanPhone = normalizePhone10(phoneNumber);
     if (cleanPhone.length < 10) {
       showToast('કૃપા કરીને 10 અંકનો ફોન નંબર દાખલ કરો', 'error');
       return;
     }
 
+    setIsLoading(true);
+    await syncFromCloud();
     login(cleanPhone);
+    setIsLoading(false);
+
+    const restored = useAppStore.getState();
+    const hasExisting =
+      (restored.isOnboarded && Boolean(restored.profile.name?.trim())) ||
+      (restored.isPosterOnboarded &&
+        Boolean(restored.posterProfile.companyName?.trim() || restored.posterProfile.name?.trim()));
+
     setStep('otp');
-    showToast('હવે રેફરલ કોડ દાખલ કરો (અથવા 123456 વાપરો)', 'info');
+    showToast(
+      hasExisting
+        ? '✓ તમારું જૂનું ખાતું મળ્યું! લોગિન કોડ દાખલ કરો (અથવા 123456 વાપરો)'
+        : 'હવે રેફરલ કોડ દાખલ કરો (અથવા 123456 વાપરો)',
+      hasExisting ? 'success' : 'info'
+    );
   };
 
   const handleVerifyOtp = async (e?: React.FormEvent) => {
@@ -187,6 +206,21 @@ export const AuthScreen: React.FC = () => {
     startCamera();
   }, [startCamera]);
 
+  const hasRestoredAccount =
+    (isOnboarded && Boolean(profile.name?.trim())) ||
+    (isPosterOnboarded && Boolean(posterProfile.companyName?.trim() || posterProfile.name?.trim()));
+
+  const restoredDisplayName =
+    profile.name?.trim() || posterProfile.companyName?.trim() || posterProfile.name?.trim() || '';
+  const restoredPhoto = profile.photoUrl || posterProfile.photoUrl || '';
+
+  const handleContinueRestoredAccount = () => {
+    stopCamera();
+    setPendingAuthPhoto(null);
+    verifyOtp('authenticated');
+    showToast(`✓ સ્વાગત છે ${restoredDisplayName}! તમારી બધી વિગતો લોડ થઈ ગઈ છે.`, 'success');
+  };
+
   const handleFinishWithPhoto = async () => {
     if (!capturedPhoto) {
       showToast('કૃપા કરીને પહેલા લાઇવ સેલ્ફી ફોટો લો', 'error');
@@ -194,9 +228,7 @@ export const AuthScreen: React.FC = () => {
     }
     setIsLoading(true);
     try {
-      updateProfile({ photoUrl: capturedPhoto });
-      updatePosterProfile({ photoUrl: capturedPhoto });
-      // Mark as authenticated — App.tsx will route to onboarding/home
+      setPendingAuthPhoto(capturedPhoto);
       verifyOtp('authenticated');
       showToast('✓ લાઇવ પ્રોફાઇલ ફોટો સાચવ્યો!', 'success');
     } finally {
@@ -337,7 +369,7 @@ export const AuthScreen: React.FC = () => {
             </motion.form>
           )}
 
-          {/* ── STEP 3: Live Photo ── */}
+          {/* ── STEP 3: Restored Account Preview OR Live Photo ── */}
           {step === 'photo' && (
             <motion.div
               key="photo"
@@ -346,10 +378,51 @@ export const AuthScreen: React.FC = () => {
               exit={{ opacity: 0 }}
               className="space-y-5"
             >
+              {hasRestoredAccount && !cameraActive && !capturedPhoto && (
+                <div className="p-4 rounded-3xl bg-emerald-50 border-2 border-emerald-300 space-y-3">
+                  <div className="flex items-center gap-3">
+                    {restoredPhoto ? (
+                      <img
+                        src={restoredPhoto}
+                        alt={restoredDisplayName}
+                        className="w-14 h-14 rounded-2xl object-cover border-2 border-white shadow"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white font-heading text-xl flex items-center justify-center shrink-0">
+                        {restoredDisplayName.charAt(0)}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full inline-block">
+                        ✓ Account Restored From Cloud
+                      </span>
+                      <h3 className="text-base font-extrabold text-primary truncate mt-1">
+                        {restoredDisplayName}
+                      </h3>
+                      <p className="text-xs font-semibold text-emerald-800 truncate">
+                        +91 {phoneNumber} • {(profile.city || posterProfile.city || 'Gujarat')}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={handleContinueRestoredAccount}
+                    rightIcon={<CheckCircle2 className="w-5 h-5 text-accent" />}
+                  >
+                    જૂના ખાતાથી સીધા આગળ વધો (Continue)
+                  </Button>
+                </div>
+              )}
+
               <div>
-                <h2 className="text-2xl font-extrabold text-primary">📸 તમારો ફોટો લો</h2>
+                <h2 className="text-2xl font-extrabold text-primary">
+                  {hasRestoredAccount ? '📸 અથવા નવો ફોટો અપડેટ કરો' : '📸 તમારો ફોટો લો'}
+                </h2>
                 <p className="text-sm font-semibold text-secondary mt-1">
-                  એક સ્પષ્ટ સેલ્ફી લો — ID ચકાસણી માટે જરૂરી છે
+                  {hasRestoredAccount
+                    ? 'તમારો જૂનો ફોટો અને વિગતો સુરક્ષિત છે; ઇચ્છો તો જ નવો સેલ્ફી લો.'
+                    : 'એક સ્પષ્ટ સેલ્ફી લો — ID ચકાસણી માટે જરૂરી છે'}
                 </p>
               </div>
 

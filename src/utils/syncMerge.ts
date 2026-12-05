@@ -12,6 +12,63 @@ import {
   RatingEntry,
 } from '../types';
 
+export function normalizePhone10(phone?: string | null): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+export function findBestWorkerByPhone(
+  workers: WorkerProfile[],
+  phone?: string | null
+): WorkerProfile | undefined {
+  const target = normalizePhone10(phone);
+  if (target.length < 10) return undefined;
+  const matches = (workers || []).filter(
+    (w) => !w.deletedAt && normalizePhone10(w.phone) === target
+  );
+  if (matches.length === 0) return undefined;
+  return matches.sort((a, b) => {
+    const scoreA =
+      (a.approvalStatus === 'approved' ? 100 : 0) +
+      (a.idVerified ? 50 : 0) +
+      (a.name?.trim() ? 25 : 0) +
+      (a.completedJobsCount || 0);
+    const scoreB =
+      (b.approvalStatus === 'approved' ? 100 : 0) +
+      (b.idVerified ? 50 : 0) +
+      (b.name?.trim() ? 25 : 0) +
+      (b.completedJobsCount || 0);
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    return getFreshnessMs(b) - getFreshnessMs(a);
+  })[0];
+}
+
+export function findBestPosterByPhone(
+  posters: PosterProfile[],
+  phone?: string | null
+): PosterProfile | undefined {
+  const target = normalizePhone10(phone);
+  if (target.length < 10) return undefined;
+  const matches = (posters || []).filter(
+    (p) => !p.deletedAt && normalizePhone10(p.phone) === target
+  );
+  if (matches.length === 0) return undefined;
+  return matches.sort((a, b) => {
+    const scoreA =
+      (a.verified ? 100 : 0) +
+      (a.companyName?.trim() ? 30 : 0) +
+      (a.name?.trim() ? 20 : 0) +
+      (a.totalJobsPosted || 0);
+    const scoreB =
+      (b.verified ? 100 : 0) +
+      (b.companyName?.trim() ? 30 : 0) +
+      (b.name?.trim() ? 20 : 0) +
+      (b.totalJobsPosted || 0);
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    return getFreshnessMs(b) - getFreshnessMs(a);
+  })[0];
+}
+
 export interface SyncableRecord {
   id: string;
   updatedAt?: string;
