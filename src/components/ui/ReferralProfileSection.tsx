@@ -33,7 +33,7 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
     (r) => cleanPhone.length > 0 && r.ownerPhone.replace(/\D/g, '') === cleanPhone
   );
 
-  const appDownloadUrl = 'https://yatharthkoshti.github.io/LEMON/';
+  const appDownloadUrl = 'https://yatharthkoshti.github.io/Digital Labour Chowk/';
 
   const handleGenerate = () => {
     const code = generateMyReferralCode(ownerName, ownerPhone, ownerRole);
@@ -50,11 +50,11 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
 
   const handleShare = async () => {
     if (!myAccount) return;
-    const text = `LEMON એપ ડાઉનલોડ કરો: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myAccount.code}`;
+    const text = `Digital Labour Chowk એપ ડાઉનલોડ કરો: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myAccount.code}`;
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'LEMON App - Join with my Referral Code',
+          title: 'Digital Labour Chowk App - Join with my Referral Code',
           text,
           url: appDownloadUrl
         });
@@ -124,7 +124,7 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
       {!myAccount ? (
         <div className="bg-amber-50/70 rounded-3xl p-4 border border-amber-200 text-center space-y-3">
           <p className="text-xs font-semibold text-gray-700 leading-relaxed">
-            તમારો યુનિક રેફરલ કોડ બનાવો અને લોકોને LEMON એપમાં જોડો.
+            તમારો યુનિક રેફરલ કોડ બનાવો અને લોકોને Digital Labour Chowk એપમાં જોડો.
             <br />
             <strong className="text-primary">મજૂર જોડાય તો ₹૨૦</strong> અને{' '}
             <strong className="text-primary">કોન્ટ્રાક્ટર જોડાય તો ₹૧૦૦</strong> મેળવો!

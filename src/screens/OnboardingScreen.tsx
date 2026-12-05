@@ -52,9 +52,9 @@ export const OnboardingScreen: React.FC = () => {
     ? currentAccount.workersReferred + currentAccount.contractorsReferred
     : 0;
 
-  const appDownloadUrl = 'https://yatharthkoshti.github.io/LEMON/';
+  const appDownloadUrl = 'https://yatharthkoshti.github.io/Digital Labour Chowk/';
   const upiId = 'koshtiyatharth7777-1@okicici';
-  const upiPayload = `upi://pay?pa=${upiId}&pn=Yatharth%20Koshti&am=50&cu=INR&tn=LEMON%20Worker%20Registration%20Fee`;
+  const upiPayload = `upi://pay?pa=${upiId}&pn=Yatharth%20Koshti&am=50&cu=INR&tn=Digital Labour Chowk%20Worker%20Registration%20Fee`;
 
   const handleStep1Next = () => {
     const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
@@ -79,7 +79,7 @@ export const OnboardingScreen: React.FC = () => {
 
   const handleShareWhatsApp = () => {
     const text = encodeURIComponent(
-      `નમસ્તે! LEMON એપ પર દરરોજ રોકડ કામ મેળવો.\nડાઉનલોડ લિંક: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myReferralCode}`
+      `નમસ્તે! Digital Labour Chowk એપ પર દરરોજ રોકડ કામ મેળવો.\nડાઉનલોડ લિંક: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myReferralCode}`
     );
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   };

@@ -132,7 +132,7 @@ export const PosterMapHome: React.FC = () => {
                 <span className="text-lg">🍋</span>
               </div>
               <div className="text-left">
-                <p className="font-heading text-lg leading-none text-primary">LEMON</p>
+                <p className="font-heading text-lg leading-none text-primary">Digital Labour Chowk</p>
                 <p className="text-[10px] font-bold text-secondary truncate max-w-[140px]">
                   {posterProfile.companyName || 'Job Poster'}
                 </p>

@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Check, CheckCircle2, Globe, MapPin, Navigation, Sparkles, Clock, Car, Footprints, Volume2, Calendar
+  Check, CheckCircle2, Globe, MapPin, Navigation, Sparkles, Clock, Car, Footprints, Volume2, Calendar, Phone
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { OpenStreetMap } from '../components/map/OpenStreetMap';
@@ -15,6 +15,7 @@ export const WorkerMapHome: React.FC = () => {
   const { t } = useTranslation();
   const {
     jobs,
+    posters,
     profile,
     isAvailableToday,
     toggleAvailability,
@@ -76,9 +77,29 @@ export const WorkerMapHome: React.FC = () => {
   );
 
   const activeJob = useMemo(
-    () => jobs.find((j) => (j.status === 'assigned' || j.status === 'accepted') && j.assignedWorkers.some((w) => w.workerId === profile.id)),
+    () =>
+      jobs.find(
+        (j) =>
+          j.status !== 'completed' &&
+          j.status !== 'cancelled' &&
+          j.assignedWorkers.some(
+            (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+          )
+      ),
     [jobs, profile.id]
   );
+
+  // If the worker already applied/accepted a job on the selected day, only show that job (hide new jobs)
+  const appliedJobOnSelectedDate = useMemo(() => {
+    if (selectedDate === 'all') return null;
+    return (
+      dateFilteredJobs.find((j) =>
+        j.assignedWorkers.some(
+          (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+        )
+      ) || null
+    );
+  }, [dateFilteredJobs, selectedDate, profile.id]);
 
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
@@ -134,7 +155,12 @@ export const WorkerMapHome: React.FC = () => {
     );
   };
 
-  const listJobs = sheetTab === 'my_work' ? myWork : dateFilteredJobs;
+  const listJobs =
+    sheetTab === 'my_work'
+      ? myWork
+      : appliedJobOnSelectedDate
+      ? [appliedJobOnSelectedDate]
+      : dateFilteredJobs;
 
   const renderUnitTypes = (types?: string[]) => {
     if (!types || types.length === 0 || (types.length === 1 && types[0] === 'any')) return null;
@@ -195,10 +221,10 @@ export const WorkerMapHome: React.FC = () => {
           <div className="flex items-start justify-between gap-2">
             <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-soft px-3 py-2 flex items-center gap-2">
               <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0">
-                <img src="./logo.jpg" alt="LEMON" className="w-full h-full object-cover" />
+                <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
               </div>
               <div>
-                <p className="font-heading text-lg leading-none text-primary">LEMON</p>
+                <p className="font-heading text-lg leading-none text-primary">Digital Labour Chowk</p>
                 <p className="text-[10px] font-bold text-secondary truncate max-w-[120px]">
                   {profile.city}
                 </p>
@@ -348,8 +374,8 @@ export const WorkerMapHome: React.FC = () => {
 
           {/* Active Job Warning: if worker is already on an active job, display note */}
           {activeJob && sheetTab === 'nearby' && (
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-xs text-blue-900 font-medium flex items-center justify-between">
-              <span>{t('map_home.already_active_job', 'તમારી પાસે હાલમાં સક્રિય જોબ છે. પૂર્ણ થાય પછી નવું કામ સ્વીકારી શકાશે.')}</span>
+            <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 text-xs text-emerald-900 font-bold flex items-center justify-between">
+              <span>✓ ૧ કામ સક્રિય છે (One job is active) — {t('map_home.already_active_job', 'તમારી પાસે હાલમાં સક્રિય જોબ છે.')}</span>
             </div>
           )}
 
@@ -367,13 +393,19 @@ export const WorkerMapHome: React.FC = () => {
                 const isSelected = selectedJob?.id === job.id;
                 const isAssignedToMe = job.assignedWorkers.some((w) => w.workerId === profile.id);
                 const hasActiveBlock = Boolean(activeJob && !isAssignedToMe);
+                const contractorPhone =
+                  job.posterPhone ||
+                  posters.find((p) => p.id === job.posterId)?.phone ||
+                  '98250 12345';
 
                 return (
                   <div
                     key={job.id}
                     onClick={() => handleSelectJob(job)}
-                    className={`p-3 rounded-2xl border transition-all cursor-pointer ${
-                      isSelected
+                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                      isAssignedToMe
+                        ? 'border-2 border-emerald-500 bg-emerald-50 shadow-soft'
+                        : isSelected
                         ? 'border-primary bg-yellow-50/50 shadow-soft'
                         : 'border-gray-100 bg-white shadow-2xs hover:border-gray-200'
                     }`}
@@ -420,6 +452,27 @@ export const WorkerMapHome: React.FC = () => {
                         </p>
                       </div>
                     </div>
+
+                    {isAssignedToMe && (
+                      <div className="mt-2.5 p-2.5 rounded-xl bg-white/90 border border-emerald-300 space-y-1.5 text-xs">
+                        <p className="font-bold text-emerald-900">
+                          📝 કામની વિગત (Job JD): <span className="font-medium text-gray-800">{job.description}</span>
+                        </p>
+                        <div className="flex items-center justify-between pt-1 border-t border-emerald-100">
+                          <span className="font-bold text-emerald-900">
+                            👷 કોન્ટ્રાક્ટર: {job.company}
+                          </span>
+                          <a
+                            href={`tel:${contractorPhone.replace(/\s+/g, '')}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px]"
+                          >
+                            <Phone className="w-3 h-3" />
+                            <span>{contractorPhone}</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
                       <button

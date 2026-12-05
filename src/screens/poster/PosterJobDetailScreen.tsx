@@ -91,6 +91,16 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
             )}
           </div>
         </div>
+
+        {/* Shareable Site Attendance QR Button */}
+        <button
+          type="button"
+          onClick={() => setQrOpen(true)}
+          className="w-full py-3.5 px-4 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all"
+        >
+          <QrCode className="w-5 h-5 text-accent" />
+          <span>સાઇટ હાજરી QR કોડ જુઓ અને શેર કરો (Share Attendance QR)</span>
+        </button>
       </div>
 
       {/* OpenStreetMap Preview */}

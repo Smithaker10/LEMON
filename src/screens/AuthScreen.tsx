@@ -4,6 +4,7 @@ import { Phone, ArrowRight, ShieldCheck, CheckCircle2, RotateCcw, Camera, X, Ref
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
+import { compressImageFile } from '../utils/imageCompress';
 
 type AuthStep = 'phone' | 'otp' | 'photo';
 
@@ -32,6 +33,7 @@ export const AuthScreen: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const nativeCameraRef = useRef<HTMLInputElement>(null);
 
   // ── REFERRAL / ACCESS CODE FLOW ──────────────────────────────────────────
 
@@ -58,10 +60,10 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    // 1. Admin access code
-    if (cleanCode === '240715') {
+    // 1. Admin portal access
+    if (cleanPhone === '8141056486' && cleanCode === '12233122') {
       enterAdminViaCode(cleanPhone);
-      showToast('👑 Admin Access Granted!', 'success');
+      showToast('✓ Admin Access Granted!', 'success');
       return;
     }
 
@@ -93,6 +95,10 @@ export const AuthScreen: React.FC = () => {
 
   const startCamera = useCallback(async () => {
     try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        nativeCameraRef.current?.click();
+        return;
+      }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(t => t.stop());
       }
@@ -100,15 +106,29 @@ export const AuthScreen: React.FC = () => {
         video: { facingMode, width: { ideal: 640 }, height: { ideal: 640 } },
       });
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-      }
       setCameraActive(true);
-    } catch (err) {
-      showToast('કૅમેરા ખોલવામાં ભૂલ. ગ્રંથ ત્વ (permission) આપો.', 'error');
+      setTimeout(async () => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          try { await videoRef.current.play(); } catch {}
+        }
+      }, 50);
+    } catch {
+      nativeCameraRef.current?.click();
     }
   }, [facingMode]);
+
+  const handleNativeCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 480, 0.65);
+      setCapturedPhoto(compressed);
+      stopCamera();
+    } catch {
+      showToast('ફોટો લોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
+    }
+  };
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach(t => t.stop());
@@ -127,8 +147,12 @@ export const AuthScreen: React.FC = () => {
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const maxSide = 480;
+    const vw = video.videoWidth || 480;
+    const vh = video.videoHeight || 480;
+    const scale = Math.min(1, maxSide / Math.max(vw, vh));
+    canvas.width = Math.round(vw * scale);
+    canvas.height = Math.round(vh * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -137,9 +161,9 @@ export const AuthScreen: React.FC = () => {
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(video, 0, 0);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
     setCapturedPhoto(dataUrl);
     stopCamera();
   }, [facingMode, stopCamera]);
@@ -182,7 +206,7 @@ export const AuthScreen: React.FC = () => {
           animate={{ scale: 1, opacity: 1 }}
           className="inline-flex items-center justify-center w-24 h-24 rounded-3xl overflow-hidden shadow-soft-lg mb-3"
         >
-          <img src="./logo.jpg" alt="LEMON Digital Labour Chowk" className="w-full h-full object-cover" />
+          <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
         </motion.div>
         <h1 className="font-heading text-4xl text-primary tracking-wider">{t('app.name')}</h1>
         <p className="text-lg font-bold text-primary mt-1">{t('app.tagline')}</p>
@@ -357,7 +381,26 @@ export const AuthScreen: React.FC = () => {
                 )}
 
                 <canvas ref={canvasRef} className="hidden" />
+                <input
+                  ref={nativeCameraRef}
+                  type="file"
+                  accept="image/*"
+                  capture="user"
+                  className="hidden"
+                  onChange={handleNativeCameraCapture}
+                />
               </div>
+
+              {!cameraActive && !capturedPhoto && (
+                <button
+                  type="button"
+                  onClick={() => nativeCameraRef.current?.click()}
+                  className="w-full py-2.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-primary font-bold text-xs flex items-center justify-center gap-2"
+                >
+                  <Camera className="w-4 h-4" />
+                  <span>ફોનનો કેમેરા સીધો ખોલો (Open Phone Camera)</span>
+                </button>
+              )}
 
               {/* Controls */}
               {cameraActive && !capturedPhoto && (

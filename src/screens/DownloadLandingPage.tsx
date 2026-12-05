@@ -15,7 +15,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
   const [copied, setCopied] = useState(false);
   const currentUrl = typeof window !== 'undefined'
     ? window.location.href.split('#')[0]
-    : 'https://yatharthkoshti.github.io/LEMON/';
+    : 'https://yatharthkoshti.github.io/Digital Labour Chowk/';
   const downloadApkUrl = typeof window !== 'undefined'
     ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
     : './lemon.apk';
@@ -30,8 +30,8 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'LEMON App - Download Android App',
-          text: 'LEMON એપ ડાઉનલોડ કરો - ડિજિટલ મજૂર નાકો અને કોન્ટ્રાક્ટર નેટવર્ક:\n',
+          title: 'Digital Labour Chowk App - Download Android App',
+          text: 'Digital Labour Chowk એપ ડાઉનલોડ કરો - ડિજિટલ મજૂર નાકો અને કોન્ટ્રાક્ટર નેટવર્ક:\n',
           url: currentUrl
         });
       } catch (e) {
@@ -50,11 +50,11 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
         <header className="flex items-center justify-between pt-2">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg shrink-0">
-              <img src="./logo.jpg" alt="LEMON Logo" className="w-full h-full object-cover" />
+              <img src="./logo.jpg" alt="Digital Labour Chowk Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="font-heading text-xl font-black tracking-tight text-white flex items-center gap-2">
-                <span>LEMON</span>
+                <span>Digital Labour Chowk</span>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-accent text-primary">
                   v{CURRENT_APP_VERSION}
                 </span>

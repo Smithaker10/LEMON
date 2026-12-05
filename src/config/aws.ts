@@ -1,4 +1,4 @@
-// AWS Production Configuration for LEMON
+// AWS Production Configuration for Digital Labour Chowk
 export const AWS_CONFIG = {
   region: (import.meta as any).env?.VITE_AWS_REGION || 'ap-south-1',
   accessKeyId: (import.meta as any).env?.VITE_AWS_ACCESS_KEY_ID || '',

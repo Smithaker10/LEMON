@@ -6,6 +6,7 @@ import {
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { PosterProfile, PosterType } from '../../types';
+import { compressImageFile } from '../../utils/imageCompress';
 
 export const PosterOnboardingScreen: React.FC = () => {
   const { posterProfile, phone, completePosterOnboarding, showToast } = useAppStore();
@@ -22,9 +23,14 @@ export const PosterOnboardingScreen: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const nativeCameraRef = useRef<HTMLInputElement>(null);
 
   const startCamera = useCallback(async () => {
     try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        nativeCameraRef.current?.click();
+        return;
+      }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
@@ -32,15 +38,29 @@ export const PosterOnboardingScreen: React.FC = () => {
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } }
       });
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-      }
       setCameraActive(true);
+      setTimeout(async () => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          try { await videoRef.current.play(); } catch {}
+        }
+      }, 50);
     } catch {
-      showToast('કૅમેરા ખોલવામાં ભૂલ. કૃપા કરીને કૅમેરા પરવાનગી આપો.', 'error');
+      nativeCameraRef.current?.click();
     }
-  }, [showToast]);
+  }, []);
+
+  const handleNativeCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 480, 0.65);
+      setPhotoUrl(compressed);
+      setCameraActive(false);
+    } catch {
+      showToast('ફોટો લોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
+    }
+  };
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -130,6 +150,14 @@ export const PosterOnboardingScreen: React.FC = () => {
                 <Camera className="w-8 h-8 text-gray-400" />
               )}
               <canvas ref={canvasRef} className="hidden" />
+              <input
+                ref={nativeCameraRef}
+                type="file"
+                accept="image/*"
+                capture="user"
+                className="hidden"
+                onChange={handleNativeCapture}
+              />
             </div>
 
             {cameraActive ? (

@@ -33,7 +33,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-2xs max-w-lg mx-auto">
       <div className="flex items-center justify-between px-4 py-3">
-        {/* Lemon Brand */}
+        {/* Digital Labour Chowk Brand */}
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center shadow-soft">
             <span className="text-xl">🍋</span>
@@ -41,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-heading text-2xl tracking-wide text-primary leading-none">
-                LEMON
+                Digital Labour Chowk
               </span>
               <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-sm bg-accent text-primary">
                 Worker

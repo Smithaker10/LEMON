@@ -33,7 +33,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
             {t('profile.title')}
           </h2>
           <p className="text-xs sm:text-sm font-semibold text-secondary">
-            તમારું લેમન ડિજિટલ ઓળખ પત્ર
+            તમારું ડિજિટલ લેબર ચોક ડિજિટલ ઓળખ પત્ર
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
         {/* Verification badge */}
         <div className="mt-3 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-1 rounded-full text-xs font-black">
           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>{t('profile.verified_worker')} (LEMON ID: {profile.id})</span>
+          <span>{t('profile.verified_worker')} (Digital Labour Chowk ID: {profile.id})</span>
         </div>
 
         <div className="mt-3 flex justify-center">

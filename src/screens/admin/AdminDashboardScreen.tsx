@@ -96,7 +96,7 @@ export const AdminDashboardScreen: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-lg font-bold tracking-tight">
-                  LEMON Admin Control Center
+                  Digital Labour Chowk Admin Control Center
                 </h1>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-red-600 text-white">
                   Super Admin
@@ -107,6 +107,33 @@ export const AdminDashboardScreen: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                const state = useAppStore.getState();
+                const backupPayload = {
+                  exportedAt: new Date().toISOString(),
+                  workers: state.workers,
+                  posters: state.posters,
+                  jobs: state.jobs,
+                  referralAccounts: state.referralAccounts,
+                  disputes: state.disputes,
+                  dataDeletionRequests: state.dataDeletionRequests,
+                };
+                const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `dlc-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('✓ સંપૂર્ણ ડેટા બેકઅપ કોપી ડાઉનલોડ થઈ!', 'success');
+              }}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-black text-white transition-colors flex items-center gap-1.5 shadow-xs"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Export Backup</span>
+            </button>
+
             <button
               onClick={() => { window.location.hash = '#download'; }}
               className="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-dark text-xs font-black text-primary transition-colors flex items-center gap-1.5 shadow-xs"
@@ -199,7 +226,7 @@ export const AdminDashboardScreen: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-gray-300 mt-0.5">
-                GitHub પર કોડ પુશ કરી version.json અપડેટ કરતાં તમામ યૂઝર્સના ફોનમાં સીધું "Update LEMON App" નું પોપઅપ જશે.
+                GitHub પર કોડ પુશ કરી version.json અપડેટ કરતાં તમામ યૂઝર્સના ફોનમાં સીધું "Update Digital Labour Chowk App" નું પોપઅપ જશે.
               </p>
             </div>
           </div>

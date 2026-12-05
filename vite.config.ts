@@ -13,9 +13,9 @@ export default defineConfig({
         navigateFallbackDenylist: [/\.apk$/]
       },
       manifest: {
-        name: 'LEMON - મજૂર ચોક (Worker App)',
-        short_name: 'LEMON',
-        description: 'The Digital Labour Chowk for Skilled & Daily Wage Workers',
+        name: 'Digital Labour Chowk - મજૂર ચોક',
+        short_name: 'Digital Labour Chowk',
+        description: 'Digital Labour Chowk for Skilled & Daily Wage Workers',
         theme_color: '#FFD54A',
         background_color: '#F7F8FA',
         display: 'standalone',

@@ -1,5 +1,36 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
+
+const BACKUP_STORAGE_KEY = 'dlc_backup_v1';
+
+const resilientStorage: StateStorage = {
+  getItem: (name: string): string | null => {
+    try {
+      const primary = localStorage.getItem(name);
+      if (primary) return primary;
+      return localStorage.getItem(BACKUP_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name: string, value: string): void => {
+    try {
+      localStorage.setItem(name, value);
+      try {
+        localStorage.setItem(BACKUP_STORAGE_KEY, value);
+      } catch {
+        // Ignore if backup quota is full; primary is already saved
+      }
+    } catch (err) {
+      console.warn('[Storage] Primary write quota warning:', err);
+    }
+  },
+  removeItem: (name: string): void => {
+    try {
+      localStorage.removeItem(name);
+    } catch {}
+  }
+};
 import { 
   Language, WorkerProfile, Job, NotificationItem, NavigationTab, 
   UserRole, PosterType, PosterProfile, PosterTab, JobAssignment, ChatMessage, DisputeRecord,
@@ -572,6 +603,7 @@ export const useAppStore = create<AppState>()(
           title: newJobData.title || 'નવું કન્સ્ટ્રક્શન કામ',
           company: get().posterProfile.companyName || 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર',
           posterId: get().posterProfile.id,
+          posterPhone: get().posterProfile.phone || get().phone,
           posterType: get().posterProfile.posterType,
           category: newJobData.category || 'construction',
           location: newJobData.location || 'એસ.જી. હાઇવે, અમદાવાદ',
@@ -790,7 +822,7 @@ export const useAppStore = create<AppState>()(
         const newAccount: ReferralAccount = {
           id: `ref-${Date.now()}`,
           code: newCode,
-          ownerName: ownerName || 'LEMON User',
+          ownerName: ownerName || 'Digital Labour Chowk User',
           ownerPhone: cleanPhone || ownerPhone,
           ownerRole,
           source: 'profile_generated',
@@ -949,6 +981,16 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'lemon_unified_store',
+      version: 2,
+      storage: createJSONStorage(() => resilientStorage),
+      migrate: (persistedState: any) => {
+        if (!persistedState || typeof persistedState !== 'object') return persistedState;
+        return {
+          ...persistedState,
+          referralAccounts: persistedState.referralAccounts || [],
+          dataDeletionRequests: persistedState.dataDeletionRequests || [],
+        };
+      },
       partialize: (state) => ({
         currentPortal: state.currentPortal,
         isAuthenticated: state.isAuthenticated,

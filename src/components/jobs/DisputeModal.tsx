@@ -43,9 +43,9 @@ export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose
     const ticketId = `TICKET-${Date.now().toString().slice(-6)}`;
     
     // Construct dispute email
-    const subject = encodeURIComponent(`[LEMON DISPUTE ${ticketId}] Job: ${job.title} - ${job.company}`);
+    const subject = encodeURIComponent(`[Digital Labour Chowk DISPUTE ${ticketId}] Job: ${job.title} - ${job.company}`);
     const emailBody = encodeURIComponent(
-      `LEMON LABOR DISPUTE REPORT\n` +
+      `Digital Labour Chowk LABOR DISPUTE REPORT\n` +
       `Ticket ID: ${ticketId}\n` +
       `Date: ${new Date().toLocaleString()}\n` +
       `-----------------------------------------\n` +
@@ -68,7 +68,7 @@ export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose
       `Worker Statement:\n${description || 'No additional written statement'}\n` +
       `Voice Note Attached: ${audioUrl ? 'Yes (Local Media URL recorded)' : 'No'}\n` +
       `-----------------------------------------\n` +
-      `Sent via Lemon Digital Labour Chowk Platform to lemonabuses@gmail.com`
+      `Sent via Digital Labour Chowk Platform to lemonabuses@gmail.com`
     );
 
     // Trigger standard mail client to lemonabuses@gmail.com

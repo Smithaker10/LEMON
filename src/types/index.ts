@@ -99,6 +99,7 @@ export interface Job {
   title: string;
   company: string;
   posterId: string;
+  posterPhone?: string;
   posterType: PosterType;
   category: SkillCategory;
   location: string;
