@@ -40,6 +40,15 @@ import { INITIAL_JOBS, INITIAL_NOTIFICATIONS } from '../data/sampleJobs';
 import { SAMPLE_WORKERS } from '../data/sampleWorkers';
 import { SAMPLE_POSTERS } from '../data/samplePosters';
 import i18n from '../i18n';
+import { saveRecordToCloud, syncAllFromCloud } from '../services/cloudSync';
+
+function mergeById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
+  if (!remoteItems || remoteItems.length === 0) return localItems;
+  const map = new Map<string, T>();
+  for (const item of localItems) map.set(item.id, item);
+  for (const item of remoteItems) map.set(item.id, item);
+  return Array.from(map.values());
+}
 
 interface ToastState {
   message: string;
@@ -161,6 +170,9 @@ interface AppState {
   // Data Deletion Requests (Security & Privacy)
   dataDeletionRequests: DataDeletionRequest[];
   submitDataDeletionRequest: (reason?: string) => void;
+
+  // Cloud Sync (AWS DynamoDB)
+  syncFromCloud: () => Promise<void>;
 }
 
 
@@ -347,6 +359,7 @@ export const useAppStore = create<AppState>()(
       },
 
       completePosterOnboarding: (newPosterProfile: PosterProfile) => {
+        saveRecordToCloud('posters', newPosterProfile);
         set((state) => {
           const existingIdx = state.posters.findIndex(p => p.id === newPosterProfile.id);
           const updatedPosters = existingIdx >= 0
@@ -391,6 +404,7 @@ export const useAppStore = create<AppState>()(
           ...newProfile,
           approvalStatus: newProfile.approvalStatus || 'pending_approval'
         };
+        saveRecordToCloud('workers', profileWithApproval);
         set((state) => {
           const existingIdx = state.workers.findIndex(w => w.id === profileWithApproval.id);
           const updatedWorkers = existingIdx >= 0
@@ -635,6 +649,7 @@ export const useAppStore = create<AppState>()(
           ]
         };
 
+        saveRecordToCloud('jobs', newJob);
         set((state) => ({
           jobs: [newJob, ...state.jobs],
           posterProfile: {
@@ -806,6 +821,7 @@ export const useAppStore = create<AppState>()(
           id: `disp-${Date.now()}`,
           createdAt: new Date().toLocaleString()
         };
+        saveRecordToCloud('disputes', newDispute);
         set((state) => ({ disputes: [newDispute, ...state.disputes] }));
       },
 
@@ -833,6 +849,7 @@ export const useAppStore = create<AppState>()(
           createdAt: new Date().toISOString(),
           enrollments: []
         };
+        saveRecordToCloud('referrals', newAccount);
         set((s) => ({ referralAccounts: [newAccount, ...s.referralAccounts] }));
         return newCode;
       },
@@ -866,6 +883,7 @@ export const useAppStore = create<AppState>()(
           createdAt: new Date().toISOString(),
           enrollments: []
         };
+        saveRecordToCloud('referrals', newAccount);
         set((s) => ({ referralAccounts: [newAccount, ...s.referralAccounts] }));
         return { success: true, code };
       },
@@ -956,9 +974,26 @@ export const useAppStore = create<AppState>()(
           requestedAt: new Date().toISOString(),
           status: 'pending'
         };
+        saveRecordToCloud('deletion-requests', req);
         set((s) => ({
           dataDeletionRequests: [req, ...s.dataDeletionRequests]
         }));
+      },
+
+      syncFromCloud: async () => {
+        try {
+          const remote = await syncAllFromCloud();
+          set((state) => ({
+            jobs: mergeById(state.jobs, remote.jobs),
+            workers: mergeById(state.workers, remote.workers),
+            posters: mergeById(state.posters, remote.posters),
+            referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts),
+            disputes: mergeById(state.disputes, remote.disputes),
+            dataDeletionRequests: mergeById(state.dataDeletionRequests, remote.dataDeletionRequests)
+          }));
+        } catch (err) {
+          console.warn('[CloudSync] syncFromCloud error:', err);
+        }
       },
 
       logout: () => {

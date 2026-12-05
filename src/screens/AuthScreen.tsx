@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
 import { compressImageFile } from '../utils/imageCompress';
+import { verifyAdminLogin } from '../services/cloudSync';
 
 type AuthStep = 'phone' | 'otp' | 'photo';
 
@@ -60,8 +61,11 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    // 1. Admin portal access
-    if (cleanPhone === '8141056486' && cleanCode === '12233122') {
+    // 1. Server-side Admin portal verification via AWS API Gateway + DynamoDB
+    setIsLoading(true);
+    const isAdmin = await verifyAdminLogin(cleanPhone, cleanCode);
+    setIsLoading(false);
+    if (isAdmin) {
       enterAdminViaCode(cleanPhone);
       showToast('✓ Admin Access Granted!', 'success');
       return;

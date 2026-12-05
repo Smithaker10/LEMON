@@ -5,9 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store/useAppStore';
 import { Dialog } from '../components/ui/Dialog';
 import { Button } from '../components/ui/Button';
-
-const ADMIN_USERNAME = '8141056486';
-const ADMIN_PASSWORD = '12233122';
+import { verifyAdminLogin } from '../services/cloudSync';
 
 export const RoleSelectionScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -39,14 +37,15 @@ export const RoleSelectionScreen: React.FC = () => {
     completeRoleSelection();
   };
 
-  const handleAdminLogin = () => {
-    if (username.trim() === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+  const handleAdminLogin = async () => {
+    const ok = await verifyAdminLogin(username, password);
+    if (ok) {
       setAdminModalOpen(false);
       showToast('✓ Admin access granted!', 'success');
       handleSelectRole('admin');
     } else {
       setError(true);
-      showToast('ખોટું username અથવા password', 'error');
+      showToast('ખોટો ફોન નંબર અથવા પાસવર્ડ', 'error');
     }
   };
 
