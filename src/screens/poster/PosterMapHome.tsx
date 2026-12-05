@@ -83,8 +83,12 @@ export const PosterMapHome: React.FC = () => {
   const handleAssign = (workerId: string) => {
     const target = selectedJob || dateFilteredJobs[0] || jobs[0];
     if (!target) return;
-    assignWorkerToJob(target.id, workerId);
-    showToast(t('map_home_poster.assign_worker'), 'success');
+    const ok = assignWorkerToJob(target.id, workerId);
+    if (ok) {
+      showToast(t('map_home_poster.assign_worker'), 'success');
+    } else {
+      showToast('આ શ્રમિક પહેલેથી ફાળવેલ છે અથવા જોબ પૂર્ણ/રદ છે.', 'error');
+    }
   };
 
   const handleLocate = () => {

@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0",
-  "buildNumber": 1,
+  "version": "1.1.0",
+  "buildNumber": 2,
   "mandatory": false,
-  "title": "LEMON App Update Available",
-  "titleGu": "લેમન એપ નવું વર્ઝન ઉપલબ્ધ છે!",
-  "releaseNotes": "• Live site pin-drop & address autocomplete\n• Confidential Attendance QR code scanner\n• Worker verification: 4 referrals or ₹50 fee\n• Instant admin approval control desk",
-  "releaseNotesGu": "• નકશા પર પિન ડ્રોપ અને અમદાવાદ સરનામાં ઓટો-કમ્પ્લીટ\n• સાઇટ હાજરી માટે સુરક્ષિત QR કોડ સ્કેનર\n• શ્રમિક વેરિફિકેશન: ૪ રેફરલ અથવા ₹૫૦ ફી\n• એડમિન કંટ્રોલ સેન્ટર અને લાઇવ મંજૂરી",
+  "title": "Digital Labour Chowk v1.1.0 Available",
+  "titleGu": "Digital Labour Chowk નવું વર્ઝન 1.1.0 ઉપલબ્ધ છે!",
+  "releaseNotes": "• Live AWS DynamoDB sync across Worker, Contractor & Admin\n• Editable Worker & Contractor profiles (Gender, Age, Category, Experience)\n• Needed Person Job Card details & live Worker/Contractor Star Ratings\n• My Work & Work History in Profiles + ID Verification & Referrals",
+  "releaseNotesGu": "• બધી સ્ક્રીન અને એડમિન માટે લાઇવ AWS DynamoDB સિંક\n• શ્રમિક અને કોન્ટ્રાક્ટર પ્રોફાઇલમાં જાતિ, ઉંમર, કેટેગરી અને અનુભવ સુધારો\n• જરૂરી વ્યક્તિ જોબ કાર્ડ, સ્ટાર રેટિંગ અને પ્રોફાઇલમાં My Work ઇતિહાસ\n• સંપૂર્ણ ID વેરિફિકેશન અને રેફરલ સિસ્ટમ",
   "apkUrl": "https://yatharthkoshti.github.io/LEMON/lemon.apk",
   "websiteUrl": "https://yatharthkoshti.github.io/LEMON/",
-  "updatedAt": "2026-11-29"
+  "updatedAt": "2026-12-05"
 }

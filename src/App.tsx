@@ -47,6 +47,7 @@ export const App: React.FC = () => {
     setActiveTab,
     posterTab,
     setPosterTab,
+    jobs,
     selectedJobForDetails, 
     closeJobDetails,
     checkInModalJob,
@@ -88,14 +89,24 @@ export const App: React.FC = () => {
       }
     });
 
-    // Cloud Sync with AWS DynamoDB on launch and every 30s
+    // Cloud Sync with AWS DynamoDB on launch, every 15s, and on tab focus/visibility
     syncFromCloud();
     const syncTimer = setInterval(() => {
       syncFromCloud();
-    }, 30000);
+    }, 15000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromCloud();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
       window.removeEventListener('hashchange', handleHash);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       clearInterval(syncTimer);
     };
   }, [isGitHubPages, syncFromCloud]);
@@ -269,11 +280,15 @@ export const App: React.FC = () => {
 
   // 4. JOB POSTER APPLICATION PORTAL
   if (currentPortal === 'job_poster') {
+    const liveSelectedPosterJob = selectedPosterJob
+      ? jobs.find((j) => j.id === selectedPosterJob.id) || selectedPosterJob
+      : null;
+
     return (
-      <PosterLayout forceOverlay={!!selectedPosterJob}>
-        {selectedPosterJob ? (
+      <PosterLayout forceOverlay={!!liveSelectedPosterJob}>
+        {liveSelectedPosterJob ? (
           <PosterJobDetailScreen
-            job={selectedPosterJob}
+            job={liveSelectedPosterJob}
             onBack={() => setSelectedPosterJob(null)}
           />
         ) : (

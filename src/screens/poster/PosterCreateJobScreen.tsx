@@ -12,10 +12,11 @@ import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
 import { LocationPicker } from '../../components/ui/LocationPicker';
-import { RequestedUnitType, WorkerRoleSlot } from '../../types';
+import { ExperienceLevel, RequestedUnitType, SkillCategory, WorkerRoleSlot } from '../../types';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
 import { uploadMediaToS3 } from '../../utils/s3Upload';
+import { compressImageFile } from '../../utils/imageCompress';
 import { formatDateToIso } from '../../utils/dateUtils';
 import paymentQr from '../../assets/payment-qr.jpg';
 
@@ -60,6 +61,9 @@ export const PosterCreateJobScreen: React.FC = () => {
 
   // ── Step 1: Job basics ─────────────────────────────────────────────────
   const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<SkillCategory>('construction');
+  const [preferredGender, setPreferredGender] = useState<'any' | 'male' | 'female'>('any');
+  const [requiredExperience, setRequiredExperience] = useState<ExperienceLevel | 'any'>('any');
   const [location, setLocation] = useState('');
   const [mapCoords, setMapCoords] = useState<{ lat: number; lng: number }>({ lat: 23.0225, lng: 72.5714 });
   const [unitTypes, setUnitTypes] = useState<RequestedUnitType[]>(['any']);
@@ -143,15 +147,21 @@ export const PosterCreateJobScreen: React.FC = () => {
     setIsUploadingScreenshot(true);
     try {
       const s3Url = await uploadMediaToS3(file, 'payment_proofs' as any);
-      setPaymentScreenshotUrl(s3Url);
+      if (s3Url && !s3Url.startsWith('blob:')) {
+        setPaymentScreenshotUrl(s3Url);
+      } else {
+        const compressed = await compressImageFile(file, 480, 0.65);
+        setPaymentScreenshotUrl(compressed);
+      }
       showToast('✓ Payment screenshot uploaded!', 'success');
     } catch {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setPaymentScreenshotUrl(reader.result as string);
+      try {
+        const compressed = await compressImageFile(file, 480, 0.65);
+        setPaymentScreenshotUrl(compressed);
         showToast('✓ Payment screenshot saved!', 'success');
-      };
-      reader.readAsDataURL(file);
+      } catch {
+        showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ', 'error');
+      }
     } finally {
       setIsUploadingScreenshot(false);
     }
@@ -196,6 +206,9 @@ export const PosterCreateJobScreen: React.FC = () => {
 
     createJob({
       title: title || 'General Labour Required',
+      category,
+      preferredGender,
+      requiredExperience,
       dailyWage: blendedDailyWage,
       workersRequired: totalWorkers,
       requestedUnitTypes: unitTypes.length ? unitTypes : ['any'],
@@ -293,6 +306,50 @@ export const PosterCreateJobScreen: React.FC = () => {
                     placeholder="e.g. Raj Mistri for Construction"
                     className="w-full px-4 py-3 rounded-2xl bg-gray-50 border-2 border-gray-200 focus:border-primary focus:bg-white font-semibold text-primary outline-none"
                   />
+                </div>
+
+                {/* Category, Gender Preference & Experience */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1 block">કેટેગરી (Category)</label>
+                    <select
+                      value={category}
+                      onChange={e => setCategory(e.target.value as SkillCategory)}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                    >
+                      <option value="construction">બાંધકામ (Construction)</option>
+                      <option value="general_labour">સામાન્ય મજૂરી (General Labour)</option>
+                      <option value="household">ઘરકામ સેવા (Household)</option>
+                      <option value="loading">લોડિંગ / ટ્રાન્સપોર્ટ (Loading)</option>
+                      <option value="other">અન્ય કુશળ (Other)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1 block">જરૂરી વ્યક્તિ (Gender)</label>
+                    <select
+                      value={preferredGender}
+                      onChange={e => setPreferredGender(e.target.value as 'any' | 'male' | 'female')}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                    >
+                      <option value="any">કોઈપણ (Any)</option>
+                      <option value="male">પુરુષ (Male)</option>
+                      <option value="female">મહિલા (Female)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1 block">જરૂરી અનુભવ (Experience)</label>
+                    <select
+                      value={requiredExperience}
+                      onChange={e => setRequiredExperience(e.target.value as ExperienceLevel | 'any')}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                    >
+                      <option value="any">કોઈપણ (Any)</option>
+                      <option value="0-1">0–1 વર્ષ (નવા)</option>
+                      <option value="1-3">1–3 વર્ષ</option>
+                      <option value="3-5">3–5 વર્ષ</option>
+                      <option value="5+">5+ વર્ષ (માસ્ટર)</option>
+                    </select>
+                  </div>
                 </div>
 
                 {/* Location with Google Maps Autocomplete & Drop Pin */}

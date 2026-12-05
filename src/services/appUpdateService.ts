@@ -11,8 +11,8 @@ export interface RemoteVersionInfo {
   updatedAt: string;
 }
 
-export const CURRENT_APP_VERSION = '1.0.0';
-export const CURRENT_BUILD_NUMBER = 1;
+export const CURRENT_APP_VERSION = '1.1.0';
+export const CURRENT_BUILD_NUMBER = 2;
 
 // Compare semver: returns true if remote is newer than current
 export const isNewerVersion = (remoteVer: string, currentVer: string = CURRENT_APP_VERSION): boolean => {
@@ -32,9 +32,11 @@ export const isNewerVersion = (remoteVer: string, currentVer: string = CURRENT_A
 export const fetchLatestVersion = async (): Promise<RemoteVersionInfo | null> => {
   const endpoints = [
     // 1. Direct GitHub Raw URL (immediate update when pushed to main)
-    `https://raw.githubusercontent.com/yatharthkoshti/Digital Labour Chowk/main/public/version.json?_nocache=${Date.now()}`,
-    // 2. Relative endpoint on the hosted site
-    `/version.json?_nocache=${Date.now()}`
+    `https://raw.githubusercontent.com/yatharthkoshti/LEMON/main/public/version.json?_nocache=${Date.now()}`,
+    // 2. GitHub Pages URL (live site / APK OTA check)
+    `https://yatharthkoshti.github.io/LEMON/version.json?_nocache=${Date.now()}`,
+    // 3. Relative endpoint on the hosted site
+    `./version.json?_nocache=${Date.now()}`
   ];
 
   for (const url of endpoints) {

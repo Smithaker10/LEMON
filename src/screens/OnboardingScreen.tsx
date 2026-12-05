@@ -2,19 +2,23 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User, Users, ArrowRight, ArrowLeft, CheckCircle2,
-  Share2, Copy, Upload, QrCode, ShieldAlert, Check, CreditCard
+  Share2, Copy, Upload, QrCode, ShieldAlert, Check, CreditCard, MapPin, Briefcase
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from '../components/ui/Button';
-import { WorkerProfile } from '../types';
+import { ExperienceLevel, GenderOption, IdDocumentType, SkillCategory, WorkerProfile } from '../types';
+import { SKILLS_CATALOG, GUJARAT_CITIES } from '../data/skillsCatalog';
+import { compressImageFile } from '../utils/imageCompress';
 
 export const OnboardingScreen: React.FC = () => {
   const {
     profile,
     phone,
     referralAccounts,
+    pendingReferralCode,
     generateMyReferralCode,
+    updateReferralEnrollmentName,
     setWorkUnitType,
     updateProfile,
     completeOnboarding,
@@ -23,7 +27,20 @@ export const OnboardingScreen: React.FC = () => {
 
   const [step, setStep] = useState<1 | 2>(1);
   const [fullName, setFullName] = useState(profile.name || '');
+  const [gender, setGender] = useState<GenderOption>(profile.gender || 'male');
+  const [age, setAge] = useState<string>(profile.age ? String(profile.age) : '');
+  const [primaryCategory, setPrimaryCategory] = useState<SkillCategory>(
+    profile.primaryCategory || 'general_labour'
+  );
+  const [experience, setExperience] = useState<ExperienceLevel>(profile.experience || '1-3');
+  const [city, setCity] = useState(profile.city || GUJARAT_CITIES[0]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>(
+    profile.skills?.length ? profile.skills : ['general_labour']
+  );
+  const [dailyWage, setDailyWage] = useState<number>(profile.dailyWage || 700);
+  const [idDocType, setIdDocType] = useState<IdDocumentType>(profile.idDocumentType || 'aadhaar');
   const [aadhaarNumber, setAadhaarNumber] = useState(profile.aadhaarNumber || '');
+  const [idDocPhotoUrl, setIdDocPhotoUrl] = useState<string>(profile.idDocumentPhotoUrl || '');
 
   // Verification & Activation state
   const [activationMethod, setActivationMethod] = useState<'referral' | 'paid_50'>('referral');
@@ -31,6 +48,7 @@ export const OnboardingScreen: React.FC = () => {
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [paymentScreenshot, setPaymentScreenshot] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const idDocInputRef = useRef<HTMLInputElement>(null);
 
   const workerPhone = (profile.phone || phone || '').replace(/\D/g, '');
   const existingReferral = referralAccounts.find(
@@ -52,18 +70,29 @@ export const OnboardingScreen: React.FC = () => {
     ? currentAccount.workersReferred + currentAccount.contractorsReferred
     : 0;
 
-  const appDownloadUrl = 'https://yatharthkoshti.github.io/Digital Labour Chowk/';
+  const appDownloadUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}${window.location.pathname}#download`
+    : 'https://yatharthkoshti.github.io/LEMON/#download';
   const upiId = 'koshtiyatharth7777-1@okicici';
   const upiPayload = `upi://pay?pa=${upiId}&pn=Yatharth%20Koshti&am=50&cu=INR&tn=Digital Labour Chowk%20Worker%20Registration%20Fee`;
 
   const handleStep1Next = () => {
-    const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
+    const cleanId = aadhaarNumber.replace(/\s+/g, '').trim();
     if (fullName.trim().length < 2) {
       showToast('કૃપા કરીને તમારું પૂરું નામ દાખલ કરો', 'error');
       return;
     }
-    if (cleanAadhaar.length !== 12) {
+    const parsedAge = age.trim() ? parseInt(age.trim(), 10) : 0;
+    if (!parsedAge || parsedAge < 16 || parsedAge > 85) {
+      showToast('કૃપા કરીને તમારી સાચી ઉંમર (16–85 વર્ષ) દાખલ કરો', 'error');
+      return;
+    }
+    if (idDocType === 'aadhaar' && cleanId.replace(/\D/g, '').length !== 12) {
       showToast('કૃપા કરીને 12 અંકનો સાચો આધાર કાર્ડ નંબર દાખલ કરો', 'error');
+      return;
+    }
+    if (idDocType !== 'aadhaar' && cleanId.length < 5) {
+      showToast('કૃપા કરીને માન્ય ID નંબર દાખલ કરો', 'error');
       return;
     }
     setStep(2);
@@ -91,30 +120,53 @@ export const OnboardingScreen: React.FC = () => {
     setTimeout(() => setCopiedUpi(false), 2000);
   };
 
-  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleIdDocChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 480, 0.65);
+      setIdDocPhotoUrl(compressed);
+      showToast('✓ ID કાર્ડ ફોટો જોડવામાં આવ્યો છે!', 'success');
+    } catch {
+      showToast('ID ફોટો લોડ કરવામાં ભૂલ થઈ', 'error');
+    }
+  };
+
+  const handleScreenshotChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPaymentScreenshot(reader.result as string);
+      try {
+        const compressed = await compressImageFile(file, 480, 0.65);
+        setPaymentScreenshot(compressed);
         showToast('ચુકવણી સ્ક્રીનશોટ જોડવામાં આવ્યો છે!', 'success');
-      };
-      reader.readAsDataURL(file);
+      } catch {
+        showToast('ફોટો લોડ કરવામાં ભૂલ થઈ', 'error');
+      }
     }
   };
 
   const finishOnboarding = () => {
-    const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
+    const cleanId = idDocType === 'aadhaar'
+      ? aadhaarNumber.replace(/\D/g, '')
+      : aadhaarNumber.replace(/\s+/g, '').trim().toUpperCase();
     setWorkUnitType('individual');
 
     const completedProfile: WorkerProfile = {
       ...profile,
       name: fullName.trim() || 'નવો શ્રમિક (Worker)',
       phone: profile.phone || phone,
-      aadhaarNumber: cleanAadhaar,
-      skills: profile.skills.length > 0 ? profile.skills : ['general_labour'],
-      dailyWage: profile.dailyWage || 500,
-      city: profile.city || 'અમદાવાદ',
+      gender,
+      age: parseInt(age, 10) || 25,
+      primaryCategory,
+      experience,
+      idDocumentType: idDocType,
+      aadhaarNumber: cleanId,
+      idDocumentPhotoUrl: idDocPhotoUrl || undefined,
+      idVerificationStatus: 'pending',
+      idVerified: false,
+      skills: selectedSkills.length > 0 ? selectedSkills : ['general_labour'],
+      dailyWage: Math.max(100, dailyWage || 700),
+      city: city || GUJARAT_CITIES[0],
       workUnitType: 'individual',
       approvalStatus: 'pending_approval',
       activationMethod,
@@ -124,7 +176,10 @@ export const OnboardingScreen: React.FC = () => {
 
     updateProfile(completedProfile);
     completeOnboarding(completedProfile);
-    showToast('પ્રોફાઇલ એડમિન ચકાસણી માટે મોકલાયેલ છે!', 'success');
+    if (pendingReferralCode) {
+      updateReferralEnrollmentName(pendingReferralCode, completedProfile.phone, completedProfile.name);
+    }
+    showToast('પ્રોફાઇલ અને ID એડમિન ચકાસણી માટે મોકલાયેલ છે!', 'success');
   };
 
   return (
@@ -182,27 +237,181 @@ export const OnboardingScreen: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold uppercase text-gray-600 mb-1.5">
-                    આધાર કાર્ડ નંબર (Aadhaar Card Number) *
+                    ઓળખ પત્ર પ્રકાર અને નંબર (ID Verification) *
                   </label>
+                  <select
+                    value={idDocType}
+                    onChange={(e) => {
+                      setIdDocType(e.target.value as IdDocumentType);
+                      setAadhaarNumber('');
+                    }}
+                    className="w-full mb-2 px-3.5 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                  >
+                    <option value="aadhaar">આધાર કાર્ડ (Aadhaar Card - 12 Digits)</option>
+                    <option value="voter_id">ચૂંટણી કાર્ડ (Voter ID)</option>
+                    <option value="pan">પાન કાર્ડ (PAN Card)</option>
+                    <option value="driving_license">ડ્રાઇવિંગ લાયસન્સ (Driving License)</option>
+                  </select>
                   <div className="relative">
                     <CreditCard className="w-5 h-5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={14}
+                      type={idDocType === 'aadhaar' ? 'tel' : 'text'}
+                      maxLength={idDocType === 'aadhaar' ? 14 : 20}
                       value={aadhaarNumber}
                       onChange={(e) => {
-                        const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
-                        const formatted = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-                        setAadhaarNumber(formatted);
+                        if (idDocType === 'aadhaar') {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
+                          setAadhaarNumber(digits.replace(/(\d{4})(?=\d)/g, '$1 '));
+                        } else {
+                          setAadhaarNumber(e.target.value.toUpperCase());
+                        }
                       }}
-                      placeholder="1234 5678 9012"
+                      placeholder={idDocType === 'aadhaar' ? '1234 5678 9012' : 'ID Number'}
                       className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-lg font-bold tracking-widest text-primary focus:border-primary focus:bg-white outline-none"
                     />
                   </div>
-                  <p className="text-[11px] text-gray-500 font-medium mt-1.5">
-                    ૧૨ અંકનો આધાર નંબર માત્ર ઓળખ ચકાસણી માટે સુરક્ષિત રાખવામાં આવશે.
+                  <input
+                    ref={idDocInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleIdDocChange}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => idDocInputRef.current?.click()}
+                    className="mt-2 w-full py-2 px-3 rounded-xl bg-gray-50 hover:bg-gray-100 border border-dashed border-gray-300 text-xs font-bold text-primary flex items-center justify-center gap-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{idDocPhotoUrl ? '✓ ID ફોટો અપલોડ કરેલ છે (બદલો)' : 'ID કાર્ડ ફોટો અપલોડ કરો (Optional)'}</span>
+                  </button>
+                  <p className="text-[11px] text-gray-500 font-medium mt-1">
+                    તમારી ઓળખ માત્ર એડમિન ચકાસણી માટે સુરક્ષિત રાખવામાં આવશે.
                   </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                      જાતિ (Gender) *
+                    </label>
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value as GenderOption)}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                    >
+                      <option value="male">પુરુષ (Male)</option>
+                      <option value="female">મહિલા (Female)</option>
+                      <option value="other">અન્ય (Other)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                      ઉંમર (Age - વર્ષ) *
+                    </label>
+                    <input
+                      type="number"
+                      min={16}
+                      max={85}
+                      value={age}
+                      onChange={(e) => setAge(e.target.value)}
+                      placeholder="દા.ત. 28"
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold text-primary outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                      મુખ્ય કેટેગરી (Category)
+                    </label>
+                    <select
+                      value={primaryCategory}
+                      onChange={(e) => setPrimaryCategory(e.target.value as SkillCategory)}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                    >
+                      <option value="general_labour">સામાન્ય મજૂરી</option>
+                      <option value="construction">બાંધકામ (Construction)</option>
+                      <option value="household">ઘરકામ (Household)</option>
+                      <option value="loading">લોડિંગ (Loading)</option>
+                      <option value="other">અન્ય કુશળ (Other)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                      અનુભવ (Experience)
+                    </label>
+                    <select
+                      value={experience}
+                      onChange={(e) => setExperience(e.target.value as ExperienceLevel)}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                    >
+                      <option value="0-1">0–1 વર્ષ (નવા)</option>
+                      <option value="1-3">1–3 વર્ષ</option>
+                      <option value="3-5">3–5 વર્ષ (અનુભવી)</option>
+                      <option value="5+">5+ વર્ષ (માસ્ટર)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                      શહેર (City)
+                    </label>
+                    <select
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                    >
+                      {GUJARAT_CITIES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                      દૈનિક વેતન (₹/day)
+                    </label>
+                    <input
+                      type="number"
+                      min={100}
+                      value={dailyWage}
+                      onChange={(e) => setDailyWage(parseInt(e.target.value) || 0)}
+                      className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold text-primary outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-gray-600 mb-1.5">
+                    તમારું મુખ્ય કામ (Skills)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                    {SKILLS_CATALOG.slice(0, 12).map((sk) => {
+                      const active = selectedSkills.includes(sk.id);
+                      return (
+                        <button
+                          key={sk.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedSkills((prev) =>
+                              prev.includes(sk.id) ? prev.filter((x) => x !== sk.id) : [...prev, sk.id]
+                            )
+                          }
+                          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border flex items-center gap-1 ${
+                            active
+                              ? 'bg-accent border-primary text-primary'
+                              : 'bg-gray-50 border-gray-200 text-gray-600'
+                          }`}
+                        >
+                          <span>{sk.icon}</span>
+                          <span>{sk.id.replace('_', ' ')}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </motion.div>
             )}

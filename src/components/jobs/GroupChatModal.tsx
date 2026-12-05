@@ -16,9 +16,10 @@ interface GroupChatModalProps {
   onClose: () => void;
 }
 
-export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onClose }) => {
+export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job: initialJob, isOpen, onClose }) => {
   const { t } = useTranslation();
-  const { profile, posterProfile, currentPortal, chatMessages, sendChatMessage, showToast } = useAppStore();
+  const { profile, posterProfile, currentPortal, chatMessages, jobs, sendChatMessage, showToast } = useAppStore();
+  const job = initialJob ? (jobs.find(j => j.id === initialJob.id) || initialJob) : null;
   
   const [activeTab, setActiveTab] = useState<'chat' | 'members'>('chat');
   const [textInput, setTextInput] = useState('');
@@ -38,8 +39,15 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onC
   const currentUserPhone = currentPortal === 'job_poster' ? (posterProfile.phone || 'Poster Contact') : profile.phone;
   const currentUserId = currentPortal === 'job_poster' ? posterProfile.id : profile.id;
 
-  // Filter messages for this job
-  const jobMessages = chatMessages.filter(m => m.jobId === job.id);
+  // Filter & merge messages for this job (both job-embedded cloud messages and local cache)
+  const jobMessages = React.useMemo(() => {
+    const map = new Map<string, ChatMessage>();
+    for (const m of job.chatMessages || []) map.set(m.id, m);
+    for (const m of chatMessages) {
+      if (m.jobId === job.id) map.set(m.id, m);
+    }
+    return Array.from(map.values()).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  }, [job.id, job.chatMessages, chatMessages]);
 
   // Auto scroll to bottom of chat
   useEffect(() => {
@@ -140,7 +148,7 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onC
     {
       id: job.posterId,
       name: `${job.company} (${job.posterType === 'individual' ? 'માલિક' : 'કોન્ટ્રાક્ટર'})`,
-      phone: posterProfile.phone || '98250 12345',
+      phone: job.posterPhone || posterProfile.phone || '98250 12345',
       role: 'Job Poster / સાઇટ ઇન્ચાર્જ'
     },
     ...job.assignedWorkers.map((w, index) => ({

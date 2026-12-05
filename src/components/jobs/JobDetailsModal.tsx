@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   X, MapPin, Calendar, Clock, Navigation, 
   Check, AlertCircle, FileText, CheckCircle2, ShieldAlert, Camera,
-  Car, Footprints, Volume2, Play, Pause, MessageSquare, AlertOctagon
+  Car, Footprints, Volume2, Play, Pause, MessageSquare, AlertOctagon, Star, Users
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Job } from '../../types';
@@ -19,27 +19,40 @@ interface JobDetailsModalProps {
   onClose: () => void;
 }
 
-export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }) => {
+export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job: initialJob, onClose }) => {
   const { t } = useTranslation();
-  const { acceptJob, declineJob, completeJob, applyForJob, setCheckInModalJob, showToast, profile } = useAppStore();
+  const { acceptJob, declineJob, completeJob, applyForJob, setCheckInModalJob, showToast, profile, jobs, posters, ratePoster } = useAppStore();
+  const job = initialJob ? (jobs.find(j => j.id === initialJob.id) || initialJob) : null;
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
   const [groupChatOpen, setGroupChatOpen] = useState(false);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const [ratingStars, setRatingStars] = useState(5);
+  const [ratingComment, setRatingComment] = useState('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   if (!job) return null;
 
+  const poster = posters.find(p => p.id === job.posterId);
+  const filledCount = job.assignedWorkers.filter(w => w.status !== 'declined').length;
+
   const myAssignment = job.assignedWorkers.find(w => w.workerId === profile.id);
   const isCheckedIn = myAssignment?.status === 'checked_in';
+  const isAcceptedByMe = myAssignment?.status === 'accepted' || isCheckedIn;
+  const isInvitedOrApplied = myAssignment?.status === 'invited' || myAssignment?.status === 'applied';
 
   const handleAccept = () => {
     setIsProcessing(true);
     setTimeout(() => {
-      acceptJob(job.id);
+      const ok = acceptJob(job.id);
       setIsProcessing(false);
-      showToast(t('jobs.accepted_success'), 'success');
-    }, 400);
+      if (ok) {
+        showToast(t('jobs.accepted_success'), 'success');
+      } else {
+        showToast('આ કામમાં જગ્યા ભરાઈ ગઈ છે અથવા કામ રદ થયું છે.', 'error');
+      }
+    }, 300);
   };
 
   const handleDecline = () => {
@@ -49,13 +62,17 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
       setIsProcessing(false);
       showToast(t('jobs.declined_success'), 'info');
       onClose();
-    }, 300);
+    }, 250);
   };
 
   const handleApply = () => {
-    applyForJob(job.id);
-    showToast(t('jobs.applied_success'), 'success');
-    onClose();
+    const ok = applyForJob(job.id);
+    if (ok) {
+      showToast(t('jobs.applied_success'), 'success');
+      onClose();
+    } else {
+      showToast('અરજી થઈ શકી નથી — જગ્યા ભરાઈ ગઈ છે અથવા પહેલેથી અરજી કરેલ છે.', 'error');
+    }
   };
 
   const handleComplete = () => {
@@ -123,9 +140,17 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
               {/* Job Title & Wage Header */}
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
-                  <span className="text-xs font-black uppercase text-secondary tracking-wider block mb-1">
-                    {job.company}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <span className="text-xs font-black uppercase text-secondary tracking-wider">
+                      {job.company}
+                    </span>
+                    {poster && (
+                      <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-black px-2 py-0.5 rounded-full">
+                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                        {(poster.rating || 4.8).toFixed(1)}
+                      </span>
+                    )}
+                  </div>
                   <h3 className="text-xl font-extrabold text-primary leading-tight font-heading">
                     {job.title}
                   </h3>
@@ -286,15 +311,22 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
                   <p className="text-xs font-semibold text-gray-600">{job.time}</p>
                 </div>
 
-                <div className="bg-gray-50 p-3.5 rounded-2xl border border-gray-100">
+                <div className="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200/80">
                   <div className="flex items-center gap-2 text-secondary mb-1">
-                    <Clock className="w-4 h-4 text-primary" />
-                    <span className="text-xs font-bold">{t('jobs.workers_needed')}</span>
+                    <Users className="w-4 h-4 text-primary" />
+                    <span className="text-xs font-bold">જરૂરી વ્યક્તિ (Needed Person)</span>
                   </div>
-                  <p className="text-sm font-bold text-primary">{job.workersRequired} શ્રમિકો</p>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md inline-block mt-1">
-                    ચકાસાયેલ સાઇટ
-                  </span>
+                  <p className="text-sm font-bold text-primary">
+                    {job.workersRequired} શ્રમિકો ({filledCount}/{job.workersRequired} ભરેલ)
+                  </p>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    <span className="text-[10px] font-bold bg-white px-2 py-0.5 rounded-md border border-amber-200 text-primary">
+                      {job.preferredGender === 'male' ? 'ફક્ત પુરુષ' : job.preferredGender === 'female' ? 'ફક્ત મહિલા' : 'કોઈપણ જાતિ'}
+                    </span>
+                    <span className="text-[10px] font-bold bg-white px-2 py-0.5 rounded-md border border-amber-200 text-primary">
+                      અનુભવ: {job.requiredExperience && job.requiredExperience !== 'any' ? `${job.requiredExperience} yrs` : 'Any'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -330,28 +362,76 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
 
             {/* Sticky Bottom Actions */}
             <div className="p-4 border-t border-gray-100 bg-white/95 backdrop-blur-xs pb-safe shrink-0 mt-auto">
-              {job.status === 'assigned' ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <Button
-                    variant="danger"
-                    size="xl"
-                    onClick={handleDecline}
-                    isLoading={isProcessing}
-                    leftIcon={<X className="w-6 h-6 stroke-[2.5]" />}
-                  >
-                    {t('jobs.decline')}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="xl"
-                    onClick={handleAccept}
-                    isLoading={isProcessing}
-                    leftIcon={<Check className="w-6 h-6 stroke-[2.5] text-accent" />}
-                  >
-                    {t('jobs.accept')}
-                  </Button>
+              {job.status === 'cancelled' || job.paymentStatus === 'rejected' ? (
+                <div className="p-3 bg-red-50 rounded-2xl border border-red-200 text-center">
+                  <p className="text-xs font-bold text-red-700">
+                    ✗ આ કામ રદ કરવામાં આવેલ છે {job.cancellationReason ? `— ${job.cancellationReason}` : ''}
+                  </p>
                 </div>
-              ) : job.status === 'accepted' ? (
+              ) : job.status === 'completed' ? (
+                <div className="space-y-2">
+                  <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-center">
+                    <p className="text-xs font-bold text-emerald-800">✓ કામ પૂર્ણ થયેલ છે (Job Completed)</p>
+                  </div>
+                  {ratingOpen ? (
+                    <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-primary">કોન્ટ્રાક્ટરને રેટિંગ આપો:</span>
+                        <div className="flex gap-1">
+                          {[1, 2, 3, 4, 5].map(s => (
+                            <button key={s} type="button" onClick={() => setRatingStars(s)}>
+                              <Star className={`w-5 h-5 ${ratingStars >= s ? 'fill-amber-500 text-amber-500' : 'text-gray-300'}`} />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <input
+                        type="text"
+                        value={ratingComment}
+                        onChange={e => setRatingComment(e.target.value)}
+                        placeholder="અનુભવ લખો (Optional)..."
+                        className="w-full px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-semibold"
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          variant="primary"
+                          size="md"
+                          className="flex-1"
+                          onClick={() => {
+                            ratePoster(job.posterId, job.id, ratingStars, ratingComment);
+                            setRatingOpen(false);
+                            showToast('✓ રેટિંગ સાચવીને સિંક કરવામાં આવ્યું!', 'success');
+                          }}
+                        >
+                          Save Rating
+                        </Button>
+                        <Button variant="outline" size="md" onClick={() => setRatingOpen(false)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        variant="accent"
+                        size="lg"
+                        onClick={() => setRatingOpen(true)}
+                        leftIcon={<Star className="w-4 h-4 fill-primary" />}
+                      >
+                        Rate Contractor
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="lg"
+                        onClick={() => setDisputeModalOpen(true)}
+                        leftIcon={<AlertOctagon className="w-4 h-4" />}
+                      >
+                        Report Dispute
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : isAcceptedByMe || job.status === 'accepted' ? (
                 <div className="flex flex-col gap-2">
                   {!isCheckedIn ? (
                     <Button
@@ -377,18 +457,25 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
                     </Button>
                   )}
                 </div>
-              ) : job.status === 'completed' ? (
-                <div className="space-y-2">
-                  <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-center">
-                    <p className="text-xs font-bold text-emerald-800">✓ કામ પૂર્ણ થયેલ છે (Job Completed)</p>
-                  </div>
+              ) : isInvitedOrApplied || job.status === 'assigned' ? (
+                <div className="grid grid-cols-2 gap-3">
                   <Button
                     variant="danger"
-                    size="lg"
-                    onClick={() => setDisputeModalOpen(true)}
-                    leftIcon={<AlertOctagon className="w-5 h-5" />}
+                    size="xl"
+                    onClick={handleDecline}
+                    isLoading={isProcessing}
+                    leftIcon={<X className="w-6 h-6 stroke-[2.5]" />}
                   >
-                    Report Dispute (ફરિયાદ કરો - lemonabuses@gmail.com)
+                    {t('jobs.decline')}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="xl"
+                    onClick={handleAccept}
+                    isLoading={isProcessing}
+                    leftIcon={<Check className="w-6 h-6 stroke-[2.5] text-accent" />}
+                  >
+                    {t('jobs.accept')}
                   </Button>
                 </div>
               ) : (

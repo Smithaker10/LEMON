@@ -19,7 +19,8 @@ export const AuthScreen: React.FC = () => {
     verifyOtp,
     referralAccounts,
     setPendingReferralCode,
-    enterAdminViaCode
+    enterAdminViaCode,
+    syncFromCloud
   } = useAppStore();
 
   const [step, setStep] = useState<AuthStep>('phone');
@@ -80,10 +81,19 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    // 3. Unique user-generated or admin-assigned referral code
-    const matchedReferral = referralAccounts.find(
+    // 3. Unique user-generated or admin-assigned referral code (sync from cloud if not cached yet)
+    let matchedReferral = referralAccounts.find(
       (r) => r.code.toUpperCase() === cleanCode
     );
+
+    if (!matchedReferral) {
+      setIsLoading(true);
+      await syncFromCloud();
+      setIsLoading(false);
+      matchedReferral = useAppStore
+        .getState()
+        .referralAccounts.find((r) => r.code.toUpperCase() === cleanCode);
+    }
 
     if (matchedReferral) {
       setPendingReferralCode(matchedReferral.code);

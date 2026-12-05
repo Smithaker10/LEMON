@@ -24,6 +24,7 @@ export const RoleSelectionScreen: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState(false);
 
   const handleSelectRole = (role: 'worker' | 'job_poster' | 'admin') => {
@@ -38,7 +39,9 @@ export const RoleSelectionScreen: React.FC = () => {
   };
 
   const handleAdminLogin = async () => {
+    setIsLoggingIn(true);
     const ok = await verifyAdminLogin(username, password);
+    setIsLoggingIn(false);
     if (ok) {
       setAdminModalOpen(false);
       showToast('✓ Admin access granted!', 'success');
@@ -150,23 +153,26 @@ export const RoleSelectionScreen: React.FC = () => {
         title="Admin Login (એડમિન)"
         confirmText="Login"
         cancelText="રદ કરો"
+        isLoading={isLoggingIn}
         onConfirm={handleAdminLogin}
       >
         <div className="space-y-4">
           <p className="text-xs text-gray-600">
-            એડમિન Control Center ખોલવા માટે credentials દાખલ કરો:
+            એડમિન Control Center ખોલવા માટે એડમિન ફોન નંબર અને પાસવર્ડ દાખલ કરો:
           </p>
 
-          {/* Username */}
+          {/* Admin Phone */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wide">Username</label>
+            <label className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wide">Admin Phone Number</label>
             <div className="relative">
               <User className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
               <input
-                type="text"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={username}
-                onChange={e => { setUsername(e.target.value); setError(false); }}
-                placeholder="username"
+                onChange={e => { setUsername(e.target.value.replace(/\D/g, '')); setError(false); }}
+                placeholder="10-digit admin phone"
                 className={`w-full pl-10 pr-4 py-3 bg-gray-50 border-2 rounded-2xl text-sm font-semibold text-primary outline-none ${error ? 'border-red-500' : 'border-gray-200 focus:border-primary'}`}
               />
             </div>

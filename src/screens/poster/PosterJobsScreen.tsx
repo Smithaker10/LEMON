@@ -228,11 +228,11 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
                   {/* Progress track */}
                   <div className="h-2 w-full bg-gray-200 rounded-full overflow-hidden flex">
                     <div
-                      style={{ width: `${(acceptedWorkersCount / job.workersRequired) * 100}%` }}
+                      style={{ width: `${(acceptedWorkersCount / Math.max(1, job.workersRequired)) * 100}%` }}
                       className="bg-emerald-500 h-full"
                     />
                     <div
-                      style={{ width: `${(pendingWorkersCount / job.workersRequired) * 100}%` }}
+                      style={{ width: `${(pendingWorkersCount / Math.max(1, job.workersRequired)) * 100}%` }}
                       className="bg-amber-400 h-full"
                     />
                   </div>

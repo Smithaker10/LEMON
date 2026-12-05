@@ -19,7 +19,7 @@ interface DisputeModalProps {
 
 export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose }) => {
   const { t } = useTranslation();
-  const { profile, showToast } = useAppStore();
+  const { profile, addDispute, showToast } = useAppStore();
   const [reason, setReason] = useState('unpaid_wage');
   const [disputedAmount, setDisputedAmount] = useState<number>(job?.dailyWage || 0);
   const [description, setDescription] = useState('');
@@ -41,7 +41,23 @@ export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose
 
     const selectedReasonLabel = reasons.find(r => r.id === reason)?.label || reason;
     const ticketId = `TICKET-${Date.now().toString().slice(-6)}`;
-    
+
+    // Persist dispute to store + AWS DynamoDB so Admin Desk receives it immediately
+    addDispute({
+      ticketId,
+      jobId: job.id,
+      jobTitle: job.title,
+      company: job.company,
+      workerId: profile.id,
+      workerName: profile.name || `Worker (${profile.phone})`,
+      workerPhone: profile.phone,
+      category: selectedReasonLabel,
+      disputedAmount: Number(disputedAmount) || 0,
+      statement: description.trim() || 'No additional written statement',
+      audioUrl: audioUrl || undefined,
+      status: 'open'
+    });
+
     // Construct dispute email
     const subject = encodeURIComponent(`[Digital Labour Chowk DISPUTE ${ticketId}] Job: ${job.title} - ${job.company}`);
     const emailBody = encodeURIComponent(

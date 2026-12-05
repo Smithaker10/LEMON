@@ -11,7 +11,11 @@ export const JobsScreen: React.FC = () => {
 
   const [activeFilter, setActiveFilter] = useState<'all' | 'today' | 'high_wage' | 'nearby'>('all');
 
-  const filteredJobs = jobs.filter((job) => {
+  const activeJobs = jobs.filter(
+    (j) => j.status !== 'cancelled' && j.paymentStatus !== 'rejected'
+  );
+
+  const filteredJobs = activeJobs.filter((job) => {
     if (activeFilter === 'today') {
       return job.date.includes('આજે') || job.date.includes('Today');
     }
@@ -45,10 +49,10 @@ export const JobsScreen: React.FC = () => {
       {/* Filter Chips */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
         {[
-          { id: 'all', labelKey: 'jobs.filter_all', count: jobs.length },
-          { id: 'today', labelKey: 'jobs.filter_today', count: jobs.filter(j => j.date.includes('આજે') || j.date.includes('Today')).length },
-          { id: 'high_wage', labelKey: 'jobs.filter_high_wage', count: jobs.filter(j => j.dailyWage >= 1200).length },
-          { id: 'nearby', labelKey: 'jobs.filter_nearby', count: jobs.filter(j => j.distanceKm <= 5).length }
+          { id: 'all', labelKey: 'jobs.filter_all', count: activeJobs.length },
+          { id: 'today', labelKey: 'jobs.filter_today', count: activeJobs.filter(j => j.date.includes('આજે') || j.date.includes('Today')).length },
+          { id: 'high_wage', labelKey: 'jobs.filter_high_wage', count: activeJobs.filter(j => j.dailyWage >= 1200).length },
+          { id: 'nearby', labelKey: 'jobs.filter_nearby', count: activeJobs.filter(j => j.distanceKm <= 5).length }
         ].map((chip) => {
           const isActive = activeFilter === chip.id;
           return (

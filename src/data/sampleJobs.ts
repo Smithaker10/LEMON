@@ -1,9 +1,16 @@
 import { Job, NotificationItem } from '../types';
+import { formatDateToIso } from '../utils/dateUtils';
+
+const todayDate = new Date();
+const tomorrowDate = new Date();
+tomorrowDate.setDate(todayDate.getDate() + 1);
+const TODAY_ISO = formatDateToIso(todayDate);
+const TOMORROW_ISO = formatDateToIso(tomorrowDate);
 
 export const INITIAL_JOBS: Job[] = [
   {
     id: 'job-101',
-    targetDate: '2026-11-18',
+    targetDate: TODAY_ISO,
     title: 'રાજ મિસ્ત્રી અને પ્લાસ્ટર કામ (Raj Mistri Construction)',
     company: 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર (Shivalay Infra)',
     posterId: 'poster-01',
@@ -17,6 +24,9 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: false,
     requestedUnitTypes: ['any'],
     workersRequired: 2,
+    preferredGender: 'male',
+    requiredExperience: '3-5',
+    workerRoles: [{ role: 'Raj Mistri (રાજ મિસ્ત્રી)', count: 2, dailyWage: 1200 }],
     workersAssignedCount: 1,
     status: 'assigned',
     paymentStatus: 'paid',
@@ -40,7 +50,7 @@ export const INITIAL_JOBS: Job[] = [
     },
     assignedWorkers: [
       {
-        workerId: 'worker-001',
+        workerId: 'worker-101',
         workerName: 'રમેશભાઈ પરમાર (Ramesh P.)',
         skills: ['raj_mistri'],
         status: 'accepted'
@@ -54,7 +64,7 @@ export const INITIAL_JOBS: Job[] = [
   },
   {
     id: 'job-102',
-    targetDate: '2026-11-18',
+    targetDate: TODAY_ISO,
     title: 'ઇટાલિયન માર્બલ & ટાઇલ્સ ફિટિંગ (Tiles Karigar)',
     company: 'પટેલ એન્ડ સન્સ કન્સ્ટ્રક્શન (Patel & Sons)',
     posterId: 'poster-02',
@@ -68,6 +78,9 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: true,
     requestedUnitTypes: ['any'],
     workersRequired: 2,
+    preferredGender: 'any',
+    requiredExperience: '1-3',
+    workerRoles: [{ role: 'Tiles Karigar (ટાઇલ્સ)', count: 2, dailyWage: 1400 }],
     workersAssignedCount: 1,
     status: 'assigned',
     paymentStatus: 'pending_verification',
@@ -105,7 +118,7 @@ export const INITIAL_JOBS: Job[] = [
   },
   {
     id: 'job-103',
-    targetDate: '2026-11-19',
+    targetDate: TOMORROW_ISO,
     title: 'સામાન્ય કન્સ્ટ્રક્શન મજૂરી અને સાઇટ હેલ્પ (General Labour)',
     company: 'અમદાવાદ મેટ્રો ફેઝ-૨ પ્રોજેક્ટ',
     posterId: 'poster-01',
@@ -119,7 +132,10 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: true,
     requestedUnitTypes: ['any'],
     workersRequired: 4,
-    workersAssignedCount: 2,
+    preferredGender: 'any',
+    requiredExperience: '0-1',
+    workerRoles: [{ role: 'General Labour (મજૂર)', count: 4, dailyWage: 800 }],
+    workersAssignedCount: 0,
     status: 'upcoming',
     paymentStatus: 'paid',
     platformPostingFee: 80,
@@ -147,7 +163,7 @@ export const INITIAL_JOBS: Job[] = [
   },
   {
     id: 'job-104',
-    targetDate: '2026-11-19',
+    targetDate: TOMORROW_ISO,
     title: 'ઘર કલરકામ અને પુટ્ટી વર્ક (Painter)',
     company: 'શ્રીજી હોમ ડેકોર (Shreeji Decor)',
     posterId: 'poster-03',
@@ -161,7 +177,10 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: false,
     requestedUnitTypes: ['any'],
     workersRequired: 1,
-    workersAssignedCount: 1,
+    preferredGender: 'any',
+    requiredExperience: '1-3',
+    workerRoles: [{ role: 'Painter (પેઇન્ટર)', count: 1, dailyWage: 1100 }],
+    workersAssignedCount: 0,
     status: 'upcoming',
     paymentStatus: 'paid',
     platformPostingFee: 20,

@@ -5,18 +5,32 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
-import { PosterProfile, PosterType } from '../../types';
+import { ExperienceLevel, GenderOption, PosterProfile, PosterType, SkillCategory } from '../../types';
 import { compressImageFile } from '../../utils/imageCompress';
 
 export const PosterOnboardingScreen: React.FC = () => {
-  const { posterProfile, phone, completePosterOnboarding, showToast } = useAppStore();
+  const {
+    posterProfile,
+    phone,
+    pendingReferralCode,
+    updateReferralEnrollmentName,
+    completePosterOnboarding,
+    showToast
+  } = useAppStore();
 
   const [name, setName] = useState(posterProfile.name || '');
   const [companyName, setCompanyName] = useState(posterProfile.companyName || '');
   const [contactPhone, setContactPhone] = useState(posterProfile.phone || phone || '');
   const [city, setCity] = useState(posterProfile.city || 'અમદાવાદ');
   const [posterType, setPosterType] = useState<PosterType>(posterProfile.posterType || 'business');
+  const [gender, setGender] = useState<GenderOption>(posterProfile.gender || 'male');
+  const [age, setAge] = useState<string>(posterProfile.age ? String(posterProfile.age) : '');
+  const [primaryCategory, setPrimaryCategory] = useState<SkillCategory>(
+    posterProfile.primaryCategory || 'construction'
+  );
+  const [experience, setExperience] = useState<ExperienceLevel>(posterProfile.experience || '1-3');
   const [photoUrl, setPhotoUrl] = useState<string>(posterProfile.photoUrl || '');
+  const [aadhaarNumber, setAadhaarNumber] = useState<string>(posterProfile.aadhaarNumber || '');
 
   // Live selfie camera state
   const [cameraActive, setCameraActive] = useState(false);
@@ -99,6 +113,7 @@ export const PosterOnboardingScreen: React.FC = () => {
     }
 
     const cleanPhone = contactPhone.replace(/\D/g, '') || phone;
+    const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
     const completed: PosterProfile = {
       ...posterProfile,
       id: posterProfile.id && posterProfile.id !== 'poster-empty' ? posterProfile.id : `poster-${cleanPhone || Date.now()}`,
@@ -107,11 +122,20 @@ export const PosterOnboardingScreen: React.FC = () => {
       phone: cleanPhone,
       city: city.trim() || 'અમદાવાદ',
       posterType,
+      gender,
+      age: age ? parseInt(age, 10) : undefined,
+      primaryCategory,
+      experience,
       photoUrl,
-      verified: true
+      aadhaarNumber: cleanAadhaar || undefined,
+      idVerificationStatus: cleanAadhaar.length === 12 ? 'pending' : 'unverified',
+      verified: false
     };
 
     completePosterOnboarding(completed);
+    if (pendingReferralCode) {
+      updateReferralEnrollmentName(pendingReferralCode, cleanPhone, companyName.trim() || name.trim());
+    }
     showToast('✓ કોન્ટ્રાક્ટર પ્રોફાઇલ તૈયાર થઈ ગઈ છે!', 'success');
   };
 
@@ -228,6 +252,79 @@ export const PosterOnboardingScreen: React.FC = () => {
                 onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, ''))}
                 className="w-full pl-10 pr-4 py-3 rounded-2xl bg-gray-100 border border-gray-200 text-sm font-bold text-primary outline-none"
               />
+            </div>
+          </div>
+
+          {/* Aadhaar / ID for Contractor Verification */}
+          <div>
+            <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+              આધાર / ID નંબર (Optional ID Verification)
+            </label>
+            <input
+              type="tel"
+              maxLength={14}
+              value={aadhaarNumber}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
+                setAadhaarNumber(digits.replace(/(\d{4})(?=\d)/g, '$1 '));
+              }}
+              placeholder="1234 5678 9012"
+              className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold tracking-wider text-primary outline-none"
+            />
+          </div>
+
+          {/* Gender, Age, Category & Experience */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-600 mb-1">જાતિ (Gender)</label>
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value as GenderOption)}
+                className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+              >
+                <option value="male">પુરુષ (Male)</option>
+                <option value="female">મહિલા (Female)</option>
+                <option value="other">અન્ય (Other)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-600 mb-1">ઉંમર (Age)</label>
+              <input
+                type="number"
+                min={18}
+                max={85}
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                placeholder="દા.ત. 38"
+                className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold text-primary outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-600 mb-1">કેટેગરી (Category)</label>
+              <select
+                value={primaryCategory}
+                onChange={(e) => setPrimaryCategory(e.target.value as SkillCategory)}
+                className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+              >
+                <option value="construction">બાંધકામ (Construction)</option>
+                <option value="general_labour">સામાન્ય મજૂરી</option>
+                <option value="household">ઘરકામ સેવા</option>
+                <option value="loading">લોડિંગ / ટ્રાન્સપોર્ટ</option>
+                <option value="other">અન્ય</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-600 mb-1">અનુભવ (Experience)</label>
+              <select
+                value={experience}
+                onChange={(e) => setExperience(e.target.value as ExperienceLevel)}
+                className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+              >
+                <option value="0-1">0–1 વર્ષ</option>
+                <option value="1-3">1–3 વર્ષ</option>
+                <option value="3-5">3–5 વર્ષ</option>
+                <option value="5+">5+ વર્ષ</option>
+              </select>
             </div>
           </div>
 

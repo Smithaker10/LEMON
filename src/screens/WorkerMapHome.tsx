@@ -17,6 +17,7 @@ export const WorkerMapHome: React.FC = () => {
     jobs,
     posters,
     profile,
+    referralAccounts,
     isAvailableToday,
     toggleAvailability,
     language,
@@ -46,9 +47,22 @@ export const WorkerMapHome: React.FC = () => {
     { code: 'en', label: 'EN' },
   ];
 
-  // Filter jobs by selected date
+  const cleanWorkerPhone = (profile.phone || '').replace(/\D/g, '');
+  const liveReferralAccount = referralAccounts.find(
+    (r) => cleanWorkerPhone.length > 0 && r.ownerPhone.replace(/\D/g, '') === cleanWorkerPhone
+  );
+  const liveReferralCount = liveReferralAccount
+    ? liveReferralAccount.workersReferred + liveReferralAccount.contractorsReferred
+    : profile.referralCount || 0;
+
+  // Filter active jobs by selected date (exclude cancelled / rejected jobs from open discovery)
   const dateFilteredJobs = useMemo(() => {
-    return jobs.filter((job) => matchesJobDate(job, selectedDate));
+    return jobs.filter(
+      (job) =>
+        job.status !== 'cancelled' &&
+        job.paymentStatus !== 'rejected' &&
+        matchesJobDate(job, selectedDate)
+    );
   }, [jobs, selectedDate]);
 
   // Count jobs per date for badges
@@ -137,8 +151,12 @@ export const WorkerMapHome: React.FC = () => {
   };
 
   const handleApply = (jobId: string) => {
-    applyForJob(jobId);
-    showToast(t('map_home.apply_success'), 'success');
+    const ok = applyForJob(jobId);
+    if (ok) {
+      showToast(t('map_home.apply_success'), 'success');
+    } else {
+      showToast('અરજી થઈ શકી નથી — જગ્યા ભરાઈ ગઈ છે અથવા પહેલેથી અરજી કરેલ છે.', 'error');
+    }
   };
 
   const handleLocate = () => {
@@ -294,7 +312,7 @@ export const WorkerMapHome: React.FC = () => {
                   <p className="leading-tight">પ્રોફાઇલ એડમિન ચકાસણી હેઠળ છે</p>
                   <p className="text-[10px] text-amber-100 font-normal">
                     {profile.activationMethod === 'referral' 
-                      ? `રેફરલ: ${profile.referralCount || 0}/4 (એડમિન મંજૂરી બાકી)` 
+                      ? `રેફરલ: ${liveReferralCount}/4 (એડમિન મંજૂરી બાકી)` 
                       : '₹50 ચુકવણી પ્રાપ્ત થઈ (એડમિન મંજૂરી બાકી)'}
                   </p>
                 </div>

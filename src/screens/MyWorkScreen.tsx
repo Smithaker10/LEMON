@@ -1,26 +1,68 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarCheck, CheckCircle2, Clock, XCircle, AlertCircle } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Clock, IndianRupee, Star } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { JobCard } from '../components/jobs/JobCard';
 import { SpeechButton } from '../components/ui/SpeechButton';
+import { formatDateToIso } from '../utils/dateUtils';
 
 export const MyWorkScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { jobs, openJobDetails } = useAppStore();
+  const { jobs, profile, openJobDetails } = useAppStore();
 
   const [activeSubTab, setActiveSubTab] = useState<'today' | 'upcoming' | 'completed' | 'cancelled'>('today');
 
+  const todayIso = formatDateToIso(new Date());
+
+  const myJobs = useMemo(
+    () =>
+      jobs.filter((j) =>
+        j.assignedWorkers.some((w) => w.workerId === profile.id)
+      ),
+    [jobs, profile.id]
+  );
+
+  const workStats = useMemo(() => {
+    const completed = myJobs.filter((j) => j.status === 'completed');
+    const active = myJobs.filter((j) => {
+      const mine = j.assignedWorkers.find((w) => w.workerId === profile.id);
+      return j.status !== 'completed' && j.status !== 'cancelled' && mine?.status !== 'declined';
+    });
+    const earned = myJobs
+      .filter((j) => {
+        const mine = j.assignedWorkers.find((w) => w.workerId === profile.id);
+        return j.status === 'completed' || mine?.status === 'checked_in';
+      })
+      .reduce((sum, j) => sum + (j.dailyWage || 0), 0);
+    return {
+      activeCount: active.length,
+      completedCount: Math.max(completed.length, profile.completedJobsCount || 0),
+      earned,
+    };
+  }, [myJobs, profile.id, profile.completedJobsCount]);
+
   const getJobsByTab = () => {
+    const pool = myJobs.length > 0 ? myJobs : jobs;
     switch (activeSubTab) {
       case 'today':
-        return jobs.filter((j) => (j.date.includes('આજે') || j.date.includes('Today')) && j.status !== 'declined');
+        return pool.filter((j) => {
+          const mine = j.assignedWorkers.find((w) => w.workerId === profile.id);
+          const isToday = j.targetDate === todayIso || j.date.includes('આજે') || j.date.includes('Today');
+          return isToday && j.status !== 'declined' && j.status !== 'cancelled' && mine?.status !== 'declined';
+        });
       case 'upcoming':
-        return jobs.filter((j) => !j.date.includes('આજે') && !j.date.includes('Today') && j.status !== 'declined' && j.status !== 'completed');
+        return pool.filter((j) => {
+          const mine = j.assignedWorkers.find((w) => w.workerId === profile.id);
+          const isToday = j.targetDate === todayIso || j.date.includes('આજે') || j.date.includes('Today');
+          return !isToday && j.status !== 'declined' && j.status !== 'cancelled' && j.status !== 'completed' && mine?.status !== 'declined';
+        });
       case 'completed':
-        return jobs.filter((j) => j.status === 'completed');
+        return pool.filter((j) => j.status === 'completed');
       case 'cancelled':
-        return jobs.filter((j) => j.status === 'declined' || j.status === 'cancelled');
+        return pool.filter((j) => {
+          const mine = j.assignedWorkers.find((w) => w.workerId === profile.id);
+          return j.status === 'declined' || j.status === 'cancelled' || mine?.status === 'declined';
+        });
       default:
         return [];
     }
@@ -37,10 +79,31 @@ export const MyWorkScreen: React.FC = () => {
             {t('my_work.title')}
           </h2>
           <p className="text-xs sm:text-sm font-semibold text-secondary">
-            તમારું દૈનિક અને પૂર્ણ થયેલ કામ
+            તમારું દૈનિક અને પૂર્ણ થયેલ કામ (Work History)
           </p>
         </div>
         <SpeechButton textToSpeak={t('my_work.title')} size="sm" />
+      </div>
+
+      {/* Quick Work History Summary */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="bg-card rounded-2xl p-3 border border-gray-100 shadow-2xs text-center">
+          <Clock className="w-4 h-4 text-primary mx-auto mb-1" />
+          <span className="font-heading text-xl text-primary block leading-none">{workStats.activeCount}</span>
+          <span className="text-[10px] font-bold text-secondary">સક્રિય કામ</span>
+        </div>
+        <div className="bg-card rounded-2xl p-3 border border-gray-100 shadow-2xs text-center">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 mx-auto mb-1" />
+          <span className="font-heading text-xl text-emerald-700 block leading-none">{workStats.completedCount}</span>
+          <span className="text-[10px] font-bold text-secondary">પૂર્ણ થયેલ</span>
+        </div>
+        <div className="bg-card rounded-2xl p-3 border border-gray-100 shadow-2xs text-center">
+          <IndianRupee className="w-4 h-4 text-amber-600 mx-auto mb-1" />
+          <span className="font-heading text-xl text-primary block leading-none">₹{workStats.earned.toLocaleString('en-IN')}</span>
+          <span className="text-[10px] font-bold text-secondary flex items-center justify-center gap-0.5">
+            <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" /> {(profile.rating || 5.0).toFixed(1)}
+          </span>
+        </div>
       </div>
 
       {/* Sub Tabs */}

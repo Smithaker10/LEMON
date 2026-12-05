@@ -33,6 +33,22 @@ export interface SkillItem {
 export type WorkUnitType = 'individual' | 'group' | 'family' | 'friends';
 export type RequestedUnitType = 'individual' | 'group' | 'family' | 'friends' | 'mixed' | 'any';
 
+export type IdDocumentType = 'aadhaar' | 'voter_id' | 'pan' | 'driving_license';
+export type IdVerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
+export type GenderOption = 'male' | 'female' | 'other';
+
+export interface RatingEntry {
+  id: string;
+  jobId: string;
+  jobTitle?: string;
+  raterId: string;
+  raterName: string;
+  raterRole: UserRole;
+  stars: number;
+  comment?: string;
+  createdAt: string;
+}
+
 export interface GroupMember {
   id: string;
   name: string;
@@ -45,10 +61,20 @@ export interface WorkerProfile {
   id: string;
   name: string;
   phone: string; // Worker phone is stored in worker profile, but NEVER exposed to job posters
-  aadhaarNumber?: string; // 12-digit Aadhaar number for worker identity verification
+  gender?: GenderOption;
+  age?: number;
+  bio?: string;
+  aadhaarNumber?: string; // 12-digit Aadhaar or Govt ID number for worker identity verification
+  idDocumentType?: IdDocumentType;
+  idDocumentPhotoUrl?: string;
+  idVerificationStatus?: IdVerificationStatus;
+  idVerified?: boolean;
+  idRejectionReason?: string;
+  verifiedAt?: string;
   photoUrl: string; // Worker photo is stored, but NEVER exposed to job posters (only initials/avatar badge)
   city: string;
   locationCoords: { lat: number; lng: number };
+  primaryCategory?: SkillCategory;
   skills: string[];
   experience: ExperienceLevel;
   availability: AvailabilitySlot[];
@@ -63,12 +89,17 @@ export interface WorkerProfile {
   completedJobsCount: number; // e.g., 42
   joinedDate: string;
   rating: number; // e.g. 4.9
+  ratingCount?: number;
+  ratingsReceived?: RatingEntry[];
   languages: Language[];
   isShortlisted?: boolean;
   approvalStatus?: 'approved' | 'pending_approval'; // Admin approval status
   activationMethod?: 'referral' | 'paid_50' | 'pending';
   referralCount?: number; // Target 4 referrals to unlock or pay ₹50
   paymentScreenshotUrl?: string; // If paid ₹50
+  updatedAt?: string;
+  _version?: number;
+  deletedAt?: string;
 }
 
 export type JobStatus = 'upcoming' | 'assigned' | 'accepted' | 'declined' | 'completed' | 'cancelled';
@@ -110,9 +141,14 @@ export interface Job {
   dailyWage: number;
   transportProvided: boolean;
   
-  // Job Poster requirements
+  // Job Poster requirements (Needed person criteria)
   requestedUnitTypes: RequestedUnitType[];
   workersRequired: number;
+  preferredGender?: 'any' | 'male' | 'female';
+  requiredExperience?: ExperienceLevel | 'any';
+  minAge?: number;
+  maxAge?: number;
+  neededPersonSummary?: string;
   
   workersAssignedCount: number;
   status: JobStatus;
@@ -129,6 +165,7 @@ export interface Job {
   mapCoords: { lat: number; lng: number; address: string };
   assignedWorkers: JobAssignment[];
   timeline: JobTimelineEvent[];
+  chatMessages?: ChatMessage[]; // Synced per-job group chat messages
   urgent?: boolean;
   voiceDescriptionUrl?: string;
   groupChatId?: string;
@@ -137,6 +174,9 @@ export interface Job {
   
   // 10-minute timer for group acceptance
   acceptanceTimerStartedAt?: string; // ISO string
+  updatedAt?: string;
+  _version?: number;
+  deletedAt?: string;
 }
 
 export interface WorkerRoleSlot {
@@ -159,7 +199,11 @@ export interface DisputeRecord {
   statement: string;
   audioUrl?: string;
   status: 'open' | 'investigating' | 'resolved' | 'dismissed';
+  adminNote?: string;
+  resolvedAt?: string;
   createdAt: string;
+  updatedAt?: string;
+  _version?: number;
 }
 
 export interface ChatMessage {
@@ -178,15 +222,32 @@ export interface PosterProfile {
   name: string;
   companyName: string;
   posterType: PosterType;
+  gender?: GenderOption;
+  age?: number;
+  primaryCategory?: SkillCategory;
+  skills?: string[];
+  experience?: ExperienceLevel;
+  bio?: string;
   city: string;
   email: string;
   phone: string;
   photoUrl?: string;
+  aadhaarNumber?: string;
+  gstOrPanNumber?: string;
+  idDocumentType?: IdDocumentType;
+  idDocumentPhotoUrl?: string;
+  idVerificationStatus?: IdVerificationStatus;
   locationCoords: { lat: number; lng: number };
   verified: boolean;
+  rating?: number;
+  ratingCount?: number;
+  ratingsReceived?: RatingEntry[];
   totalJobsPosted: number;
   activeJobsCount: number;
   totalSpent: number;
+  updatedAt?: string;
+  _version?: number;
+  deletedAt?: string;
 }
 
 export interface DataDeletionRequest {
@@ -197,6 +258,10 @@ export interface DataDeletionRequest {
   reason?: string;
   requestedAt: string;
   status: 'pending' | 'processed';
+  processedAt?: string;
+  adminNote?: string;
+  updatedAt?: string;
+  _version?: number;
 }
 
 export interface NotificationItem {
@@ -239,4 +304,7 @@ export interface ReferralAccount {
   upiScannerUploadedAt?: string;
   createdAt: string;
   enrollments: ReferralEnrollment[];
+  updatedAt?: string;
+  _version?: number;
+  deletedAt?: string;
 }

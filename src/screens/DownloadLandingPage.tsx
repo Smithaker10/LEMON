@@ -13,12 +13,12 @@ interface DownloadLandingPageProps {
 
 export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBackToApp }) => {
   const [copied, setCopied] = useState(false);
-  const currentUrl = typeof window !== 'undefined'
+  const currentUrl = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:'
     ? window.location.href.split('#')[0]
-    : 'https://yatharthkoshti.github.io/Digital Labour Chowk/';
-  const downloadApkUrl = typeof window !== 'undefined'
+    : 'https://yatharthkoshti.github.io/LEMON/';
+  const downloadApkUrl = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')
     ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
-    : './lemon.apk';
+    : 'https://yatharthkoshti.github.io/LEMON/lemon.apk';
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(currentUrl);
