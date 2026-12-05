@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { CURRENT_APP_VERSION } from '../services/appUpdateService';
+import appLogo from '../assets/app-logo.jpg';
 
 interface DownloadLandingPageProps {
   onBackToApp?: () => void;
@@ -50,7 +51,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
         <header className="flex items-center justify-between pt-2">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg shrink-0">
-              <img src="./logo.jpg" alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
+              <img src={appLogo} alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="font-heading text-xl font-black tracking-tight text-white flex items-center gap-2">

@@ -6,6 +6,7 @@ import { useAppStore } from '../store/useAppStore';
 import { Dialog } from '../components/ui/Dialog';
 import { Button } from '../components/ui/Button';
 import { verifyAdminLogin } from '../services/cloudSync';
+import appLogo from '../assets/app-logo.jpg';
 
 export const RoleSelectionScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -79,7 +80,7 @@ export const RoleSelectionScreen: React.FC = () => {
         className="text-center mb-6"
       >
         <div className="w-16 h-16 rounded-3xl overflow-hidden shadow-soft mx-auto mb-3 border border-gray-100">
-          <img src="./logo.jpg" alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
+          <img src={appLogo} alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
         </div>
         <h1 className="text-2xl md:text-3xl font-heading font-bold text-primary mb-1">
           {t('role_selection.title')}

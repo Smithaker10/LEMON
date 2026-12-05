@@ -6,6 +6,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { PosterTab, Language } from '../../types';
+import appLogo from '../../assets/app-logo.jpg';
 
 interface PosterLayoutProps {
   children: React.ReactNode;
@@ -68,8 +69,8 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
               <div className="p-5 border-b border-gray-100">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-11 h-11 rounded-2xl bg-primary flex items-center justify-center">
-                      <span className="text-xl">🍋</span>
+                    <div className="w-11 h-11 rounded-2xl overflow-hidden shrink-0 shadow-xs">
+                      <img src={appLogo} alt="Digital Labour Naka" className="w-full h-full object-cover" />
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
@@ -202,7 +203,9 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
             <Map className="w-5 h-5 text-primary" />
           </button>
           <div className="flex items-center gap-2">
-            <span className="text-xl">🍋</span>
+            <div className="w-8 h-8 rounded-xl overflow-hidden shrink-0">
+              <img src={appLogo} alt="Digital Labour Naka" className="w-full h-full object-cover" />
+            </div>
             <span className="font-heading text-lg text-primary">Digital Labour Naka</span>
             <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-accent text-primary">
               Poster
@@ -243,7 +246,9 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
           <div className="relative w-72 max-w-[80vw] h-full bg-white shadow-2xl flex flex-col">
             <div className="p-5 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🍋</span>
+                <div className="w-8 h-8 rounded-xl overflow-hidden shrink-0">
+                  <img src={appLogo} alt="Digital Labour Naka" className="w-full h-full object-cover" />
+                </div>
                 <span className="font-heading text-lg text-primary">Digital Labour Naka</span>
               </div>
               <button onClick={() => setMenuOpen(false)} className="p-2 rounded-xl hover:bg-gray-100">

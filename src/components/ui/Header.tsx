@@ -3,6 +3,7 @@ import { Globe, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { Language } from '../../types';
+import appLogo from '../../assets/app-logo.jpg';
 
 interface HeaderProps {
   onOpenSettings?: () => void;
@@ -35,8 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex items-center justify-between px-4 py-3">
         {/* Digital Labour Naka Brand */}
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center shadow-soft">
-            <span className="text-xl">🍋</span>
+          <div className="w-10 h-10 rounded-2xl overflow-hidden flex items-center justify-center shadow-soft shrink-0">
+            <img src={appLogo} alt="Digital Labour Naka" className="w-full h-full object-cover" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
