@@ -289,7 +289,7 @@ export const AdminDashboardScreen: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-heading text-base sm:text-lg font-bold tracking-tight">
-                  Digital Labour Chowk Admin Control Center
+                  Digital Labour Naka Admin Control Center
                 </h1>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-red-600 text-white">
                   Super Admin

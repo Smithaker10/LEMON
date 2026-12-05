@@ -1,4 +1,4 @@
-# 🍋 LEMON (લેમન) - Digital Labour Chowk & On-Demand Workforce Platform
+# 🍋 LEMON (લેમન) - Digital Labour Naka & On-Demand Workforce Platform
 
 > **Modern, mobile-first, visual-driven temporary workforce platform connecting blue-collar workers, family units, and trade teams with construction contractors and job posters across Gujarat and India.**
 

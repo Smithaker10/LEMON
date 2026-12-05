@@ -53,11 +53,11 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
 
   const handleShare = async () => {
     if (!myAccount) return;
-    const text = `Digital Labour Chowk એપ ડાઉનલોડ કરો: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myAccount.code}`;
+    const text = `Digital Labour Naka એપ ડાઉનલોડ કરો: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myAccount.code}`;
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Digital Labour Chowk App - Join with my Referral Code',
+          title: 'Digital Labour Naka App - Join with my Referral Code',
           text,
           url: appDownloadUrl
         });
@@ -127,7 +127,7 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
       {!myAccount ? (
         <div className="bg-amber-50/70 rounded-3xl p-4 border border-amber-200 text-center space-y-3">
           <p className="text-xs font-semibold text-gray-700 leading-relaxed">
-            તમારો યુનિક રેફરલ કોડ બનાવો અને લોકોને Digital Labour Chowk એપમાં જોડો.
+            તમારો યુનિક રેફરલ કોડ બનાવો અને લોકોને Digital Labour Naka એપમાં જોડો.
             <br />
             <strong className="text-primary">મજૂર જોડાય તો ₹૨૦</strong> અને{' '}
             <strong className="text-primary">કોન્ટ્રાક્ટર જોડાય તો ₹૧૦૦</strong> મેળવો!

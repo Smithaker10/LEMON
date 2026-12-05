@@ -252,7 +252,7 @@ export const AuthScreen: React.FC = () => {
           animate={{ scale: 1, opacity: 1 }}
           className="inline-flex items-center justify-center w-24 h-24 rounded-3xl overflow-hidden shadow-soft-lg mb-3"
         >
-          <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
+          <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
         </motion.div>
         <h1 className="font-heading text-4xl text-primary tracking-wider">{t('app.name')}</h1>
         <p className="text-lg font-bold text-primary mt-1">{t('app.tagline')}</p>

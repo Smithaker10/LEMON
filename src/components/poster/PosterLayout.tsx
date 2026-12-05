@@ -73,7 +73,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-heading text-xl text-primary leading-none">Digital Labour Chowk</span>
+                        <span className="font-heading text-xl text-primary leading-none">Digital Labour Naka</span>
                         <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-accent text-primary">
                           Poster
                         </span>
@@ -203,7 +203,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
           </button>
           <div className="flex items-center gap-2">
             <span className="text-xl">🍋</span>
-            <span className="font-heading text-lg text-primary">Digital Labour Chowk</span>
+            <span className="font-heading text-lg text-primary">Digital Labour Naka</span>
             <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-accent text-primary">
               Poster
             </span>
@@ -244,7 +244,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
             <div className="p-5 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xl">🍋</span>
-                <span className="font-heading text-lg text-primary">Digital Labour Chowk</span>
+                <span className="font-heading text-lg text-primary">Digital Labour Naka</span>
               </div>
               <button onClick={() => setMenuOpen(false)} className="p-2 rounded-xl hover:bg-gray-100">
                 <X className="w-5 h-5" />

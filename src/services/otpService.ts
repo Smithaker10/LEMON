@@ -34,7 +34,7 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
       },
     });
 
-    const message = `Your Digital Labour Chowk (${String.fromCodePoint(0x1F34B)}) verification code is: ${otp}\n\nValid for 5 minutes. Do not share.\n- Team Digital Labour Chowk`;
+    const message = `Your Digital Labour Naka (${String.fromCodePoint(0x1F34B)}) verification code is: ${otp}\n\nValid for 5 minutes. Do not share.\n- Team Digital Labour Naka`;
 
     await client.send(new PublishCommand({
       Message: message,

@@ -75,7 +75,7 @@ export const OnboardingScreen: React.FC = () => {
     ? `${window.location.origin}${window.location.pathname}#download`
     : 'https://smithaker10.github.io/LEMON/#download';
   const upiId = 'koshtiyatharth7777-1@okicici';
-  const upiPayload = `upi://pay?pa=${upiId}&pn=Yatharth%20Koshti&am=50&cu=INR&tn=Digital Labour Chowk%20Worker%20Registration%20Fee`;
+  const upiPayload = `upi://pay?pa=${upiId}&pn=Yatharth%20Koshti&am=50&cu=INR&tn=Digital Labour Naka%20Worker%20Registration%20Fee`;
 
   const handleStep1Next = () => {
     const cleanId = aadhaarNumber.replace(/\s+/g, '').trim();
@@ -109,7 +109,7 @@ export const OnboardingScreen: React.FC = () => {
 
   const handleShareWhatsApp = () => {
     const text = encodeURIComponent(
-      `નમસ્તે! Digital Labour Chowk એપ પર દરરોજ રોકડ કામ મેળવો.\nડાઉનલોડ લિંક: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myReferralCode}`
+      `નમસ્તે! Digital Labour Naka એપ પર દરરોજ રોકડ કામ મેળવો.\nડાઉનલોડ લિંક: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myReferralCode}`
     );
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   };

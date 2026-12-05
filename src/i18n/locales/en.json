@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Digital Labour Chowk",
-    "tagline": "The Digital Labour Chowk",
+    "name": "Digital Labour Naka",
+    "tagline": "The Digital Labour Naka",
     "subtagline": "Direct job opportunities for skilled workers and employers"
   },
   "portal": {
@@ -35,7 +35,7 @@
     "demo_raj_mistri": "Raj Mistri (Ahmedabad)",
     "demo_tile_karigar": "Tile Karigar (Surat)",
     "demo_labour_leader": "Labour Group Leader (Vadodara)",
-    "terms_note": "By continuing, you agree to Digital Labour Chowk's Terms of Service"
+    "terms_note": "By continuing, you agree to Digital Labour Naka's Terms of Service"
   },
   "language_select": {
     "title": "Choose Your Language",
@@ -268,7 +268,7 @@
   "profile": {
     "title": "My Profile",
     "edit_profile": "Edit Profile",
-    "verified_worker": "Verified Digital Labour Chowk Worker",
+    "verified_worker": "Verified Digital Labour Naka Worker",
     "phone": "Phone Number",
     "city": "City",
     "skills": "Your Skills",
@@ -289,11 +289,11 @@
     "notifications": "Notifications & Alerts",
     "audio_assistant": "Voice Assistant (Audio Reader)",
     "audio_desc": "Read aloud job details in regional language",
-    "install_app": "Install Digital Labour Chowk on Phone",
+    "install_app": "Install Digital Labour Naka on Phone",
     "install_desc": "Add to Home Screen - fast, works offline",
     "privacy": "Privacy & Safety",
     "terms": "Terms of Service",
-    "about": "About Digital Labour Chowk",
+    "about": "About Digital Labour Naka",
     "version": "Version 2.0.0 (Unified PWA)",
     "logout": "Log Out",
     "confirm_logout": "Are you sure you want to log out?",
@@ -302,7 +302,7 @@
   },
   "poster_role_select": {
     "modal_title": "What best describes you?",
-    "modal_subtitle": "Select your profile to customize your Digital Labour Chowk dashboard",
+    "modal_subtitle": "Select your profile to customize your Digital Labour Naka dashboard",
     "staffing_agency": "Staffing Agency",
     "staffing_agency_desc": "Labour contractors and manpower staffing agencies managing multiple workers",
     "business": "Business / Builder",
@@ -359,7 +359,7 @@
     "instructions_label": "Site Instructions (Comma separated)",
     "fee_preview_title": "Budget & Platform Fee Preview",
     "worker_payout_total": "Worker Payout Total:",
-    "platform_fee_label": "Digital Labour Chowk Service Fee (10%):",
+    "platform_fee_label": "Digital Labour Naka Service Fee (10%):",
     "platform_fee_note": "10% Platform Fee - Verified workers, insurance, and 24x7 support",
     "worker_guarantee_note": "Worker receives the full ₹{{wage}} without any hidden deductions.",
     "total_cost_label": "Total Amount Payable:",
@@ -558,7 +558,7 @@
     "success": "Dispute reported successfully"
   },
   "role_selection": {
-    "title": "How will you use Digital Labour Chowk?",
+    "title": "How will you use Digital Labour Naka?",
     "worker_title": "I'm a Worker",
     "worker_desc": "Find jobs near me",
     "poster_title": "I'm a Job Poster",

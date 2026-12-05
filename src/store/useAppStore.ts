@@ -1740,7 +1740,7 @@ export const useAppStore = create<AppState>()(
           const newAccount = stampRecord<ReferralAccount>({
             id: `ref-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
             code: newCode,
-            ownerName: ownerName || 'Digital Labour Chowk User',
+            ownerName: ownerName || 'Digital Labour Naka User',
             ownerPhone: cleanPhone || ownerPhone,
             ownerRole,
             source: 'profile_generated',

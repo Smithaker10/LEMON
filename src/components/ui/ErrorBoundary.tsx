@@ -27,10 +27,10 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6 text-center font-body">
           <div className="bg-white rounded-3xl p-6 shadow-xl border border-gray-200 max-w-sm w-full space-y-4">
             <div className="w-16 h-16 rounded-2xl overflow-hidden mx-auto">
-              <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
+              <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
             </div>
             <h2 className="font-heading text-xl font-extrabold text-primary">
-              Digital Labour Chowk
+              Digital Labour Naka
             </h2>
             <p className="text-xs text-gray-600 font-semibold">
               નાની ટેકનિકલ ખામી આવી છે. તમારો તમામ ડેટા સુરક્ષિત છે.

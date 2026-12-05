@@ -46,12 +46,12 @@ export const JobAttendanceQrModal: React.FC<JobAttendanceQrModalProps> = ({
 
   const handleShare = async () => {
     const token = job.attendanceQrCode || `LEMON-ATTEND-${job.id}`;
-    const shareText = `Digital Labour Chowk સાઇટ હાજરી QR Token:\nજોબ: ${job.title}\nકંપની: ${job.company}\nતારીખ: ${job.date}\nToken: ${token}\n(માત્ર જ્યારે શ્રમિક સાઇટ પર હાજર હોય ત્યારે જ સ્કેન કરાવો!)`;
+    const shareText = `Digital Labour Naka સાઇટ હાજરી QR Token:\nજોબ: ${job.title}\nકંપની: ${job.company}\nતારીખ: ${job.date}\nToken: ${token}\n(માત્ર જ્યારે શ્રમિક સાઇટ પર હાજર હોય ત્યારે જ સ્કેન કરાવો!)`;
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Digital Labour Chowk Attendance QR - ${job.title}`,
+          title: `Digital Labour Naka Attendance QR - ${job.title}`,
           text: shareText,
         });
         showToast('સફળતાપૂર્વક શેર કર્યું!', 'success');
