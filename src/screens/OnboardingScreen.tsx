@@ -70,9 +70,9 @@ export const OnboardingScreen: React.FC = () => {
     ? currentAccount.workersReferred + currentAccount.contractorsReferred
     : 0;
 
-  const appDownloadUrl = typeof window !== 'undefined'
+  const appDownloadUrl = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:'
     ? `${window.location.origin}${window.location.pathname}#download`
-    : 'https://yatharthkoshti.github.io/LEMON/#download';
+    : 'https://smithaker10.github.io/LEMON/#download';
   const upiId = 'koshtiyatharth7777-1@okicici';
   const upiPayload = `upi://pay?pa=${upiId}&pn=Yatharth%20Koshti&am=50&cu=INR&tn=Digital Labour Chowk%20Worker%20Registration%20Fee`;
 

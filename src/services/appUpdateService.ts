@@ -32,9 +32,9 @@ export const isNewerVersion = (remoteVer: string, currentVer: string = CURRENT_A
 export const fetchLatestVersion = async (): Promise<RemoteVersionInfo | null> => {
   const endpoints = [
     // 1. Direct GitHub Raw URL (immediate update when pushed to main)
-    `https://raw.githubusercontent.com/yatharthkoshti/LEMON/main/public/version.json?_nocache=${Date.now()}`,
+    `https://raw.githubusercontent.com/Smithaker10/LEMON/main/public/version.json?_nocache=${Date.now()}`,
     // 2. GitHub Pages URL (live site / APK OTA check)
-    `https://yatharthkoshti.github.io/LEMON/version.json?_nocache=${Date.now()}`,
+    `https://smithaker10.github.io/LEMON/version.json?_nocache=${Date.now()}`,
     // 3. Relative endpoint on the hosted site
     `./version.json?_nocache=${Date.now()}`
   ];

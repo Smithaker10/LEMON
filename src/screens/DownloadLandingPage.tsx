@@ -15,10 +15,10 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
   const [copied, setCopied] = useState(false);
   const currentUrl = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:'
     ? window.location.href.split('#')[0]
-    : 'https://yatharthkoshti.github.io/LEMON/';
+    : 'https://smithaker10.github.io/LEMON/';
   const downloadApkUrl = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')
     ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
-    : 'https://yatharthkoshti.github.io/LEMON/lemon.apk';
+    : 'https://smithaker10.github.io/LEMON/lemon.apk';
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(currentUrl);

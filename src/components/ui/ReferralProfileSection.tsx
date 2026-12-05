@@ -34,9 +34,9 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
     (r) => cleanPhone.length > 0 && r.ownerPhone.replace(/\D/g, '') === cleanPhone
   );
 
-  const appDownloadUrl = typeof window !== 'undefined'
+  const appDownloadUrl = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:'
     ? `${window.location.origin}${window.location.pathname}#download`
-    : 'https://yatharthkoshti.github.io/LEMON/#download';
+    : 'https://smithaker10.github.io/LEMON/#download';
 
   const handleGenerate = () => {
     const code = generateMyReferralCode(ownerName, ownerPhone, ownerRole);
