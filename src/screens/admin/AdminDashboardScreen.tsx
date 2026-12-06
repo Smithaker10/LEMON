@@ -18,18 +18,25 @@ export const AdminDashboardScreen: React.FC = () => {
     workers, 
     posters, 
     disputes, 
+    dataDeletionRequests,
+    syncFromCloud,
     approveJobPayment, 
     cancelJobByAdmin, 
     verifyPoster,
     approveWorker,
-    referralAccounts,
-    adminAddReferralPerson,
-    verifyReferralPayout,
     setPortal,
     showToast 
   } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes' | 'deletion_requests'>('payments');
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleManualSync = async () => {
+    setIsSyncing(true);
+    await syncFromCloud();
+    setIsSyncing(false);
+    showToast('✓ AWS DynamoDB માંથી તમામ ડેટા અપડેટ થયો!', 'success');
+  };
   const [searchTerm, setSearchTerm] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'paid' | 'cancelled'>('all');
   const [workerFilter, setWorkerFilter] = useState<'all' | 'pending' | 'approved'>('all');
@@ -206,34 +213,42 @@ export const AdminDashboardScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* App Version Broadcast & In-App Updates Card */}
+        {/* Cloud Storage & Live Sync Banner */}
         <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-4 rounded-3xl border border-gray-700 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-accent text-primary flex items-center justify-center font-bold text-lg shrink-0">
-              📲
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-lg shrink-0 border border-emerald-500/30">
+              ☁️
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="font-heading text-sm font-bold text-white">
-                  App Version Broadcast & In-App Updates
+                  AWS DynamoDB Cloud Storage (ap-south-1)
                 </h4>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  Live v1.0.0
+                  Live Connected
                 </span>
               </div>
               <p className="text-xs text-gray-300 mt-0.5">
-                GitHub પર કોડ પુશ કરી version.json અપડેટ કરતાં તમામ યૂઝર્સના ફોનમાં સીધું "Update Digital Labour Chowk App" નું પોપઅપ જશે.
+                Tables: <code className="text-accent">lemon_jobs</code>, <code className="text-accent">lemon_workers</code>, <code className="text-accent">lemon_posters</code>, <code className="text-accent">lemon_disputes</code>, <code className="text-accent">lemon_deletion_requests</code>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
+              onClick={handleManualSync}
+              disabled={isSyncing}
+              className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1.5 transition-all shadow-xs"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>{isSyncing ? 'Syncing...' : 'Sync Cloud Data'}</span>
+            </button>
+            <button
               onClick={() => { window.location.hash = '#download'; }}
               className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-accent text-primary text-xs font-black flex items-center justify-center gap-1.5 hover:bg-accent-dark transition-all shadow-xs"
             >
               <QrCode className="w-3.5 h-3.5" />
-              <span>વેબસાઇટ & QR કોડ જુઓ</span>
+              <span>QR & Download Page</span>
             </button>
           </div>
         </div>
@@ -298,6 +313,18 @@ export const AdminDashboardScreen: React.FC = () => {
           >
             <AlertOctagon className="w-4 h-4 text-red-500" />
             <span>ફરિયાદો / Disputes ({disputes.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('deletion_requests')}
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'deletion_requests'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-gray-600 hover:text-primary hover:bg-gray-50'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4 text-amber-500" />
+            <span>ડેટા ડિલીટ વિનંતી ({dataDeletionRequests.length})</span>
           </button>
         </div>
 
@@ -819,6 +846,38 @@ export const AdminDashboardScreen: React.FC = () => {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Tab 5: Data Deletion Requests */}
+        {activeTab === 'deletion_requests' && (
+          <div className="space-y-3">
+            <h3 className="font-heading text-base font-extrabold text-primary px-1">
+              ડેટા ડિલીટ કરવાની વિનંતીઓ (Data Deletion Requests)
+            </h3>
+            {dataDeletionRequests.length === 0 ? (
+              <div className="bg-white rounded-3xl p-8 border border-gray-200 text-center text-sm text-secondary font-semibold">
+                હજુ સુધી કોઈ ડેટા ડિલીટ કરવાની વિનંતી આવી નથી.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {dataDeletionRequests.map((req) => (
+                  <div key={req.id} className="bg-white rounded-3xl p-4 border border-gray-200 shadow-2xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm text-primary">{req.name}</span>
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                        {req.status}
+                      </span>
+                    </div>
+                    <p className="text-xs font-semibold text-secondary">
+                      Phone: +91 {req.phone} • Role: {req.role}
+                    </p>
+                    <p className="text-xs text-gray-700 bg-gray-50 p-2 rounded-xl">{req.reason}</p>
+                    <p className="text-[10px] text-gray-400">{new Date(req.requestedAt).toLocaleString()}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

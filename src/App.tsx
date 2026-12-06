@@ -54,7 +54,8 @@ export const App: React.FC = () => {
     setCheckInModalJob,
     hasSelectedPosterRole,
     hasSelectedRole,
-    syncFromCloud
+    syncFromCloud,
+    syncPublicFromCloud
   } = useAppStore();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -89,17 +90,17 @@ export const App: React.FC = () => {
       }
     });
 
-    // Cloud Sync with AWS DynamoDB on launch and every 30s
-    syncFromCloud();
-    const syncTimer = setInterval(() => {
+    // Lightweight Cloud Sync on launch (1-lakh user safe)
+    if (currentPortal === 'admin') {
       syncFromCloud();
-    }, 30000);
+    } else {
+      syncPublicFromCloud();
+    }
 
     return () => {
       window.removeEventListener('hashchange', handleHash);
-      clearInterval(syncTimer);
     };
-  }, [isGitHubPages, syncFromCloud]);
+  }, [isGitHubPages, currentPortal, syncFromCloud, syncPublicFromCloud]);
 
   // Android hardware back button & browser popstate navigation handler
   React.useEffect(() => {

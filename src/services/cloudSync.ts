@@ -52,7 +52,7 @@ export async function saveRecordToCloud<T extends { id: string }>(
 }
 
 /**
- * Fetches all records for a collection from DynamoDB via API Gateway.
+ * Fetches records for a collection from DynamoDB via API Gateway.
  */
 export async function fetchCollectionFromCloud<T>(collection: CloudCollection): Promise<T[]> {
   try {
@@ -77,13 +77,27 @@ export async function fetchCollectionFromCloud<T>(collection: CloudCollection): 
   }
 }
 
+/**
+ * Lightweight sync for regular Workers & Contractors (fetches jobs & posters only)
+ * so 100,000+ concurrent users stay fast and lightweight.
+ */
+export async function syncJobsAndPostersFromCloud() {
+  const [jobs, posters] = await Promise.all([
+    fetchCollectionFromCloud<any>('jobs'),
+    fetchCollectionFromCloud<any>('posters')
+  ]);
+  return { jobs, posters };
+}
+
+/**
+ * Full Admin sync across all DynamoDB collections.
+ */
 export async function syncAllFromCloud() {
-  const [jobs, workers, posters, referralAccounts, disputes, dataDeletionRequests] =
+  const [jobs, workers, posters, disputes, dataDeletionRequests] =
     await Promise.all([
       fetchCollectionFromCloud<any>('jobs'),
       fetchCollectionFromCloud<any>('workers'),
       fetchCollectionFromCloud<any>('posters'),
-      fetchCollectionFromCloud<any>('referrals'),
       fetchCollectionFromCloud<any>('disputes'),
       fetchCollectionFromCloud<any>('deletion-requests')
     ]);
@@ -92,7 +106,6 @@ export async function syncAllFromCloud() {
     jobs,
     workers,
     posters,
-    referralAccounts,
     disputes,
     dataDeletionRequests
   };

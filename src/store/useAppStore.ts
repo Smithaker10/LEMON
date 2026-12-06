@@ -40,7 +40,14 @@ import { INITIAL_JOBS, INITIAL_NOTIFICATIONS } from '../data/sampleJobs';
 import { SAMPLE_WORKERS } from '../data/sampleWorkers';
 import { SAMPLE_POSTERS } from '../data/samplePosters';
 import i18n from '../i18n';
-import { saveRecordToCloud, syncAllFromCloud } from '../services/cloudSync';
+import { saveRecordToCloud, syncAllFromCloud, syncJobsAndPostersFromCloud } from '../services/cloudSync';
+
+function stripHeavyBlobs<T extends Record<string, any>>(item: T): T {
+  const copy: any = { ...item };
+  if (typeof copy.photoUrl === 'string' && copy.photoUrl.startsWith('data:')) copy.photoUrl = '';
+  if (typeof copy.paymentScreenshotUrl === 'string' && copy.paymentScreenshotUrl.startsWith('data:')) copy.paymentScreenshotUrl = '';
+  return copy as T;
+}
 
 function mergeById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
   if (!remoteItems || remoteItems.length === 0) return localItems;
@@ -173,6 +180,7 @@ interface AppState {
 
   // Cloud Sync (AWS DynamoDB)
   syncFromCloud: () => Promise<void>;
+  syncPublicFromCloud: () => Promise<void>;
 }
 
 
@@ -394,9 +402,11 @@ export const useAppStore = create<AppState>()(
       },
 
       updateProfile: (updates) => {
-        set((state) => ({
-          profile: { ...state.profile, ...updates }
-        }));
+        set((state) => {
+          const nextProfile = { ...state.profile, ...updates };
+          if (state.isOnboarded) saveRecordToCloud('workers', nextProfile);
+          return { profile: nextProfile };
+        });
       },
 
       completeOnboarding: (newProfile) => {
@@ -473,7 +483,8 @@ export const useAppStore = create<AppState>()(
             return job;
           });
 
-          const appliedJob = state.jobs.find(j => j.id === jobId);
+          const appliedJob = updatedJobs.find(j => j.id === jobId);
+          if (appliedJob) saveRecordToCloud('jobs', appliedJob);
           const newNotif: NotificationItem = {
             id: `notif-${Date.now()}`,
             type: 'worker_applied',
@@ -523,6 +534,7 @@ export const useAppStore = create<AppState>()(
           });
 
           const acceptedJob = updatedJobs.find(j => j.id === jobId);
+          if (acceptedJob) saveRecordToCloud('jobs', acceptedJob);
           return {
             jobs: updatedJobs,
             selectedJobForDetails: acceptedJob || null
@@ -547,6 +559,8 @@ export const useAppStore = create<AppState>()(
           const updatedJobs = state.jobs.map((job) =>
             job.id === jobId ? { ...job, status: 'completed' as const } : job
           );
+          const completed = updatedJobs.find(j => j.id === jobId);
+          if (completed) saveRecordToCloud('jobs', completed);
           return {
             jobs: updatedJobs,
             profile: {
@@ -769,8 +783,8 @@ export const useAppStore = create<AppState>()(
       },
 
       approveJobPayment: (jobId: string) => {
-        set((state) => ({
-          jobs: state.jobs.map((job) => job.id === jobId ? {
+        set((state) => {
+          const updated = state.jobs.map((job) => job.id === jobId ? {
             ...job,
             paymentStatus: 'paid' as const,
             adminApproved: true,
@@ -778,13 +792,16 @@ export const useAppStore = create<AppState>()(
               ...job.timeline,
               { timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), event: 'એડમિન દ્વારા ચુકવણી મંજૂર કરાઈ (Payment Approved by Admin)' }
             ]
-          } : job)
-        }));
+          } : job);
+          const target = updated.find(j => j.id === jobId);
+          if (target) saveRecordToCloud('jobs', target);
+          return { jobs: updated };
+        });
       },
 
       cancelJobByAdmin: (jobId: string, reason?: string) => {
-        set((state) => ({
-          jobs: state.jobs.map((job) => job.id === jobId ? {
+        set((state) => {
+          const updated = state.jobs.map((job) => job.id === jobId ? {
             ...job,
             status: 'cancelled' as const,
             paymentStatus: 'rejected' as const,
@@ -794,25 +811,36 @@ export const useAppStore = create<AppState>()(
               ...job.timeline,
               { timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), event: `કામ રદ: ${reason || 'પેમેન્ટ બાકી / અમાન્ય'}` }
             ]
-          } : job)
-        }));
+          } : job);
+          const target = updated.find(j => j.id === jobId);
+          if (target) saveRecordToCloud('jobs', target);
+          return { jobs: updated };
+        });
       },
 
       verifyPoster: (posterId: string) => {
-        set((state) => ({
-          posters: state.posters.map((p) => p.id === posterId ? { ...p, verified: !p.verified } : p)
-        }));
+        set((state) => {
+          const updated = state.posters.map((p) => p.id === posterId ? { ...p, verified: !p.verified } : p);
+          const target = updated.find(p => p.id === posterId);
+          if (target) saveRecordToCloud('posters', target);
+          return { posters: updated };
+        });
       },
 
       approveWorker: (workerId: string) => {
-        set((state) => ({
-          workers: state.workers.map((w) =>
+        set((state) => {
+          const updatedWorkers = state.workers.map((w) =>
             w.id === workerId ? { ...w, approvalStatus: 'approved' as const } : w
-          ),
-          profile: state.profile.id === workerId
-            ? { ...state.profile, approvalStatus: 'approved' as const }
-            : state.profile
-        }));
+          );
+          const target = updatedWorkers.find(w => w.id === workerId);
+          if (target) saveRecordToCloud('workers', target);
+          return {
+            workers: updatedWorkers,
+            profile: state.profile.id === workerId
+              ? { ...state.profile, approvalStatus: 'approved' as const }
+              : state.profile
+          };
+        });
       },
 
       addDispute: (disputeData: Omit<DisputeRecord, 'id' | 'createdAt'>) => {
@@ -980,6 +1008,18 @@ export const useAppStore = create<AppState>()(
         }));
       },
 
+      syncPublicFromCloud: async () => {
+        try {
+          const remote = await syncJobsAndPostersFromCloud();
+          set((state) => ({
+            jobs: mergeById(state.jobs, remote.jobs),
+            posters: mergeById(state.posters, remote.posters)
+          }));
+        } catch (err) {
+          console.warn('[CloudSync] syncPublicFromCloud error:', err);
+        }
+      },
+
       syncFromCloud: async () => {
         try {
           const remote = await syncAllFromCloud();
@@ -987,7 +1027,6 @@ export const useAppStore = create<AppState>()(
             jobs: mergeById(state.jobs, remote.jobs),
             workers: mergeById(state.workers, remote.workers),
             posters: mergeById(state.posters, remote.posters),
-            referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts),
             disputes: mergeById(state.disputes, remote.disputes),
             dataDeletionRequests: mergeById(state.dataDeletionRequests, remote.dataDeletionRequests)
           }));
@@ -1039,12 +1078,12 @@ export const useAppStore = create<AppState>()(
         profile: state.profile,
         hasSelectedPosterRole: state.hasSelectedPosterRole,
         posterProfile: state.posterProfile,
-        jobs: state.jobs,
-        workers: state.workers,
-        notifications: state.notifications,
+        jobs: state.jobs.slice(0, 100).map(stripHeavyBlobs),
+        workers: state.workers.slice(0, 100).map(stripHeavyBlobs),
+        notifications: state.notifications.slice(0, 50),
         speechEnabled: state.speechEnabled,
-        chatMessages: state.chatMessages,
-        posters: state.posters,
+        chatMessages: state.chatMessages.slice(0, 100),
+        posters: state.posters.slice(0, 100).map(stripHeavyBlobs),
         disputes: state.disputes,
         referralAccounts: state.referralAccounts,
         pendingReferralCode: state.pendingReferralCode,
