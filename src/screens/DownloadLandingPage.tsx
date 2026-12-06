@@ -17,8 +17,8 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
     ? window.location.href.split('#')[0]
     : 'https://yatharthkoshti.github.io/LEMON/';
   const downloadApkUrl = typeof window !== 'undefined'
-    ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
-    : './lemon.apk';
+    ? new URL('Digital-Labour-Naka.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
+    : './Digital-Labour-Naka.apk';
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(currentUrl);
@@ -92,7 +92,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <a
               href={downloadApkUrl}
-              download="lemon.apk"
+              download="Digital Labour Naka.apk"
               className="flex-1 py-4 px-6 rounded-2xl bg-accent hover:bg-accent-dark text-primary font-heading font-black text-base flex items-center justify-center gap-2.5 shadow-xl active:scale-95 transition-all text-center"
             >
               <Download className="w-5 h-5" />

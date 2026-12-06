@@ -19,8 +19,8 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
   const handleDownloadUpdate = () => {
     const fallbackUrl = typeof window !== 'undefined'
-      ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
-      : './lemon.apk';
+      ? new URL('Digital-Labour-Naka.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
+      : './Digital-Labour-Naka.apk';
     const downloadUrl = updateInfo.apkUrl || fallbackUrl;
     window.open(downloadUrl, '_blank');
   };
@@ -60,8 +60,8 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
           {/* Icon and Header */}
           <div className="flex flex-col items-center text-center space-y-3 pt-2">
-            <div className="w-14 h-14 rounded-2xl bg-primary text-accent flex items-center justify-center shadow-lg relative">
-              <span className="text-2xl">🍋</span>
+            <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-lg relative">
+              <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
               <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-accent flex items-center justify-center text-[10px] font-black text-primary border-2 border-white">
                 <Sparkles className="w-3 h-3 text-primary" />
               </div>
