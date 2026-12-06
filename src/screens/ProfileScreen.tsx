@@ -9,7 +9,8 @@ import { Avatar } from '../components/ui/Avatar';
 import { SpeechButton } from '../components/ui/SpeechButton';
 import { DisputeModal } from '../components/jobs/DisputeModal';
 import { Button } from '../components/ui/Button';
-import { compressImageFile } from '../utils/imageCompress';
+import { compressImageUnderLimit } from '../utils/imageCompress';
+import { uploadMediaToCloud } from '../utils/s3Upload';
 import { SKILLS_CATALOG } from '../data/skillsCatalog';
 
 const MAJUR_CATEGORY_KEYS = [
@@ -40,7 +41,7 @@ interface ProfileScreenProps {
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) => {
   const { t } = useTranslation();
-  const { profile, phone, updateProfile, showToast } = useAppStore();
+  const { profile, phone, updateProfile, addCloudMediaItem, showToast } = useAppStore();
   const liveCameraRef = useRef<HTMLInputElement>(null);
   const [isEditingCategory, setIsEditingCategory] = useState(false);
   const [editWorkerType, setEditWorkerType] = useState<'majur' | 'kaarigar'>(profile.workerType || 'majur');
@@ -84,9 +85,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressImageFile(file, 480, 0.65);
+      const compressed = await compressImageUnderLimit(file, 480, 70000);
       updateProfile({ photoUrl: compressed });
-      showToast(t('profile.photo_updated', '✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!'), 'success');
+      const uploadRes = await uploadMediaToCloud(compressed, 'worker_photos', {
+        ownerId: profile.id,
+        ownerName: profile.name || 'Worker',
+        ownerPhone: profile.phone || phone
+      });
+      addCloudMediaItem(uploadRes.item);
+      if (uploadRes.url) {
+        updateProfile({ photoUrl: uploadRes.url });
+      }
+      showToast(
+        uploadRes.cloudSaved
+          ? '✓ પ્રોફાઇલ ફોટો ક્લાઉડ બકેટમાં સેવ થયો!'
+          : t('profile.photo_updated', '✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!'),
+        'success'
+      );
     } catch {
       showToast('ફોટો અપડેટ કરવામાં ભૂલ થઈ', 'error');
     }

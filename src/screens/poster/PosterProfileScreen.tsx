@@ -5,7 +5,8 @@ import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Avatar } from '../../components/ui/Avatar';
-import { compressImageFile } from '../../utils/imageCompress';
+import { compressImageUnderLimit } from '../../utils/imageCompress';
+import { uploadMediaToCloud } from '../../utils/s3Upload';
 import { isJobOwnedByPoster } from '../../utils/jobMatching';
 
 interface PosterProfileScreenProps {
@@ -14,7 +15,7 @@ interface PosterProfileScreenProps {
 
 export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpenRoleModal }) => {
   const { t } = useTranslation();
-  const { posterProfile, phone, jobs, setPosterTab, updatePosterProfile, logout, showToast } = useAppStore();
+  const { posterProfile, phone, jobs, setPosterTab, updatePosterProfile, addCloudMediaItem, logout, showToast } = useAppStore();
 
   const myJobs = jobs.filter((j) => isJobOwnedByPoster(j, posterProfile, phone));
   const liveJobsCount = myJobs.filter(j => j.status === 'upcoming' || j.status === 'assigned' || j.status === 'accepted').length;
@@ -34,9 +35,23 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressImageFile(file, 480, 0.65);
+      const compressed = await compressImageUnderLimit(file, 480, 70000);
       updatePosterProfile({ photoUrl: compressed });
-      showToast(t('profile.photo_updated', '✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!'), 'success');
+      const uploadRes = await uploadMediaToCloud(compressed, 'poster_photos', {
+        ownerId: posterProfile.id,
+        ownerName: posterProfile.name || posterProfile.companyName || 'Contractor',
+        ownerPhone: posterProfile.phone || phone
+      });
+      addCloudMediaItem(uploadRes.item);
+      if (uploadRes.url) {
+        updatePosterProfile({ photoUrl: uploadRes.url });
+      }
+      showToast(
+        uploadRes.cloudSaved
+          ? '✓ કોન્ટ્રાક્ટર ફોટો ક્લાઉડ બકેટમાં સેવ થયો!'
+          : t('profile.photo_updated', '✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!'),
+        'success'
+      );
     } catch {
       showToast('ફોટો અપડેટ કરવામાં ભૂલ થઈ', 'error');
     }

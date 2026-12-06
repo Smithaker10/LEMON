@@ -6,12 +6,13 @@ import {
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { PosterProfile, PosterType, Gender } from '../../types';
-import { compressImageFile } from '../../utils/imageCompress';
+import { compressImageUnderLimit, compressDataUrlUnderLimit } from '../../utils/imageCompress';
+import { uploadMediaToCloud } from '../../utils/s3Upload';
 import { useTranslation } from 'react-i18next';
 
 export const PosterOnboardingScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { posterProfile, phone, completePosterOnboarding, showToast } = useAppStore();
+  const { posterProfile, phone, completePosterOnboarding, addCloudMediaItem, showToast } = useAppStore();
 
   const [name, setName] = useState(posterProfile.name || '');
   const [gender, setGender] = useState<Gender | ''>(posterProfile.gender || '');
@@ -57,7 +58,7 @@ export const PosterOnboardingScreen: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressImageFile(file, 480, 0.65);
+      const compressed = await compressImageUnderLimit(file, 480, 70000);
       setPhotoUrl(compressed);
       setCameraActive(false);
     } catch {
@@ -75,18 +76,22 @@ export const PosterOnboardingScreen: React.FC = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const maxSide = 480;
+    const vw = video.videoWidth || 480;
+    const vh = video.videoHeight || 480;
+    const scale = Math.min(1, maxSide / Math.max(vw, vh));
+    canvas.width = Math.round(vw * scale);
+    canvas.height = Math.round(vh * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0);
-    setPhotoUrl(canvas.toDataURL('image/jpeg', 0.85));
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    setPhotoUrl(canvas.toDataURL('image/jpeg', 0.65));
     stopCamera();
   }, [stopCamera]);
 
-  const handleComplete = (e: React.FormEvent) => {
+  const handleComplete = async (e: React.FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 2) {
       showToast('કૃપા કરીને તમારું નામ દાખલ કરો', 'error');
@@ -106,16 +111,25 @@ export const PosterOnboardingScreen: React.FC = () => {
     }
 
     const cleanPhone = contactPhone.replace(/\D/g, '') || phone;
+    const posterId = posterProfile.id && posterProfile.id !== 'poster-empty' ? posterProfile.id : `PST-${cleanPhone || Date.now()}`;
+    const compactPhoto = await compressDataUrlUnderLimit(photoUrl, 480, 70000);
+    const uploadRes = await uploadMediaToCloud(compactPhoto, 'poster_photos', {
+      ownerId: posterId,
+      ownerName: name.trim() || companyName.trim(),
+      ownerPhone: cleanPhone
+    });
+    addCloudMediaItem(uploadRes.item);
+
     const completed: PosterProfile = {
       ...posterProfile,
-      id: posterProfile.id && posterProfile.id !== 'poster-empty' ? posterProfile.id : `poster-${cleanPhone || Date.now()}`,
+      id: posterId,
       name: name.trim(),
       gender: (gender || 'male') as Gender,
       companyName: companyName.trim(),
       phone: cleanPhone,
       city: city.trim() || 'અમદાવાદ',
       posterType,
-      photoUrl,
+      photoUrl: uploadRes.url || compactPhoto,
       verified: true
     };
 

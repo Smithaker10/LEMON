@@ -40,22 +40,103 @@ import { INITIAL_JOBS, INITIAL_NOTIFICATIONS } from '../data/sampleJobs';
 import { SAMPLE_WORKERS } from '../data/sampleWorkers';
 import { SAMPLE_POSTERS } from '../data/samplePosters';
 import i18n from '../i18n';
-import { saveRecordToCloud, syncAllFromCloud, syncJobsAndPostersFromCloud, fetchCollectionFromCloud } from '../services/cloudSync';
-import { doesJobMatchWorker, hasJobTimeConflict, getWorkerBusySummary } from '../utils/jobMatching';
+import {
+  saveRecordToCloud,
+  syncAllFromCloud,
+  syncJobsAndPostersFromCloud,
+  fetchCollectionFromCloud,
+  CloudMediaItem,
+  normalizeCloudPhone
+} from '../services/cloudSync';
+import { doesJobMatchWorker, hasJobTimeConflict, getWorkerBusySummary, generateFiveDigitJobId } from '../utils/jobMatching';
 
 function stripHeavyBlobs<T extends Record<string, any>>(item: T): T {
   const copy: any = { ...item };
-  if (typeof copy.photoUrl === 'string' && copy.photoUrl.startsWith('data:')) copy.photoUrl = '';
-  if (typeof copy.paymentScreenshotUrl === 'string' && copy.paymentScreenshotUrl.startsWith('data:')) copy.paymentScreenshotUrl = '';
+  if (typeof copy.photoUrl === 'string' && copy.photoUrl.startsWith('data:') && copy.photoUrl.length > 180000) {
+    copy.photoUrl = '';
+  }
+  if (typeof copy.paymentScreenshotUrl === 'string' && copy.paymentScreenshotUrl.startsWith('data:') && copy.paymentScreenshotUrl.length > 220000) {
+    copy.paymentScreenshotUrl = '';
+  }
   return copy as T;
 }
 
 function mergeById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
   if (!remoteItems || remoteItems.length === 0) return localItems;
-  const map = new Map<string, T>();
+  const map = new Map<string, any>();
   for (const item of localItems) map.set(item.id, item);
-  for (const item of remoteItems) map.set(item.id, item);
-  return Array.from(map.values());
+  for (const remote of remoteItems as any[]) {
+    const local = map.get(remote.id);
+    if (local) {
+      map.set(remote.id, {
+        ...local,
+        ...remote,
+        photoUrl: remote.photoUrl || local.photoUrl || '',
+        paymentScreenshotUrl: remote.paymentScreenshotUrl || local.paymentScreenshotUrl || '',
+        voiceDescriptionUrl: remote.voiceDescriptionUrl || local.voiceDescriptionUrl
+      });
+    } else {
+      map.set(remote.id, remote);
+    }
+  }
+  return Array.from(map.values()) as T[];
+}
+
+function hydrateEntitiesWithMedia(
+  jobs: Job[],
+  workers: WorkerProfile[],
+  posters: PosterProfile[],
+  mediaItems: CloudMediaItem[]
+) {
+  if (!mediaItems || mediaItems.length === 0) {
+    return { jobs, workers, posters };
+  }
+
+  const nextJobs = jobs.map((job) => {
+    if (job.paymentScreenshotUrl) return job;
+    const match = mediaItems.find(
+      (m) => m.folder === 'payment_proofs' && m.jobId && String(m.jobId) === String(job.id) && m.dataUrl
+    );
+    return match ? { ...job, paymentScreenshotUrl: match.dataUrl } : job;
+  });
+
+  const nextWorkers = workers.map((worker) => {
+    const wPhone = normalizeCloudPhone(worker.phone);
+    let updated = worker;
+    if (!worker.photoUrl) {
+      const photoMatch = mediaItems.find(
+        (m) =>
+          m.folder === 'worker_photos' &&
+          m.dataUrl &&
+          ((worker.id && m.ownerId === worker.id) || (wPhone && normalizeCloudPhone(m.ownerPhone) === wPhone))
+      );
+      if (photoMatch) updated = { ...updated, photoUrl: photoMatch.dataUrl };
+    }
+    if (!updated.paymentScreenshotUrl) {
+      const actMatch = mediaItems.find(
+        (m) =>
+          m.folder === 'activation_proofs' &&
+          m.dataUrl &&
+          ((worker.id && m.ownerId === worker.id) || (wPhone && normalizeCloudPhone(m.ownerPhone) === wPhone))
+      );
+      if (actMatch) updated = { ...updated, paymentScreenshotUrl: actMatch.dataUrl };
+    }
+    return updated;
+  });
+
+  const nextPosters = posters.map((poster) => {
+    if (poster.photoUrl) return poster;
+    const pPhone = normalizeCloudPhone(poster.phone);
+    const photoMatch = mediaItems.find(
+      (m) =>
+        m.folder === 'poster_photos' &&
+        m.dataUrl &&
+        ((poster.id && m.ownerId === poster.id) || (pPhone && normalizeCloudPhone(m.ownerPhone) === pPhone))
+    );
+    return photoMatch ? { ...poster, photoUrl: photoMatch.dataUrl } : poster;
+  });
+
+  return { jobs: nextJobs, workers: nextWorkers, posters: nextPosters };
 }
 
 interface ToastState {
@@ -179,7 +260,9 @@ interface AppState {
   dataDeletionRequests: DataDeletionRequest[];
   submitDataDeletionRequest: (reason?: string) => void;
 
-  // Cloud Sync (AWS DynamoDB)
+  // Cloud Sync & Media Bucket (AWS DynamoDB)
+  cloudMedia: CloudMediaItem[];
+  addCloudMediaItem: (item: CloudMediaItem) => void;
   syncFromCloud: () => Promise<void>;
   syncPublicFromCloud: () => Promise<void>;
   restoreFoundProfile: (type: 'worker' | 'job_poster', record: any) => void;
@@ -196,7 +279,7 @@ const INITIAL_DISPUTES: DisputeRecord[] = [
   {
     id: 'disp-01',
     ticketId: 'TICKET-784102',
-    jobId: 'job-101',
+    jobId: '10101',
     jobTitle: 'રાજ મિસ્ત્રી અને પ્લાસ્ટર કામ (Raj Mistri Construction)',
     company: 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર',
     workerId: 'worker-001',
@@ -307,15 +390,34 @@ export const useAppStore = create<AppState>()(
       },
 
       updatePosterProfile: (updates) => {
-        set((state) => ({
-          posterProfile: { ...state.posterProfile, ...updates }
-        }));
+        set((state) => {
+          const nextPoster: PosterProfile = { ...state.posterProfile, ...updates };
+          if (state.isPosterOnboarded || (nextPoster.name && nextPoster.id !== 'poster-empty')) {
+            saveRecordToCloud('posters', nextPoster);
+          }
+          const existingIdx = state.posters.findIndex((p) => p.id === nextPoster.id);
+          const updatedPosters =
+            existingIdx >= 0
+              ? state.posters.map((p, i) => (i === existingIdx ? nextPoster : p))
+              : nextPoster.id !== 'poster-empty'
+              ? [nextPoster, ...state.posters]
+              : state.posters;
+          return {
+            posterProfile: nextPoster,
+            posters: updatedPosters
+          };
+        });
       },
 
       jobs: INITIAL_JOBS,
       workers: SAMPLE_WORKERS,
       posters: SAMPLE_POSTERS,
       disputes: INITIAL_DISPUTES,
+      cloudMedia: [],
+      addCloudMediaItem: (item) =>
+        set((state) => ({
+          cloudMedia: [item, ...state.cloudMedia.filter((m) => m.id !== item.id)].slice(0, 120)
+        })),
       selectedJobForDetails: null,
       notifications: INITIAL_NOTIFICATIONS,
       activeTab: 'home',
@@ -351,17 +453,27 @@ export const useAppStore = create<AppState>()(
       })),
 
       login: (newPhone: string) => {
-        const cleanNew = newPhone.replace(/\D/g, '');
+        const cleanNew = normalizeCloudPhone(newPhone);
         set((state) => {
-          const cleanOld = (state.phone || '').replace(/\D/g, '');
+          const cleanOld = normalizeCloudPhone(state.phone);
           const isDifferentNumber = cleanNew !== cleanOld;
+          const existingWorker = state.workers.find(
+            (w) => normalizeCloudPhone(w.phone) === cleanNew && w.name
+          );
+          const existingPoster = state.posters.find(
+            (p) => normalizeCloudPhone(p.phone) === cleanNew && p.name
+          );
           return {
             phone: cleanNew,
             profile: isDifferentNumber
-              ? { ...DEFAULT_PROFILE, id: `WRK-${cleanNew || Date.now()}`, phone: cleanNew }
-              : { ...state.profile, phone: cleanNew, photoUrl: '' },
+              ? existingWorker
+                ? { ...existingWorker, phone: cleanNew }
+                : { ...DEFAULT_PROFILE, id: `WRK-${cleanNew || Date.now()}`, phone: cleanNew }
+              : { ...state.profile, phone: cleanNew },
             posterProfile: isDifferentNumber
-              ? { ...DEFAULT_POSTER, id: `PST-${cleanNew || Date.now()}`, phone: cleanNew }
+              ? existingPoster
+                ? { ...existingPoster, phone: cleanNew }
+                : { ...DEFAULT_POSTER, id: `PST-${cleanNew || Date.now()}`, phone: cleanNew }
               : { ...state.posterProfile, phone: cleanNew },
             ...(isDifferentNumber
               ? {
@@ -420,8 +532,17 @@ export const useAppStore = create<AppState>()(
       updateProfile: (updates) => {
         set((state) => {
           const nextProfile = { ...state.profile, ...updates };
-          if (state.isOnboarded) saveRecordToCloud('workers', nextProfile);
-          return { profile: nextProfile };
+          if (state.isOnboarded || (nextProfile.name && nextProfile.id !== 'worker-empty')) {
+            saveRecordToCloud('workers', nextProfile);
+          }
+          const existingIdx = state.workers.findIndex((w) => w.id === nextProfile.id);
+          const updatedWorkers =
+            existingIdx >= 0
+              ? state.workers.map((w, i) => (i === existingIdx ? nextProfile : w))
+              : nextProfile.id !== 'worker-empty'
+              ? [nextProfile, ...state.workers]
+              : state.workers;
+          return { profile: nextProfile, workers: updatedWorkers };
         });
       },
 
@@ -459,6 +580,9 @@ export const useAppStore = create<AppState>()(
             paymentScreenshotUrl: screenshotUrl || state.profile.paymentScreenshotUrl,
             approvalStatus: 'pending_approval'
           };
+          if (updatedProfile.id && updatedProfile.id !== 'worker-empty') {
+            saveRecordToCloud('workers', updatedProfile);
+          }
           const existingIdx = state.workers.findIndex(w => w.id === updatedProfile.id);
           const updatedWorkers = existingIdx >= 0
             ? state.workers.map((w, i) => i === existingIdx ? updatedProfile : w)
@@ -826,7 +950,10 @@ export const useAppStore = create<AppState>()(
 
       // Job Poster creates job (Step 1-4)
       createJob: (newJobData) => {
-        const id = newJobData.id || `job-${Date.now()}`;
+        const providedId = typeof newJobData.id === 'string' && /^\d{5}$/.test(newJobData.id.trim())
+          ? newJobData.id.trim()
+          : '';
+        const id = providedId || generateFiveDigitJobId(get().jobs);
         const wage = newJobData.dailyWage || 1000;
         const count = newJobData.workersRequired || 1;
         const netWorkerPayout = wage * count;
@@ -901,7 +1028,7 @@ export const useAppStore = create<AppState>()(
         if (!target) return;
         const clone: Job = {
           ...target,
-          id: `job-${Date.now()}`,
+          id: generateFiveDigitJobId(get().jobs),
           title: `${target.title} (નકલ)`,
           status: 'upcoming',
           workersAssignedCount: 0,
@@ -1225,31 +1352,45 @@ export const useAppStore = create<AppState>()(
       },
 
       restoreFoundProfile: (type, record) => {
-        const cleanPhone = String(record.phone || '').replace(/\D/g, '');
+        const cleanPhone = normalizeCloudPhone(record.phone);
         if (type === 'worker') {
           const isComplete = Boolean(record.name && record.skills && record.skills.length > 0);
-          set({
-            phone: cleanPhone,
-            profile: record,
-            currentPortal: 'worker',
-            isAuthenticated: true,
-            hasSelectedLanguage: true,
-            hasSelectedRole: true,
-            isOnboarded: isComplete,
-            activeTab: 'home'
+          set((state) => {
+            const idx = state.workers.findIndex((w) => w.id === record.id);
+            const nextWorkers = idx >= 0
+              ? state.workers.map((w, i) => (i === idx ? record : w))
+              : [record, ...state.workers];
+            return {
+              phone: cleanPhone,
+              profile: record,
+              workers: nextWorkers,
+              currentPortal: 'worker',
+              isAuthenticated: true,
+              hasSelectedLanguage: true,
+              hasSelectedRole: true,
+              isOnboarded: isComplete,
+              activeTab: 'home'
+            };
           });
         } else {
           const isComplete = Boolean(record.name && record.companyName);
-          set({
-            phone: cleanPhone,
-            posterProfile: record,
-            currentPortal: 'job_poster',
-            isAuthenticated: true,
-            hasSelectedLanguage: true,
-            hasSelectedRole: true,
-            isPosterOnboarded: isComplete,
-            hasSelectedPosterRole: true,
-            posterTab: 'overview'
+          set((state) => {
+            const idx = state.posters.findIndex((p) => p.id === record.id);
+            const nextPosters = idx >= 0
+              ? state.posters.map((p, i) => (i === idx ? record : p))
+              : [record, ...state.posters];
+            return {
+              phone: cleanPhone,
+              posterProfile: record,
+              posters: nextPosters,
+              currentPortal: 'job_poster',
+              isAuthenticated: true,
+              hasSelectedLanguage: true,
+              hasSelectedRole: true,
+              isPosterOnboarded: isComplete,
+              hasSelectedPosterRole: true,
+              posterTab: 'overview'
+            };
           });
         }
       },
@@ -1265,24 +1406,52 @@ export const useAppStore = create<AppState>()(
           ]);
 
           set((state) => {
-            const nextJobs = mergeById(state.jobs, remote.jobs);
-            const nextPosters = mergeById(state.posters, remote.posters);
-            const nextWorkers =
+            const nextCloudMedia = mergeById(state.cloudMedia || [], remote.mediaItems || []);
+            const mergedJobs = mergeById(state.jobs, remote.jobs);
+            const mergedPosters = mergeById(state.posters, remote.posters);
+            const mergedWorkers =
               remoteWorkers.length > 0 ? mergeById(state.workers, remoteWorkers) : state.workers;
 
-            // Keep logged-in poster/worker rating & info synced with cloud
-            const matchedPoster = nextPosters.find((p) => p.id === state.posterProfile.id);
-            const matchedWorker = nextWorkers.find((w) => w.id === state.profile.id);
+            const hydrated = hydrateEntitiesWithMedia(
+              mergedJobs,
+              mergedWorkers,
+              mergedPosters,
+              nextCloudMedia
+            );
+
+            // Keep logged-in poster/worker profile & photo synced with cloud
+            const myPosterPhone = normalizeCloudPhone(state.posterProfile.phone || state.phone);
+            const myWorkerPhone = normalizeCloudPhone(state.profile.phone || state.phone);
+
+            const matchedPoster = hydrated.posters.find(
+              (p) =>
+                p.id === state.posterProfile.id ||
+                (myPosterPhone && normalizeCloudPhone(p.phone) === myPosterPhone && p.name)
+            );
+            const matchedWorker = hydrated.workers.find(
+              (w) =>
+                w.id === state.profile.id ||
+                (myWorkerPhone && normalizeCloudPhone(w.phone) === myWorkerPhone && w.name)
+            );
 
             return {
-              jobs: nextJobs,
-              posters: nextPosters,
-              workers: nextWorkers,
+              cloudMedia: nextCloudMedia,
+              jobs: hydrated.jobs,
+              posters: hydrated.posters,
+              workers: hydrated.workers,
               posterProfile: matchedPoster
-                ? { ...state.posterProfile, rating: matchedPoster.rating, ratingCount: matchedPoster.ratingCount }
+                ? {
+                    ...state.posterProfile,
+                    ...matchedPoster,
+                    photoUrl: matchedPoster.photoUrl || state.posterProfile.photoUrl || ''
+                  }
                 : state.posterProfile,
               profile: matchedWorker
-                ? { ...state.profile, rating: matchedWorker.rating, ratingCount: matchedWorker.ratingCount }
+                ? {
+                    ...state.profile,
+                    ...matchedWorker,
+                    photoUrl: matchedWorker.photoUrl || state.profile.photoUrl || ''
+                  }
                 : state.profile
             };
           });
@@ -1294,13 +1463,26 @@ export const useAppStore = create<AppState>()(
       syncFromCloud: async () => {
         try {
           const remote = await syncAllFromCloud();
-          set((state) => ({
-            jobs: mergeById(state.jobs, remote.jobs),
-            workers: mergeById(state.workers, remote.workers),
-            posters: mergeById(state.posters, remote.posters),
-            disputes: mergeById(state.disputes, remote.disputes),
-            dataDeletionRequests: mergeById(state.dataDeletionRequests, remote.dataDeletionRequests)
-          }));
+          set((state) => {
+            const nextCloudMedia = mergeById(state.cloudMedia || [], remote.mediaItems || []);
+            const mergedJobs = mergeById(state.jobs, remote.jobs);
+            const mergedWorkers = mergeById(state.workers, remote.workers);
+            const mergedPosters = mergeById(state.posters, remote.posters);
+            const hydrated = hydrateEntitiesWithMedia(
+              mergedJobs,
+              mergedWorkers,
+              mergedPosters,
+              nextCloudMedia
+            );
+            return {
+              cloudMedia: nextCloudMedia,
+              jobs: hydrated.jobs,
+              workers: hydrated.workers,
+              posters: hydrated.posters,
+              disputes: mergeById(state.disputes, remote.disputes),
+              dataDeletionRequests: mergeById(state.dataDeletionRequests, remote.dataDeletionRequests)
+            };
+          });
         } catch (err) {
           console.warn('[CloudSync] syncFromCloud error:', err);
         }
@@ -1356,6 +1538,7 @@ export const useAppStore = create<AppState>()(
         chatMessages: state.chatMessages.slice(0, 100),
         posters: state.posters.slice(0, 100).map(stripHeavyBlobs),
         disputes: state.disputes,
+        cloudMedia: (state.cloudMedia || []).slice(0, 40).filter((m) => (m.dataUrl || '').length <= 180000),
         referralAccounts: state.referralAccounts,
         pendingReferralCode: state.pendingReferralCode,
         dataDeletionRequests: state.dataDeletionRequests,

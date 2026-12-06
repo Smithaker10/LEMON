@@ -4,8 +4,9 @@ import { Phone, ArrowRight, ShieldCheck, CheckCircle2, Camera, RefreshCw, MapPin
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
-import { compressImageFile } from '../utils/imageCompress';
-import { verifyAdminLogin, findExistingUserByPhone } from '../services/cloudSync';
+import { compressImageUnderLimit, compressDataUrlUnderLimit } from '../utils/imageCompress';
+import { uploadMediaToCloud } from '../utils/s3Upload';
+import { verifyAdminLogin, findExistingUserByPhone, normalizeCloudPhone } from '../services/cloudSync';
 
 type AuthStep = 'phone' | 'naka' | 'photo';
 
@@ -25,6 +26,10 @@ export const AuthScreen: React.FC = () => {
     verifyOtp,
     enterAdminViaCode,
     restoreFoundProfile,
+    addCloudMediaItem,
+    profile,
+    posterProfile,
+    phone,
     workers,
     posters
   } = useAppStore();
@@ -58,8 +63,9 @@ export const AuthScreen: React.FC = () => {
     setIsLoading(true);
     try {
       // Check if an existing profile already exists for this phone number (local or cloud)
+      const normalizedClean = normalizeCloudPhone(cleanPhone);
       const localWorker = workers.find(
-        (w) => String(w.phone || '').replace(/\D/g, '') === cleanPhone && w.name
+        (w) => normalizeCloudPhone(w.phone) === normalizedClean && w.name
       );
       if (localWorker) {
         restoreFoundProfile('worker', localWorker);
@@ -67,7 +73,7 @@ export const AuthScreen: React.FC = () => {
         return;
       }
       const localPoster = posters.find(
-        (p) => String(p.phone || '').replace(/\D/g, '') === cleanPhone && p.name
+        (p) => normalizeCloudPhone(p.phone) === normalizedClean && p.name
       );
       if (localPoster) {
         restoreFoundProfile('job_poster', localPoster);
@@ -150,7 +156,7 @@ export const AuthScreen: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressImageFile(file, 480, 0.65);
+      const compressed = await compressImageUnderLimit(file, 480, 70000);
       setCapturedPhoto(compressed);
       stopCamera();
     } catch {
@@ -208,11 +214,27 @@ export const AuthScreen: React.FC = () => {
     }
     setIsLoading(true);
     try {
-      updateProfile({ photoUrl: capturedPhoto });
-      updatePosterProfile({ photoUrl: capturedPhoto });
+      const compactPhoto = await compressDataUrlUnderLimit(capturedPhoto, 480, 70000);
+      const cleanUserPhone = normalizeCloudPhone(phone || phoneNumber);
+      const [workerUpload, posterUpload] = await Promise.all([
+        uploadMediaToCloud(compactPhoto, 'worker_photos', {
+          ownerId: profile.id,
+          ownerName: profile.name || `Worker ${cleanUserPhone}`,
+          ownerPhone: cleanUserPhone
+        }),
+        uploadMediaToCloud(compactPhoto, 'poster_photos', {
+          ownerId: posterProfile.id,
+          ownerName: posterProfile.name || posterProfile.companyName || `Poster ${cleanUserPhone}`,
+          ownerPhone: cleanUserPhone
+        })
+      ]);
+      addCloudMediaItem(workerUpload.item);
+      addCloudMediaItem(posterUpload.item);
+      updateProfile({ photoUrl: workerUpload.url || compactPhoto });
+      updatePosterProfile({ photoUrl: posterUpload.url || compactPhoto });
       // Mark as authenticated — App.tsx will route to onboarding/home
       verifyOtp('authenticated');
-      showToast('✓ લાઇવ પ્રોફાઇલ ફોટો સાચવ્યો!', 'success');
+      showToast('✓ લાઇવ પ્રોફાઇલ ફોટો ક્લાઉડમાં સાચવ્યો!', 'success');
     } finally {
       setIsLoading(false);
     }
@@ -234,7 +256,7 @@ export const AuthScreen: React.FC = () => {
           animate={{ scale: 1, opacity: 1 }}
           className="inline-flex items-center justify-center w-24 h-24 rounded-3xl overflow-hidden shadow-soft-lg mb-3"
         >
-          <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
+          <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
         </motion.div>
         <h1 className="font-heading text-4xl text-primary tracking-wider">{t('app.name')}</h1>
         <p className="text-lg font-bold text-primary mt-1">{t('app.tagline')}</p>

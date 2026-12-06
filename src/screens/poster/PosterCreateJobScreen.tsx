@@ -15,8 +15,9 @@ import { LocationPicker } from '../../components/ui/LocationPicker';
 import { RequestedUnitType, WorkerRoleSlot } from '../../types';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
-import { uploadMediaToS3 } from '../../utils/s3Upload';
-import { compressImageFile } from '../../utils/imageCompress';
+import { uploadMediaToCloud } from '../../utils/s3Upload';
+import { compressImageUnderLimit } from '../../utils/imageCompress';
+import { generateFiveDigitJobId } from '../../utils/jobMatching';
 import { formatDateToIso } from '../../utils/dateUtils';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -60,10 +61,11 @@ const UPI_ID = 'koshtiyatharth7777-1@okicici';
 export const PosterCreateJobScreen: React.FC = () => {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'gu';
-  const { createJob, setPosterTab, showToast, workers, jobs, posterProfile } = useAppStore();
+  const { createJob, setPosterTab, showToast, workers, jobs, posterProfile, addCloudMediaItem } = useAppStore();
   const { openMenu } = usePosterMenu();
   const [step, setStep] = useState(1);
-  const draftJobId = useMemo(() => `job-${Date.now()}`, []);
+  const draftJobId = useMemo(() => generateFiveDigitJobId(jobs), []);
+  const [screenshotCloudSaved, setScreenshotCloudSaved] = useState(false);
 
   // ── Step 1: Job basics ─────────────────────────────────────────────────
   const [title, setTitle] = useState('');
@@ -155,32 +157,31 @@ export const PosterCreateJobScreen: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploadingScreenshot(true);
+    setScreenshotCloudSaved(false);
     try {
-      // Read immediately via FileReader so Android WebView always gets an instant preview
-      const rawDataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-      if (rawDataUrl) {
-        setPaymentScreenshotUrl(rawDataUrl);
-      }
+      const compactDataUrl = await compressImageUnderLimit(file, 720, 110000);
+      setPaymentScreenshotUrl(compactDataUrl);
 
-      try {
-        const compressedDataUrl = await compressImageFile(file, 900, 0.72);
-        setPaymentScreenshotUrl(compressedDataUrl);
-        const res = await fetch(compressedDataUrl);
-        const blob = await res.blob();
-        const uploadedUrl = await uploadMediaToS3(blob, 'payment_proofs');
-        if (uploadedUrl && uploadedUrl.startsWith('http')) {
-          setPaymentScreenshotUrl(uploadedUrl);
-        }
-      } catch {
-        // Keep rawDataUrl already set above
-      }
-      showToast('✓ Payment screenshot uploaded!', 'success');
-    } catch {
+      const uploadRes = await uploadMediaToCloud(compactDataUrl, 'payment_proofs', {
+        jobId: draftJobId,
+        ownerId: posterProfile.id,
+        ownerName: posterProfile.companyName || posterProfile.name || 'Contractor',
+        ownerPhone: posterProfile.phone,
+        amount: platformPostingFee
+      });
+
+      addCloudMediaItem(uploadRes.item);
+      setPaymentScreenshotUrl(uploadRes.url || compactDataUrl);
+      setScreenshotCloudSaved(uploadRes.cloudSaved);
+
+      showToast(
+        uploadRes.cloudSaved
+          ? `✓ Screenshot Cloud Bucket માં સેવ થયો (Job #${draftJobId})`
+          : `✓ Screenshot તૈયાર છે (Job #${draftJobId})`,
+        'success'
+      );
+    } catch (err) {
+      console.error('[PosterCreateJob] Screenshot upload error:', err);
       showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
     } finally {
       setIsUploadingScreenshot(false);
@@ -821,13 +822,19 @@ export const PosterCreateJobScreen: React.FC = () => {
                   ₹{platformPostingFee} ભર્યા પછી screenshot અપલોડ કરો 👇
                 </p>
 
+                <div className="flex items-center justify-center gap-2 text-xs font-extrabold text-primary bg-yellow-100/80 border border-yellow-300 rounded-xl py-1.5 px-3">
+                  <span>Job ID: <span className="font-mono text-sm">#{draftJobId}</span></span>
+                  <span>•</span>
+                  <span>₹{platformPostingFee}</span>
+                </div>
+
                 {/* Screenshot upload (Direct touch overlay input for 100% Android WebView compatibility) */}
                 {paymentScreenshotUrl ? (
                   <div className="space-y-3">
                     <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-emerald-50/30 p-2">
                       <img src={paymentScreenshotUrl} alt="Payment Screenshot" className="w-full max-h-56 object-contain rounded-xl" />
                       <div className="absolute top-4 right-4 bg-emerald-600 text-white px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Uploaded ✓
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {screenshotCloudSaved ? `Cloud Saved #${draftJobId}` : 'Uploaded ✓'}
                       </div>
                     </div>
                     <div className="relative w-full py-2.5 px-4 rounded-2xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer overflow-hidden">

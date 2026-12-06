@@ -2,7 +2,7 @@ import { Job, NotificationItem } from '../types';
 
 export const INITIAL_JOBS: Job[] = [
   {
-    id: 'job-101',
+    id: '10101',
     targetDate: '2026-11-18',
     title: 'રાજ મિસ્ત્રી અને પ્લાસ્ટર કામ (Raj Mistri Construction)',
     company: 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર (Shivalay Infra)',
@@ -53,7 +53,7 @@ export const INITIAL_JOBS: Job[] = [
     urgent: true
   },
   {
-    id: 'job-102',
+    id: '10102',
     targetDate: '2026-11-18',
     title: 'ઇટાલિયન માર્બલ & ટાઇલ્સ ફિટિંગ (Tiles Karigar)',
     company: 'પટેલ એન્ડ સન્સ કન્સ્ટ્રક્શન (Patel & Sons)',
@@ -104,7 +104,7 @@ export const INITIAL_JOBS: Job[] = [
     urgent: false
   },
   {
-    id: 'job-103',
+    id: '10103',
     targetDate: '2026-11-19',
     title: 'સામાન્ય કન્સ્ટ્રક્શન મજૂરી અને સાઇટ હેલ્પ (General Labour)',
     company: 'અમદાવાદ મેટ્રો ફેઝ-૨ પ્રોજેક્ટ',
@@ -146,7 +146,7 @@ export const INITIAL_JOBS: Job[] = [
     urgent: false
   },
   {
-    id: 'job-104',
+    id: '10104',
     targetDate: '2026-11-19',
     title: 'ઘર કલરકામ અને પુટ્ટી વર્ક (Painter)',
     company: 'શ્રીજી હોમ ડેકોર (Shreeji Decor)',
@@ -198,7 +198,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     timeAgoKey: '૧૦ મિનિટ પહેલાં',
     date: 'આજે',
     read: false,
-    jobId: 'job-101'
+    jobId: '10101'
   },
   {
     id: 'notif-2',
@@ -208,7 +208,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     timeAgoKey: '૨ કલાક પહેલાં',
     date: 'ગઈકાલે',
     read: true,
-    jobId: 'job-103'
+    jobId: '10103'
   },
   {
     id: 'notif-3',

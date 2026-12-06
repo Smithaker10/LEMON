@@ -8,6 +8,33 @@ export type CloudCollection =
   | 'disputes'
   | 'deletion-requests';
 
+export interface CloudMediaItem {
+  id: string;
+  type: 'cloud_media_bucket';
+  folder:
+    | 'payment_proofs'
+    | 'activation_proofs'
+    | 'worker_photos'
+    | 'poster_photos'
+    | 'disputes'
+    | 'chats'
+    | 'voice_jds';
+  dataUrl: string;
+  jobId?: string;
+  ownerId?: string;
+  ownerName?: string;
+  ownerPhone?: string;
+  amount?: number;
+  sizeBytes?: number;
+  storage?: 's3' | 'cloud_bucket';
+  createdAt: string;
+}
+
+export function normalizeCloudPhone(phone?: string): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
 const FETCH_TIMEOUT_MS = 8000;
 
 async function fetchWithTimeout(url: string, options?: RequestInit): Promise<Response> {
@@ -61,6 +88,10 @@ export async function saveRecordToCloud<T extends { id: string }>(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(record)
     });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.warn(`[CloudSync] Save ${collection}/${record.id} HTTP ${res.status}:`, errText);
+    }
     return res.ok;
   } catch (err) {
     console.warn(`[CloudSync] Failed to save ${collection}/${record.id}:`, err);
@@ -110,17 +141,30 @@ function isActiveOrRecentJob(job: any): boolean {
   return false;
 }
 
+export async function saveCloudMediaItem(item: CloudMediaItem): Promise<boolean> {
+  return saveRecordToCloud('referrals', item);
+}
+
+export async function fetchCloudMediaItems(): Promise<CloudMediaItem[]> {
+  const items = await fetchCollectionFromCloud<any>('referrals');
+  return items.filter(
+    (item): item is CloudMediaItem =>
+      Boolean(item && item.type === 'cloud_media_bucket' && typeof item.dataUrl === 'string' && item.dataUrl)
+  );
+}
+
 /**
  * Lightweight sync for regular Workers & Contractors (fetches active/recent jobs & posters only)
  * so 100,000+ users stay fast and lightweight.
  */
 export async function syncJobsAndPostersFromCloud() {
-  const [allJobs, posters] = await Promise.all([
+  const [allJobs, posters, mediaItems] = await Promise.all([
     fetchCollectionFromCloud<any>('jobs'),
-    fetchCollectionFromCloud<any>('posters')
+    fetchCollectionFromCloud<any>('posters'),
+    fetchCloudMediaItems()
   ]);
   const jobs = allJobs.filter(isActiveOrRecentJob);
-  return { jobs, posters };
+  return { jobs, posters, mediaItems };
 }
 
 /**
@@ -130,23 +174,46 @@ export async function findExistingUserByPhone(phone: string): Promise<{
   type: 'worker' | 'job_poster';
   record: any;
 } | null> {
-  const cleanPhone = phone.replace(/\D/g, '');
+  const cleanPhone = normalizeCloudPhone(phone);
   if (!cleanPhone) return null;
 
   try {
-    const [workers, posters] = await Promise.all([
+    const [workers, posters, mediaItems] = await Promise.all([
       fetchCollectionFromCloud<any>('workers'),
-      fetchCollectionFromCloud<any>('posters')
+      fetchCollectionFromCloud<any>('posters'),
+      fetchCloudMediaItems()
     ]);
     const matchedWorker = workers.find(
-      (w) => String(w.phone || '').replace(/\D/g, '') === cleanPhone && w.name
+      (w) => normalizeCloudPhone(w.phone) === cleanPhone && w.name
     );
-    if (matchedWorker) return { type: 'worker', record: matchedWorker };
+    if (matchedWorker) {
+      if (!matchedWorker.photoUrl) {
+        const photoMedia = mediaItems.find(
+          (m) =>
+            m.folder === 'worker_photos' &&
+            ((matchedWorker.id && m.ownerId === matchedWorker.id) ||
+              (m.ownerPhone && normalizeCloudPhone(m.ownerPhone) === cleanPhone))
+        );
+        if (photoMedia?.dataUrl) matchedWorker.photoUrl = photoMedia.dataUrl;
+      }
+      return { type: 'worker', record: matchedWorker };
+    }
 
     const matchedPoster = posters.find(
-      (p) => String(p.phone || '').replace(/\D/g, '') === cleanPhone && p.name
+      (p) => normalizeCloudPhone(p.phone) === cleanPhone && p.name
     );
-    if (matchedPoster) return { type: 'job_poster', record: matchedPoster };
+    if (matchedPoster) {
+      if (!matchedPoster.photoUrl) {
+        const photoMedia = mediaItems.find(
+          (m) =>
+            m.folder === 'poster_photos' &&
+            ((matchedPoster.id && m.ownerId === matchedPoster.id) ||
+              (m.ownerPhone && normalizeCloudPhone(m.ownerPhone) === cleanPhone))
+        );
+        if (photoMedia?.dataUrl) matchedPoster.photoUrl = photoMedia.dataUrl;
+      }
+      return { type: 'job_poster', record: matchedPoster };
+    }
   } catch (err) {
     console.warn('[CloudSync] findExistingUserByPhone failed:', err);
   }
@@ -157,13 +224,14 @@ export async function findExistingUserByPhone(phone: string): Promise<{
  * Full Admin sync across all DynamoDB collections.
  */
 export async function syncAllFromCloud() {
-  const [jobs, workers, posters, disputes, dataDeletionRequests] =
+  const [jobs, workers, posters, disputes, dataDeletionRequests, mediaItems] =
     await Promise.all([
       fetchCollectionFromCloud<any>('jobs'),
       fetchCollectionFromCloud<any>('workers'),
       fetchCollectionFromCloud<any>('posters'),
       fetchCollectionFromCloud<any>('disputes'),
-      fetchCollectionFromCloud<any>('deletion-requests')
+      fetchCollectionFromCloud<any>('deletion-requests'),
+      fetchCloudMediaItems()
     ]);
 
   return {
@@ -171,6 +239,7 @@ export async function syncAllFromCloud() {
     workers,
     posters,
     disputes,
-    dataDeletionRequests
+    dataDeletionRequests,
+    mediaItems
   };
 }

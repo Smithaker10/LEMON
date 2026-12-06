@@ -239,3 +239,18 @@ export function isJobChatExpired(job: Job | null | undefined): boolean {
 
   return Date.now() > endDt.getTime();
 }
+
+/**
+ * Generates a unique 5-digit numeric Job ID string (10000–99999) not present in existingJobs.
+ */
+export function generateFiveDigitJobId(existingJobs: Array<{ id?: string }> = []): string {
+  const used = new Set(existingJobs.map((j) => String(j?.id || '').trim()));
+  for (let i = 0; i < 60; i++) {
+    const code = String(Math.floor(10000 + Math.random() * 90000));
+    if (!used.has(code)) {
+      return code;
+    }
+  }
+  const fallback = String(10000 + (Date.now() % 90000));
+  return used.has(fallback) ? String(10000 + ((Date.now() + 7919) % 90000)) : fallback;
+}
