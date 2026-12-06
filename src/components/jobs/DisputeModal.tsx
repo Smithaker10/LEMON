@@ -263,17 +263,17 @@ export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose
             {/* Modal Footer Actions */}
             {!isSubmitted && (
               <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex gap-2 shrink-0">
-                <Button variant="secondary" size="lg" onClick={handleClose} className="flex-1">
+                <Button variant="secondary" size="md" onClick={handleClose} className="flex-1 text-xs sm:text-sm">
                   Cancel (રદ કરો)
                 </Button>
                 <Button
                   variant="danger"
-                  size="lg"
+                  size="md"
                   onClick={() => handleSubmit()}
                   leftIcon={<Send className="w-4 h-4" />}
-                  className="flex-1"
+                  className="flex-1 text-xs sm:text-sm"
                 >
-                  Send to lemonabuses@gmail.com
+                  ફરિયાદ મોકલો (Submit)
                 </Button>
               </div>
             )}

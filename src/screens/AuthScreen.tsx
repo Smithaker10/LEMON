@@ -222,8 +222,8 @@ export const AuthScreen: React.FC = () => {
 
   const retakePhoto = useCallback(() => {
     setCapturedPhoto(null);
-    startCamera();
-  }, [startCamera]);
+    stopCamera();
+  }, [stopCamera]);
 
   const handleFinishWithPhoto = async () => {
     if (!capturedPhoto) {

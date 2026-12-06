@@ -177,7 +177,7 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
             </h4>
           </div>
           <span className="text-xs font-bold text-secondary">
-            {job.workersRequired - job.assignedWorkers.length} શ્રમિકો બાકી
+            {Math.max(0, job.workersRequired - job.assignedWorkers.length)} શ્રમિકો બાકી
           </span>
         </div>
 

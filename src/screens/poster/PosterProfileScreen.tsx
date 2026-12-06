@@ -185,10 +185,12 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
           </div>
         ) : (
           <div className="space-y-2.5 pt-2 text-xs font-semibold text-gray-700">
-            <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl">
-              <Mail className="w-4 h-4 text-secondary" />
-              <span>{posterProfile.email}</span>
-            </div>
+            {posterProfile.email && (
+              <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl">
+                <Mail className="w-4 h-4 text-secondary" />
+                <span>{posterProfile.email}</span>
+              </div>
+            )}
             <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl">
               <Phone className="w-4 h-4 text-secondary" />
               <span>+91 {posterProfile.phone || phone}</span>
@@ -238,7 +240,7 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
         </div>
         <button
           type="button"
-          onClick={() => setPosterTab('overview')}
+          onClick={() => setPosterTab('analytics')}
           className="text-xs font-bold text-primary bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-xl"
         >
           ડેશબોર્ડ જુઓ

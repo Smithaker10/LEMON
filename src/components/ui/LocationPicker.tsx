@@ -34,8 +34,11 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [tempCoords, setTempCoords] = useState<{ lat: number; lng: number }>(initialCoords);
   const [coordsInput, setCoordsInput] = useState('');
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const skipNextSearchRef = useRef(false);
 
   const handleApplyGoogleCoords = () => {
+    setShowSuggestions(false);
     const raw = coordsInput.trim();
     if (!raw) return;
     // Matches "23.0225, 72.5714" or Google Maps URLs containing @23.0225,72.5714 or q=23.0225,72.5714
@@ -54,6 +57,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     setCoords({ lat, lng });
     setTempCoords({ lat, lng });
     if (!address) {
+      skipNextSearchRef.current = true;
       setAddress(label);
       setQuery(label);
     }
@@ -62,10 +66,32 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
 
   const debounceTimer = useRef<NodeJS.Timeout | null>(null);
 
+  useEffect(() => {
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSuggestions(false);
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
   // Autocomplete via Nominatim (prioritized around Ahmedabad / Gujarat)
   useEffect(() => {
+    if (skipNextSearchRef.current) {
+      skipNextSearchRef.current = false;
+      return;
+    }
     if (!query || query.trim().length < 2) {
       setSuggestions([]);
+      setShowSuggestions(false);
       return;
     }
 
@@ -108,15 +134,18 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     const lng = parseFloat(item.lon);
     const shortAddress = item.display_name.split(',').slice(0, 3).join(',').trim();
 
+    skipNextSearchRef.current = true;
     setAddress(shortAddress);
     setQuery(shortAddress);
     setCoords({ lat, lng });
     setTempCoords({ lat, lng });
+    setSuggestions([]);
     setShowSuggestions(false);
     onLocationSelect(shortAddress, { lat, lng });
   };
 
   const handleCurrentLocation = () => {
+    setShowSuggestions(false);
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
@@ -132,11 +161,13 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             );
             const data = await res.json();
             const name = data.display_name?.split(',').slice(0, 3).join(',').trim() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+            skipNextSearchRef.current = true;
             setAddress(name);
             setQuery(name);
             onLocationSelect(name, { lat, lng });
           } catch {
             const fallback = `Ahmedabad Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+            skipNextSearchRef.current = true;
             setAddress(fallback);
             setQuery(fallback);
             onLocationSelect(fallback, { lat, lng });
@@ -150,6 +181,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   };
 
   const handleConfirmPin = async () => {
+    setShowSuggestions(false);
     // Reverse geocode tempCoords
     try {
       const res = await fetch(
@@ -157,12 +189,14 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
       );
       const data = await res.json();
       const name = data.display_name?.split(',').slice(0, 3).join(',').trim() || `Pinned Location (${tempCoords.lat.toFixed(4)}, ${tempCoords.lng.toFixed(4)})`;
+      skipNextSearchRef.current = true;
       setAddress(name);
       setQuery(name);
       setCoords(tempCoords);
       onLocationSelect(name, tempCoords);
     } catch {
       const fallback = `Pinned Location (${tempCoords.lat.toFixed(4)}, ${tempCoords.lng.toFixed(4)})`;
+      skipNextSearchRef.current = true;
       setAddress(fallback);
       setQuery(fallback);
       setCoords(tempCoords);
@@ -172,7 +206,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   };
 
   return (
-    <div className="space-y-2 relative">
+    <div ref={containerRef} className="space-y-2 relative">
       <div className="relative">
         <MapPin className="absolute left-3.5 top-3.5 w-4 h-4 text-primary" />
         <input

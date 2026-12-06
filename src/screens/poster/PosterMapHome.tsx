@@ -191,7 +191,7 @@ export const PosterMapHome: React.FC = () => {
         type="button"
         onClick={handleLocate}
         className="absolute right-3 z-20 p-3 rounded-full bg-white shadow-soft-lg"
-        style={{ bottom: 168 }}
+        style={{ bottom: 186 }}
         aria-label="Locate me"
       >
         <Navigation className="w-5 h-5 text-primary" />
@@ -200,9 +200,12 @@ export const PosterMapHome: React.FC = () => {
       <BottomSheet
         snap={sheetSnap}
         onSnapChange={setSheetSnap}
-        peekHeight={132}
+        peekHeight={172}
         peekContent={
-          <div className="flex items-center justify-between">
+          <div
+            onClick={() => setSheetSnap((s) => (s === 'peek' ? 'half' : 'peek'))}
+            className="flex items-center justify-between cursor-pointer"
+          >
             <div>
               <p className="text-sm font-black text-primary">
                 {t('map_home_poster.active_jobs', { count: dateFilteredJobs.length })}

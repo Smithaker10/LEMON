@@ -151,7 +151,7 @@ export async function fetchCollectionFromCloud<T>(collection: CloudCollection): 
 }
 
 function isActiveOrRecentJob(job: any): boolean {
-  if (!job || !job.id) return false;
+  if (!job || !job.id || job.deleted) return false;
   if (job.status === 'upcoming' || job.status === 'assigned' || job.status === 'accepted') {
     return true;
   }
@@ -296,7 +296,7 @@ export async function syncAllFromCloud() {
   );
 
   return {
-    jobs,
+    jobs: jobs.filter((j: any) => !j?.deleted),
     workers,
     posters,
     disputes,

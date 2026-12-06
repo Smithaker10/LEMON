@@ -6,7 +6,7 @@ import {
   Users, User, Home, Heart, Combine,
   Car, Footprints, Mic, FileText, Upload,
   AlertCircle, Copy, CheckCircle2, Plus, Trash2,
-  IndianRupee, Calendar
+  IndianRupee, Calendar, X
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
@@ -17,7 +17,7 @@ import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
 import { uploadMediaToCloud, uploadMediaToS3 } from '../../utils/s3Upload';
 import { compressImageUnderLimit } from '../../utils/imageCompress';
-import { generateFiveDigitJobId } from '../../utils/jobMatching';
+import { generateFiveDigitJobId, isJobOwnedByPoster } from '../../utils/jobMatching';
 import { formatDateToIso } from '../../utils/dateUtils';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -61,7 +61,7 @@ const UPI_ID = 'koshtiyatharth7777-1@okicici';
 export const PosterCreateJobScreen: React.FC = () => {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'gu';
-  const { createJob, setPosterTab, showToast, workers, jobs, posterProfile, addCloudMediaItem } = useAppStore();
+  const { createJob, setPosterTab, showToast, workers, jobs, posterProfile, phone, addCloudMediaItem } = useAppStore();
   const { openMenu } = usePosterMenu();
   const [step, setStep] = useState(1);
   const draftJobId = useMemo(() => generateFiveDigitJobId(jobs), []);
@@ -111,18 +111,15 @@ export const PosterCreateJobScreen: React.FC = () => {
     const validWorkers = workers.filter((w) => w.id !== 'worker-empty' && Boolean(w.name && w.name.trim()));
     const workedIds = new Set<string>();
     jobs.forEach(j => {
-      if (j.posterId === posterProfile.id || j.status === 'completed' || j.assignedWorkers.length > 0) {
+      if (isJobOwnedByPoster(j, posterProfile, phone)) {
         j.assignedWorkers.forEach(aw => workedIds.add(aw.workerId));
       }
     });
-    const matched = validWorkers.filter(w => workedIds.has(w.id));
-    return matched.length > 0 ? matched : validWorkers.slice(0, 5);
-  }, [workers, jobs, posterProfile.id]);
+    return validWorkers.filter(w => workedIds.has(w.id));
+  }, [workers, jobs, posterProfile, phone]);
 
-  const [notifyPreviousWorkers, setNotifyPreviousWorkers] = useState(true);
-  const [selectedPrevWorkerIds, setSelectedPrevWorkerIds] = useState<string[]>(() =>
-    previousWorkersList.map(w => w.id)
-  );
+  const [notifyPreviousWorkers, setNotifyPreviousWorkers] = useState(previousWorkersList.length > 0);
+  const [selectedPrevWorkerIds, setSelectedPrevWorkerIds] = useState<string[]>([]);
   const [fillMode, setFillMode] = useState<'previous_only' | 'mixed'>('mixed');
 
   const togglePrevWorker = (id: string) => {
@@ -312,7 +309,7 @@ export const PosterCreateJobScreen: React.FC = () => {
   const TOTAL_STEPS = 5;
 
   return (
-    <div className="bg-gray-50 min-h-screen pb-44">
+    <div className="bg-gray-50 min-h-screen pb-52">
       {/* Header */}
       <div className="bg-white px-4 py-3 flex items-center gap-3 border-b border-gray-100 sticky top-0 z-10">
         <button onClick={handleBack} className="w-10 h-10 rounded-2xl bg-gray-100 flex items-center justify-center">
@@ -725,6 +722,11 @@ export const PosterCreateJobScreen: React.FC = () => {
                 </div>
 
                 {notifyPreviousWorkers && (
+                  previousWorkersList.length === 0 ? (
+                    <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 text-xs text-gray-600 font-semibold text-center">
+                      હજુ સુધી તમારા કોઈ જૂના શ્રમિકો નથી — તમારી જોબ નજીકના ઉપલબ્ધ શ્રમિકોને બતાવવામાં આવશે.
+                    </div>
+                  ) : (
                   <>
                     <div className="flex items-center justify-between text-xs bg-gray-50 px-3 py-2 rounded-xl border border-gray-200">
                       <span className="font-bold text-primary">
@@ -819,6 +821,7 @@ export const PosterCreateJobScreen: React.FC = () => {
                       </div>
                     </div>
                   </>
+                  )
                 )}
               </div>
             </motion.div>
@@ -903,22 +906,37 @@ export const PosterCreateJobScreen: React.FC = () => {
                         <CheckCircle2 className="w-3.5 h-3.5" /> {isUploadingScreenshot ? 'Saving...' : screenshotCloudSaved ? `Cloud Saved #${draftJobId}` : 'Uploaded ✓'}
                       </div>
                     </div>
-                    <label
-                      htmlFor="payment-screenshot-file-input"
-                      onDragOver={(e) => { e.preventDefault(); setIsDragOverScreenshot(true); }}
-                      onDragLeave={() => setIsDragOverScreenshot(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setIsDragOverScreenshot(false);
-                        const droppedFile = e.dataTransfer.files?.[0];
-                        if (droppedFile) processScreenshotFile(droppedFile);
-                      }}
-                      className={`w-full py-2.5 px-4 rounded-2xl border-2 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer transition-colors ${
-                        isDragOverScreenshot ? 'border-primary bg-yellow-50' : 'border-gray-300'
-                      }`}
-                    >
-                      <span>{isUploadingScreenshot ? 'Uploading...' : 'Screenshot બદલો (Change)'}</span>
-                    </label>
+                    <div className="flex gap-2">
+                      <label
+                        htmlFor="payment-screenshot-file-input"
+                        onDragOver={(e) => { e.preventDefault(); setIsDragOverScreenshot(true); }}
+                        onDragLeave={() => setIsDragOverScreenshot(false)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setIsDragOverScreenshot(false);
+                          const droppedFile = e.dataTransfer.files?.[0];
+                          if (droppedFile) processScreenshotFile(droppedFile);
+                        }}
+                        className={`flex-1 py-2.5 px-4 rounded-2xl border-2 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer transition-colors ${
+                          isDragOverScreenshot ? 'border-primary bg-yellow-50' : 'border-gray-300'
+                        }`}
+                      >
+                        <span>{isUploadingScreenshot ? 'Uploading...' : 'Screenshot બદલો (Change)'}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentScreenshotUrl('');
+                          setScreenshotCloudSaved(false);
+                        }}
+                        disabled={isUploadingScreenshot}
+                        className="py-2.5 px-3.5 rounded-2xl border-2 border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs flex items-center justify-center gap-1"
+                        title="Remove Screenshot"
+                      >
+                        <X className="w-4 h-4" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <label
@@ -984,7 +1002,7 @@ export const PosterCreateJobScreen: React.FC = () => {
               disabled={!paymentScreenshotUrl || isUploadingScreenshot}
               leftIcon={<Check className="w-5 h-5" />}
             >
-              {paymentScreenshotUrl ? `✓ Job Post કરો (₹${platformPostingFee} paid)` : 'Screenshot અપલોડ કરો'}
+              {paymentScreenshotUrl ? `Job Post કરો (₹${platformPostingFee} paid)` : 'Screenshot અપલોડ કરો'}
             </Button>
           )}
         </div>

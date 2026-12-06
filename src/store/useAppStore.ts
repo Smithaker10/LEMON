@@ -122,7 +122,7 @@ function mergeById<T extends { id: string }>(localItems: T[], remoteItems: T[]):
       map.set(remote.id, remote);
     }
   }
-  return Array.from(map.values()) as T[];
+  return Array.from(map.values()).filter((item) => !item?.deleted) as T[];
 }
 
 function hydrateEntitiesWithMedia(
@@ -1076,6 +1076,11 @@ export const useAppStore = create<AppState>()(
           id: generateFiveDigitJobId(get().jobs),
           title: `${target.title} (નકલ)`,
           status: 'upcoming',
+          paymentStatus: 'pending',
+          adminApproved: false,
+          paymentScreenshotUrl: '',
+          cancellationReason: undefined,
+          deleted: false,
           workersAssignedCount: 0,
           attendanceQrCode: Math.floor(100000 + Math.random() * 900000).toString(),
           assignedWorkers: [],
@@ -1101,9 +1106,15 @@ export const useAppStore = create<AppState>()(
       },
 
       deleteJob: (jobId) => {
-        set((state) => ({
-          jobs: state.jobs.filter((j) => j.id !== jobId)
-        }));
+        set((state) => {
+          const target = state.jobs.find((j) => j.id === jobId);
+          if (target) {
+            saveRecordToCloud('jobs', { ...target, deleted: true, status: 'cancelled' });
+          }
+          return {
+            jobs: state.jobs.filter((j) => j.id !== jobId)
+          };
+        });
       },
 
       assignWorkerToJob: (jobId, workerId) => {

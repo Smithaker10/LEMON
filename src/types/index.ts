@@ -128,6 +128,7 @@ export interface Job {
   platformPostingFee?: number; // 20 rs per worker
   adminApproved?: boolean; // Set by Admin upon payment verification
   cancellationReason?: string; // Populated if Admin cancels due to non-payment
+  deleted?: boolean;
   totalJobCost: number;
   platformFee: number; // 10%
   netWorkerPayout: number;

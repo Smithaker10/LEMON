@@ -377,9 +377,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
         <Button
           variant="danger"
           size="md"
+          fullWidth={false}
           onClick={() => setDisputeOpen(true)}
           leftIcon={<AlertOctagon className="w-4 h-4" />}
-          className="shrink-0"
+          className="shrink-0 whitespace-nowrap"
         >
           ફરિયાદ કરો
         </Button>
@@ -407,14 +408,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
             {t('profile.availability')}
           </span>
           <div className="flex flex-wrap gap-1 mt-1">
-            {profile.availability.map((slot) => (
-              <span
-                key={slot}
-                className="text-[11px] font-bold bg-gray-100 px-2 py-0.5 rounded-md text-gray-700"
-              >
-                {t(`availability.${slot}`)}
+            {profile.availability && profile.availability.length > 0 ? (
+              profile.availability.map((slot) => (
+                <span
+                  key={slot}
+                  className="text-[11px] font-bold bg-gray-100 px-2 py-0.5 rounded-md text-gray-700"
+                >
+                  {t(`availability.${slot}`)}
+                </span>
+              ))
+            ) : (
+              <span className="text-xs font-semibold text-gray-500">
+                કોઈ સમય પસંદ કરેલ નથી (Flexible)
               </span>
-            ))}
+            )}
           </div>
         </div>
       </div>
