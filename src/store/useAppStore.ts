@@ -327,6 +327,7 @@ export const useAppStore = create<AppState>()(
       sendChatMessage: (message) => {
         const newMessage = {
           ...message,
+          chatId: message.chatId || `chat-${message.jobId}`,
           id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
           timestamp: new Date().toISOString()
         };
@@ -357,10 +358,10 @@ export const useAppStore = create<AppState>()(
           return {
             phone: cleanNew,
             profile: isDifferentNumber
-              ? { ...DEFAULT_PROFILE, id: `worker-${cleanNew || Date.now()}`, phone: cleanNew }
+              ? { ...DEFAULT_PROFILE, id: `WRK-${cleanNew || Date.now()}`, phone: cleanNew }
               : { ...state.profile, phone: cleanNew, photoUrl: '' },
             posterProfile: isDifferentNumber
-              ? { ...DEFAULT_POSTER, id: `poster-${cleanNew || Date.now()}`, phone: cleanNew }
+              ? { ...DEFAULT_POSTER, id: `PST-${cleanNew || Date.now()}`, phone: cleanNew }
               : { ...state.posterProfile, phone: cleanNew },
             ...(isDifferentNumber
               ? {
@@ -376,14 +377,20 @@ export const useAppStore = create<AppState>()(
       },
 
       completePosterOnboarding: (newPosterProfile: PosterProfile) => {
-        saveRecordToCloud('posters', newPosterProfile);
+        const cleanPhone = (newPosterProfile.phone || get().phone || '').replace(/\D/g, '');
+        const ensuredId =
+          newPosterProfile.id && !['poster-empty', 'poster-01'].includes(newPosterProfile.id)
+            ? newPosterProfile.id
+            : `PST-${cleanPhone || Date.now()}`;
+        const finalPoster: PosterProfile = { ...newPosterProfile, id: ensuredId };
+        saveRecordToCloud('posters', finalPoster);
         set((state) => {
-          const existingIdx = state.posters.findIndex(p => p.id === newPosterProfile.id);
+          const existingIdx = state.posters.findIndex(p => p.id === finalPoster.id);
           const updatedPosters = existingIdx >= 0
-            ? state.posters.map((p, i) => i === existingIdx ? newPosterProfile : p)
-            : [newPosterProfile, ...state.posters];
+            ? state.posters.map((p, i) => i === existingIdx ? finalPoster : p)
+            : [finalPoster, ...state.posters];
           return {
-            posterProfile: newPosterProfile,
+            posterProfile: finalPoster,
             posters: updatedPosters,
             isPosterOnboarded: true,
             hasSelectedPosterRole: true,
@@ -419,9 +426,15 @@ export const useAppStore = create<AppState>()(
       },
 
       completeOnboarding: (newProfile) => {
+        const cleanPhone = (newProfile.phone || get().phone || '').replace(/\D/g, '');
+        const ensuredId =
+          newProfile.id && newProfile.id !== 'worker-001'
+            ? newProfile.id
+            : `WRK-${cleanPhone || Date.now()}`;
         const profileWithApproval: WorkerProfile = {
           ...newProfile,
-          approvalStatus: newProfile.approvalStatus || 'pending_approval'
+          id: ensuredId,
+          approvalStatus: newProfile.approvalStatus || 'approved'
         };
         saveRecordToCloud('workers', profileWithApproval);
         set((state) => {
@@ -812,17 +825,18 @@ export const useAppStore = create<AppState>()(
 
       // Job Poster creates job (Step 1-4)
       createJob: (newJobData) => {
-        const id = `job-${Date.now()}`;
+        const id = newJobData.id || `job-${Date.now()}`;
         const wage = newJobData.dailyWage || 1000;
         const count = newJobData.workersRequired || 1;
         const netWorkerPayout = wage * count;
         const platformFee = Math.round(netWorkerPayout * 0.10); // 10% platform fee
         const totalJobCost = netWorkerPayout + platformFee;
-        const platformPostingFee = count * 20; // 20rs per person advance
+        const platformPostingFee = newJobData.platformPostingFee ?? count * 20; // 20rs per person advance
         const attendanceCode = Math.floor(100000 + Math.random() * 900000).toString();
 
         const newJob: Job = {
           id,
+          groupChatId: newJobData.groupChatId || `chat-${id}`,
           title: newJobData.title || 'નવું કન્સ્ટ્રક્શન કામ',
           company: get().posterProfile.companyName || 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર',
           posterId: get().posterProfile.id,
@@ -842,6 +856,8 @@ export const useAppStore = create<AppState>()(
           workersAssignedCount: 0,
           status: 'upcoming',
           paymentStatus: newJobData.paymentStatus || 'pending_verification',
+          paymentScreenshotUrl: newJobData.paymentScreenshotUrl,
+          platformPostingFee,
           totalJobCost,
           platformFee,
           netWorkerPayout,

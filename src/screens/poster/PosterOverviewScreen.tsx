@@ -6,15 +6,17 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
+import { isJobOwnedByPoster } from '../../utils/jobMatching';
 
 export const PosterOverviewScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { posterProfile, jobs, workers, setPosterTab, assignWorkerToJob, showToast } = useAppStore();
+  const { posterProfile, phone, jobs, workers, setPosterTab, assignWorkerToJob, showToast } = useAppStore();
 
-  const todaysJobs = jobs.filter((j) => j.date.includes('આજે') || j.date.includes('Today'));
-  const upcomingJobs = jobs.filter((j) => !j.date.includes('આજે') && !j.date.includes('Today'));
-  const pendingPaymentJobs = jobs.filter((j) => j.paymentStatus === 'pending');
-  const totalAssignedWorkers = jobs.reduce((acc, j) => acc + j.workersAssignedCount, 0);
+  const myJobs = jobs.filter((j) => isJobOwnedByPoster(j, posterProfile, phone));
+  const todaysJobs = myJobs.filter((j) => j.date.includes('આજે') || j.date.includes('Today'));
+  const upcomingJobs = myJobs.filter((j) => !j.date.includes('આજે') && !j.date.includes('Today'));
+  const pendingPaymentJobs = myJobs.filter((j) => j.paymentStatus === 'pending' || j.paymentStatus === 'pending_verification');
+  const totalAssignedWorkers = myJobs.reduce((acc, j) => acc + j.workersAssignedCount, 0);
 
   const topNearbyWorkers = workers.slice(0, 4);
 

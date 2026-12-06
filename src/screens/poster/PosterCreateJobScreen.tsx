@@ -18,7 +18,7 @@ import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
 import { uploadMediaToS3 } from '../../utils/s3Upload';
 import { compressImageFile } from '../../utils/imageCompress';
 import { formatDateToIso } from '../../utils/dateUtils';
-import paymentQr from '../../assets/payment-qr.jpg';
+import { QRCodeSVG } from 'qrcode.react';
 
 const UNIT_TYPES: { id: RequestedUnitType; icon: any; label: string }[] = [
   { id: 'individual', icon: User, label: 'Individuals Only' },
@@ -58,6 +58,7 @@ export const PosterCreateJobScreen: React.FC = () => {
   const { createJob, setPosterTab, showToast, workers, jobs, posterProfile } = useAppStore();
   const { openMenu } = usePosterMenu();
   const [step, setStep] = useState(1);
+  const draftJobId = useMemo(() => `job-${Date.now()}`, []);
 
   // ── Step 1: Job basics ─────────────────────────────────────────────────
   const [title, setTitle] = useState('');
@@ -140,35 +141,38 @@ export const PosterCreateJobScreen: React.FC = () => {
 
   const handleScreenshotSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = '';
     if (!file) return;
     setIsUploadingScreenshot(true);
     try {
-      const compressedDataUrl = await compressImageFile(file, 900, 0.72);
+      // Read immediately via FileReader so Android WebView always gets an instant preview
+      const rawDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      if (rawDataUrl) {
+        setPaymentScreenshotUrl(rawDataUrl);
+      }
+
       try {
+        const compressedDataUrl = await compressImageFile(file, 900, 0.72);
+        setPaymentScreenshotUrl(compressedDataUrl);
         const res = await fetch(compressedDataUrl);
         const blob = await res.blob();
         const uploadedUrl = await uploadMediaToS3(blob, 'payment_proofs');
-        setPaymentScreenshotUrl(uploadedUrl || compressedDataUrl);
+        if (uploadedUrl && uploadedUrl.startsWith('http')) {
+          setPaymentScreenshotUrl(uploadedUrl);
+        }
       } catch {
-        setPaymentScreenshotUrl(compressedDataUrl);
+        // Keep rawDataUrl already set above
       }
       showToast('✓ Payment screenshot uploaded!', 'success');
     } catch {
-      try {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (reader.result) {
-            setPaymentScreenshotUrl(String(reader.result));
-            showToast('✓ Payment screenshot saved!', 'success');
-          }
-        };
-        reader.readAsDataURL(file);
-      } catch {
-        showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
-      }
+      showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
     } finally {
       setIsUploadingScreenshot(false);
+      e.target.value = '';
     }
   };
 
@@ -210,6 +214,7 @@ export const PosterCreateJobScreen: React.FC = () => {
       : [];
 
     createJob({
+      id: draftJobId,
       title: title || 'General Labour Required',
       dailyWage: blendedDailyWage,
       workersRequired: totalWorkers,
@@ -721,13 +726,23 @@ export const PosterCreateJobScreen: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Real QR Code */}
+                {/* Dynamic UPI QR Code with Job ID & Exact Amount */}
                 <div className="flex flex-col items-center gap-3">
-                  <div className="bg-white border-2 border-gray-200 rounded-2xl p-3 shadow-sm">
-                    <img src={paymentQr} alt="Payment QR - Yatharth Koshti" className="w-56 h-auto mx-auto" />
+                  <div className="bg-white border-2 border-primary/20 rounded-2xl p-4 shadow-sm flex flex-col items-center gap-2">
+                    <QRCodeSVG
+                      value={`upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Digital Labour Naka')}&am=${platformPostingFee}&cu=INR&tn=${encodeURIComponent(`JobID:${draftJobId}`)}`}
+                      size={200}
+                      level="H"
+                      includeMargin={true}
+                    />
+                    <div className="text-center">
+                      <span className="text-[11px] font-black text-primary bg-accent/40 px-2.5 py-0.5 rounded-full">
+                        Job ID: {draftJobId} • ₹{platformPostingFee}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-xs text-gray-500 font-medium text-center">
-                    Google Pay / PhonePe / Paytm — Scan to pay
+                    Google Pay / PhonePe / Paytm — સ્કેન કરતા જ ₹{platformPostingFee} અને Job ID આપમેળે ભરાઈ જશે
                   </p>
                 </div>
 
@@ -735,6 +750,7 @@ export const PosterCreateJobScreen: React.FC = () => {
                 <div className="flex items-center gap-2 bg-gray-50 border-2 border-gray-200 rounded-2xl px-4 py-3">
                   <span className="flex-1 font-bold text-primary text-sm">{UPI_ID}</span>
                   <button
+                    type="button"
                     onClick={handleCopyUpi}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${copiedUpi ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-700 hover:bg-primary/20'}`}
                   >
@@ -747,13 +763,14 @@ export const PosterCreateJobScreen: React.FC = () => {
                   ₹{platformPostingFee} ભર્યા પછી screenshot અપલોડ કરો 👇
                 </p>
 
-                {/* Screenshot upload */}
+                {/* Screenshot upload (Android WebView compatible label + sr-only input) */}
                 <input
+                  id="payment-screenshot-upload"
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
                   onChange={handleScreenshotSelect}
-                  className="hidden"
+                  className="sr-only"
                 />
 
                 {paymentScreenshotUrl ? (
@@ -764,15 +781,17 @@ export const PosterCreateJobScreen: React.FC = () => {
                         <CheckCircle2 className="w-3.5 h-3.5" /> Uploaded ✓
                       </div>
                     </div>
-                    <Button variant="outline" size="md" onClick={() => fileInputRef.current?.click()} isLoading={isUploadingScreenshot} className="w-full text-xs">
-                      Screenshot બદલો (Change)
-                    </Button>
+                    <label
+                      htmlFor="payment-screenshot-upload"
+                      className="w-full py-2.5 px-4 rounded-2xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer"
+                    >
+                      {isUploadingScreenshot ? 'Uploading...' : 'Screenshot બદલો (Change)'}
+                    </label>
                   </div>
                 ) : (
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploadingScreenshot}
-                    className="w-full border-2 border-dashed border-gray-300 hover:border-primary p-6 rounded-2xl flex flex-col items-center gap-2 transition-all bg-gray-50/50 hover:bg-yellow-50/30 group"
+                  <label
+                    htmlFor="payment-screenshot-upload"
+                    className="w-full border-2 border-dashed border-gray-300 hover:border-primary p-6 rounded-2xl flex flex-col items-center gap-2 transition-all bg-gray-50/50 hover:bg-yellow-50/30 group cursor-pointer"
                   >
                     <div className="w-12 h-12 rounded-full bg-yellow-100 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Upload className="w-6 h-6" />
@@ -781,7 +800,7 @@ export const PosterCreateJobScreen: React.FC = () => {
                       {isUploadingScreenshot ? 'Uploading...' : 'Payment Screenshot અપલોડ કરો'}
                     </span>
                     <span className="text-[11px] text-gray-400">PNG, JPG (Max 10MB)</span>
-                  </button>
+                  </label>
                 )}
 
                 {/* Notice */}

@@ -10,6 +10,7 @@ import { OpenStreetMap } from '../../components/map/OpenStreetMap';
 import { useAppStore } from '../../store/useAppStore';
 import { GroupChatModal } from '../../components/jobs/GroupChatModal';
 import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
+import { isJobChatExpired } from '../../utils/jobMatching';
 
 interface PosterJobDetailScreenProps {
   job: Job;
@@ -251,15 +252,17 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
             હાજરી QR કોડ (Show Attendance QR)
           </Button>
 
-          <Button
-            variant="secondary"
-            size="lg"
-            className="flex-1"
-            onClick={() => setChatOpen(true)}
-            leftIcon={<MessageSquare className="w-5 h-5 text-primary" />}
-          >
-            ગ્રુપ ચેટ અને વોઇસ નોટ ({job.assignedWorkers.length + 1})
-          </Button>
+          {!isJobChatExpired(job) && (
+            <Button
+              variant="secondary"
+              size="lg"
+              className="flex-1"
+              onClick={() => setChatOpen(true)}
+              leftIcon={<MessageSquare className="w-5 h-5 text-primary" />}
+            >
+              ગ્રુપ ચેટ અને વોઇસ નોટ ({job.assignedWorkers.length + 1})
+            </Button>
+          )}
         </div>
       </div>
 

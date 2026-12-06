@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Avatar } from '../../components/ui/Avatar';
 import { compressImageFile } from '../../utils/imageCompress';
+import { isJobOwnedByPoster } from '../../utils/jobMatching';
 
 interface PosterProfileScreenProps {
   onOpenRoleModal: () => void;
@@ -15,9 +16,10 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
   const { t } = useTranslation();
   const { posterProfile, phone, jobs, setPosterTab, updatePosterProfile, logout, showToast } = useAppStore();
 
-  const liveJobsCount = jobs.filter(j => j.status === 'upcoming' || j.status === 'assigned' || j.status === 'accepted').length;
-  const totalAssignedWorkers = jobs.reduce((sum, j) => sum + (j.workersAssignedCount || j.assignedWorkers?.length || 0), 0);
-  const totalSpent = jobs.filter(j => j.paymentStatus === 'paid').reduce((sum, j) => sum + (j.totalJobCost || 0), 0);
+  const myJobs = jobs.filter((j) => isJobOwnedByPoster(j, posterProfile, phone));
+  const liveJobsCount = myJobs.filter(j => j.status === 'upcoming' || j.status === 'assigned' || j.status === 'accepted').length;
+  const totalAssignedWorkers = myJobs.reduce((sum, j) => sum + (j.workersAssignedCount || j.assignedWorkers?.length || 0), 0);
+  const totalSpent = myJobs.filter(j => j.paymentStatus === 'paid').reduce((sum, j) => sum + (j.totalJobCost || 0), 0);
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(posterProfile.name);

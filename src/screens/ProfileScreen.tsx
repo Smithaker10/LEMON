@@ -107,7 +107,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
             {t('profile.title')}
           </h2>
           <p className="text-xs sm:text-sm font-semibold text-secondary">
-            તમારું ડિજિટલ લેબર ચોક ડિજિટલ ઓળખ પત્ર
+            ડિજિટલ લેબર નાકા • ID: <span className="font-mono font-bold text-primary">{profile.id}</span>
           </p>
         </div>
 

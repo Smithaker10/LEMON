@@ -13,7 +13,7 @@ import { OpenStreetMap } from '../map/OpenStreetMap';
 import { useAppStore } from '../../store/useAppStore';
 import { DisputeModal } from './DisputeModal';
 import { GroupChatModal } from './GroupChatModal';
-import { getPosterPhoneForJob } from '../../utils/jobMatching';
+import { getPosterPhoneForJob, isJobChatExpired } from '../../utils/jobMatching';
 
 interface JobDetailsModalProps {
   job: Job | null;
@@ -261,14 +261,16 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
                       <p className="text-[11px] text-blue-700">સભ્યોના ફોન નંબર અને વોઇસ મેસેજ</p>
                     </div>
                   </div>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => setGroupChatOpen(true)}
-                    className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700"
-                  >
-                    Open Chat
-                  </Button>
+                  {!isJobChatExpired(job) && (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() => setGroupChatOpen(true)}
+                      className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700"
+                    >
+                      Open Chat
+                    </Button>
+                  )}
                 </div>
               )}
 

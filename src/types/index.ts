@@ -173,6 +173,7 @@ export interface DisputeRecord {
 
 export interface ChatMessage {
   id: string;
+  chatId?: string;
   jobId: string;
   senderId: string;
   senderName: string;

@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useState } from 'react';
 import {
   PlusCircle, Briefcase, Users, Map,
-  BarChart3, User, Globe, ArrowLeftRight, Menu, X, ShieldCheck
+  BarChart3, User, Globe, Menu, X, ShieldCheck, Home
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { PosterTab, Language } from '../../types';
+import { isJobOwnedByPoster } from '../../utils/jobMatching';
 
 interface PosterLayoutProps {
   children: React.ReactNode;
@@ -18,13 +19,14 @@ export const usePosterMenu = () => useContext(PosterMenuContext);
 export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverlay = false }) => {
   const { t } = useTranslation();
   const {
-    posterTab, setPosterTab, posterProfile, setPortal,
+    posterTab, setPosterTab, posterProfile, phone,
     language, setLanguage, jobs
   } = useAppStore();
 
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const pendingCount = jobs.filter(j => j.paymentStatus === 'pending').length;
+  const myJobs = jobs.filter((j) => isJobOwnedByPoster(j, posterProfile, phone));
+  const pendingCount = myJobs.filter(j => j.paymentStatus === 'pending' || j.paymentStatus === 'pending_verification').length;
 
   // Map-first: the 'overview' tab now shows the map home
   // Other tabs overlay on top as full-screen panels
@@ -73,7 +75,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-heading text-xl text-primary leading-none">Digital Labour Chowk</span>
+                        <span className="font-heading text-xl text-primary leading-none">Digital Labour Naka</span>
                         <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-accent text-primary">
                           Poster
                         </span>
@@ -174,6 +176,43 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
             </div>
           </div>
         )}
+        {/* Bottom Navigation Tabs: Home, My Works, Profile */}
+        <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/80 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)] max-w-3xl mx-auto">
+          <div className="grid grid-cols-3 h-16 items-center px-2">
+            {[
+              { id: 'overview' as PosterTab, label: 'Home', icon: Home },
+              { id: 'jobs' as PosterTab, label: 'My Works', icon: Briefcase, badge: pendingCount },
+              { id: 'profile' as PosterTab, label: 'Profile', icon: User }
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = tab.id === 'overview' ? isMapHome : posterTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setPosterTab(tab.id)}
+                  className={`relative flex flex-col items-center justify-center h-full py-1 transition-all ${
+                    isActive ? 'text-primary' : 'text-gray-400 hover:text-gray-600'
+                  }`}
+                >
+                  {isActive && (
+                    <div className="absolute top-1.5 w-12 h-8 bg-accent/40 rounded-full -z-10" />
+                  )}
+                  <div className="relative">
+                    <Icon className={`w-5 h-5 ${isActive ? 'scale-110 stroke-[2.4]' : 'stroke-[1.8]'}`} />
+                    {Boolean(tab.badge && tab.badge > 0) && (
+                      <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] bg-lemonRed text-white text-[10px] font-black rounded-full flex items-center justify-center px-1 border border-white">
+                        {tab.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className={`text-[10px] mt-0.5 font-bold ${isActive ? 'font-black text-primary' : ''}`}>
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </div>
       </PosterMenuContext.Provider>
     );
@@ -195,7 +234,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
           </button>
           <div className="flex items-center gap-2">
             <span className="text-xl">🍋</span>
-            <span className="font-heading text-lg text-primary">Digital Labour Chowk</span>
+            <span className="font-heading text-lg text-primary">Digital Labour Naka</span>
             <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-accent text-primary">
               Poster
             </span>
@@ -203,14 +242,6 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setPortal('worker')}
-            className="p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-bold text-xs flex items-center gap-1"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span className="text-[11px] font-bold hidden sm:inline">Worker</span>
-          </button>
-
           <button
             onClick={() => setMenuOpen(true)}
             className="p-2 rounded-xl bg-gray-100 hover:bg-gray-200"
@@ -221,9 +252,47 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
       </header>
 
       {/* Content */}
-      <main className="w-full max-w-3xl mx-auto px-4 py-5 pb-8">
+      <main className="w-full max-w-3xl mx-auto px-4 py-5 pb-24">
         {children}
       </main>
+
+      {/* Bottom Navigation Tabs: Home, My Works, Profile */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/80 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)] max-w-3xl mx-auto">
+        <div className="grid grid-cols-3 h-16 items-center px-2">
+          {[
+            { id: 'overview' as PosterTab, label: 'Home', icon: Home },
+            { id: 'jobs' as PosterTab, label: 'My Works', icon: Briefcase, badge: pendingCount },
+            { id: 'profile' as PosterTab, label: 'Profile', icon: User }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = posterTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setPosterTab(tab.id)}
+                className={`relative flex flex-col items-center justify-center h-full py-1 transition-all ${
+                  isActive ? 'text-primary' : 'text-gray-400 hover:text-gray-600'
+                }`}
+              >
+                {isActive && (
+                  <div className="absolute top-1.5 w-12 h-8 bg-accent/40 rounded-full -z-10" />
+                )}
+                <div className="relative">
+                  <Icon className={`w-5 h-5 ${isActive ? 'scale-110 stroke-[2.4]' : 'stroke-[1.8]'}`} />
+                  {Boolean(tab.badge && tab.badge > 0) && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] bg-lemonRed text-white text-[10px] font-black rounded-full flex items-center justify-center px-1 border border-white">
+                      {tab.badge}
+                    </span>
+                  )}
+                </div>
+                <span className={`text-[10px] mt-0.5 font-bold ${isActive ? 'font-black text-primary' : ''}`}>
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Slide-out menu (reused) */}
       {menuOpen && (
@@ -236,7 +305,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
             <div className="p-5 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xl">🍋</span>
-                <span className="font-heading text-lg text-primary">Digital Labour Chowk</span>
+                <span className="font-heading text-lg text-primary">Digital Labour Naka</span>
               </div>
               <button onClick={() => setMenuOpen(false)} className="p-2 rounded-xl hover:bg-gray-100">
                 <X className="w-5 h-5" />
@@ -267,15 +336,6 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
                 );
               })}
             </nav>
-            <div className="p-4 border-t border-gray-100">
-              <button
-                onClick={() => { setPortal('worker'); setMenuOpen(false); }}
-                className="w-full py-3 rounded-2xl bg-amber-100/70 border border-amber-300 text-amber-950 font-bold text-xs flex items-center justify-center gap-2"
-              >
-                <ArrowLeftRight className="w-4 h-4" />
-                <span>{t('portal.switch_to_worker')}</span>
-              </button>
-            </div>
           </div>
         </div>
       )}

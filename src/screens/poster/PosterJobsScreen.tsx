@@ -9,7 +9,8 @@ import { Job, JobStatus } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
-import { formatDateToIso, matchesJobDate } from '../../utils/dateUtils';
+import { formatDateToIso, generateDateStrip, matchesJobDate } from '../../utils/dateUtils';
+import { isJobOwnedByPoster, isJobChatExpired } from '../../utils/jobMatching';
 import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
 import { GroupChatModal } from '../../components/jobs/GroupChatModal';
 
@@ -19,7 +20,7 @@ interface PosterJobsScreenProps {
 
 export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDetail }) => {
   const { t } = useTranslation();
-  const { jobs, duplicateJob, cancelJob, deleteJob, showToast } = useAppStore();
+  const { jobs, posterProfile, phone, language, duplicateJob, cancelJob, deleteJob, showToast } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'all' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending_payment'>('all');
   const [selectedDate, setSelectedDate] = useState<string>('all');
@@ -30,25 +31,24 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
 
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
 
-  // Job counts for date badges
+  const myJobs = useMemo(
+    () => jobs.filter((job) => isJobOwnedByPoster(job, posterProfile, phone)),
+    [jobs, posterProfile, phone]
+  );
+
+  // Job counts for date badges (strictly this poster's jobs)
   const jobCountByDate = useMemo(() => {
     const counts: Record<string, number> = {};
-    jobs.forEach((job) => {
-      if (job.targetDate) {
-        counts[job.targetDate] = (counts[job.targetDate] || 0) + 1;
-      } else {
-        const dLower = (job.date || '').toLowerCase();
-        if (dLower.includes('આજે') || dLower.includes('today')) {
-          counts[todayIso] = (counts[todayIso] || 0) + 1;
-        }
-      }
+    const strip = generateDateStrip(14, language);
+    strip.forEach((d) => {
+      counts[d.dateStr] = myJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
     });
     return counts;
-  }, [jobs, todayIso]);
+  }, [myJobs, language]);
 
   // Filter jobs by both status tab AND selected date
   const filteredJobs = useMemo(() => {
-    return jobs.filter((job) => {
+    return myJobs.filter((job) => {
       // 1. Date filter
       if (selectedDate !== 'all') {
         if (!matchesJobDate(job, selectedDate)) return false;
@@ -62,7 +62,7 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
       if (activeTab === 'pending_payment') return job.paymentStatus === 'pending' || job.paymentStatus === 'pending_verification';
       return true;
     });
-  }, [jobs, selectedDate, activeTab, todayIso]);
+  }, [myJobs, selectedDate, activeTab, todayIso]);
 
   const handleDuplicate = (job: Job) => {
     duplicateJob(job.id);
@@ -293,14 +293,16 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
                         Code: {job.attendanceQrCode}
                       </span>
                     )}
-                    <Button
-                      variant="outline"
-                      size="md"
-                      onClick={() => setSelectedJobForChat(job)}
-                      leftIcon={<MessageSquare className="w-3.5 h-3.5 text-primary" />}
-                    >
-                      ચેટ
-                    </Button>
+                    {!isJobChatExpired(job) && (
+                      <Button
+                        variant="outline"
+                        size="md"
+                        onClick={() => setSelectedJobForChat(job)}
+                        leftIcon={<MessageSquare className="w-3.5 h-3.5 text-primary" />}
+                      >
+                        ચેટ
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="md"

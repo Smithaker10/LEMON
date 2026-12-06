@@ -197,3 +197,35 @@ export function getWorkerBusySummary(workerId: string, jobs: Job[]): {
 
   return { hasLiveToday: false, scheduledJobs: [] };
 }
+
+export function isJobOwnedByPoster(
+  job: Job,
+  posterProfile: PosterProfile,
+  fallbackPhone?: string
+): boolean {
+  if (!job) return false;
+  if (posterProfile?.id && job.posterId === posterProfile.id) return true;
+  const myPhone = (posterProfile?.phone || fallbackPhone || '').replace(/\D/g, '');
+  const jobPhone = (job.posterPhone || '').replace(/\D/g, '');
+  if (myPhone && jobPhone && myPhone === jobPhone) return true;
+  return false;
+}
+
+export function isJobChatExpired(job: Job | null | undefined): boolean {
+  if (!job) return true;
+  if (job.status === 'completed' || job.status === 'cancelled') return true;
+
+  const dayKey = normalizeJobDayKey(job);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return false;
+
+  const range = parseTimeRangeMinutes(job.time);
+  if (!range) return false;
+
+  const endTotalMinutes = range[1];
+  const endHour = Math.floor(endTotalMinutes / 60);
+  const endMin = endTotalMinutes % 60;
+  const endDt = new Date(`${dayKey}T00:00:00`);
+  endDt.setHours(endHour, endMin, 0, 0);
+
+  return Date.now() > endDt.getTime();
+}

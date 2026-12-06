@@ -9,6 +9,7 @@ import { Job, ChatMessage } from '../../types';
 import { Button } from '../ui/Button';
 import { useAppStore } from '../../store/useAppStore';
 import { uploadMediaToS3 } from '../../utils/s3Upload';
+import { isJobChatExpired } from '../../utils/jobMatching';
 
 interface GroupChatModalProps {
   job: Job | null;
@@ -32,7 +33,11 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onC
   const timerRef = useRef<any>(null);
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
 
-  const jobMessages = job ? chatMessages.filter(m => m.jobId === job.id) : [];
+  const chatId = job ? (job.groupChatId || `chat-${job.id}`) : '';
+  const chatExpired = isJobChatExpired(job);
+  const jobMessages = job && !chatExpired
+    ? chatMessages.filter(m => (m.chatId ? m.chatId === chatId : m.jobId === job.id))
+    : [];
 
   // Auto scroll to bottom of chat (Hook always runs unconditionally)
   useEffect(() => {
@@ -52,7 +57,9 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onC
     if (e) e.preventDefault();
     if (!textInput.trim()) return;
 
+    if (chatExpired) return;
     sendChatMessage({
+      chatId,
       jobId: job.id,
       senderId: currentUserId,
       senderName: currentUserName,
@@ -79,6 +86,7 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onC
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         const s3Url = await uploadMediaToS3(audioBlob, 'chats');
         sendChatMessage({
+          chatId,
           jobId: job.id,
           senderId: currentUserId,
           senderName: currentUserName,
