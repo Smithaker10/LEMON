@@ -40,7 +40,7 @@ import { INITIAL_JOBS, INITIAL_NOTIFICATIONS } from '../data/sampleJobs';
 import { SAMPLE_WORKERS } from '../data/sampleWorkers';
 import { SAMPLE_POSTERS } from '../data/samplePosters';
 import i18n from '../i18n';
-import { saveRecordToCloud, syncAllFromCloud, syncJobsAndPostersFromCloud } from '../services/cloudSync';
+import { saveRecordToCloud, syncAllFromCloud, syncJobsAndPostersFromCloud, fetchCollectionFromCloud } from '../services/cloudSync';
 
 function stripHeavyBlobs<T extends Record<string, any>>(item: T): T {
   const copy: any = { ...item };
@@ -127,7 +127,7 @@ interface AppState {
   setAvailability: (available: boolean) => void;
 
   // Worker Job Actions
-  applyForJob: (jobId: string) => void;
+  applyForJob: (jobId: string) => Promise<boolean>;
   acceptJob: (jobId: string) => void;
   declineJob: (jobId: string) => void;
   completeJob: (jobId: string) => void;
@@ -181,6 +181,7 @@ interface AppState {
   // Cloud Sync (AWS DynamoDB)
   syncFromCloud: () => Promise<void>;
   syncPublicFromCloud: () => Promise<void>;
+  restoreFoundProfile: (type: 'worker' | 'job_poster', record: any) => void;
 }
 
 
@@ -456,52 +457,74 @@ export const useAppStore = create<AppState>()(
         set({ isAvailableToday: available });
       },
 
-      // Worker applies to a nearby job
-      applyForJob: (jobId: string) => {
-        set((state) => {
-          const currentWorker = state.profile;
-          const updatedJobs = state.jobs.map((job) => {
-            if (job.id === jobId) {
-              const alreadyApplied = job.assignedWorkers.some(w => w.workerId === currentWorker.id);
-              if (alreadyApplied) return job;
-              const newAssignment: JobAssignment = {
-                workerId: currentWorker.id,
-                workerName: currentWorker.name,
-                skills: currentWorker.skills,
-                status: 'applied',
-                appliedAt: 'હમણાં જ (Just now)'
-              };
-              return {
-                ...job,
-                assignedWorkers: [...job.assignedWorkers, newAssignment],
-                timeline: [
-                  ...job.timeline,
-                  { timestamp: 'હમણાં જ', event: `${currentWorker.name} દ્વારા અરજી કરવામાં આવી` }
-                ]
-              };
-            }
-            return job;
-          });
+      // Worker applies to a nearby job (with cloud congestion control)
+      applyForJob: async (jobId: string): Promise<boolean> => {
+        const state = get();
+        const currentWorker = state.profile;
 
-          const appliedJob = updatedJobs.find(j => j.id === jobId);
-          if (appliedJob) saveRecordToCloud('jobs', appliedJob);
-          const newNotif: NotificationItem = {
-            id: `notif-${Date.now()}`,
-            type: 'worker_applied',
-            titleKey: 'notifications.worker_applied_title',
-            messageKey: 'notifications.worker_applied_msg',
-            timeAgoKey: 'હમણાં જ',
-            date: 'આજે',
-            read: false,
-            jobId
-          };
+        // Fetch latest job state from cloud to prevent over-booking / congestion
+        let latestRemoteJob: Job | undefined;
+        try {
+          const remoteJobs = await fetchCollectionFromCloud<Job>('jobs');
+          latestRemoteJob = remoteJobs.find((j) => j.id === jobId);
+        } catch {}
 
-          return {
-            jobs: updatedJobs,
-            notifications: [newNotif, ...state.notifications],
-            selectedJobForDetails: appliedJob ? { ...appliedJob, status: 'assigned' } : null
-          };
-        });
+        const targetJob = latestRemoteJob || get().jobs.find((j) => j.id === jobId);
+        if (!targetJob) return false;
+
+        const alreadyApplied = targetJob.assignedWorkers.some((w) => w.workerId === currentWorker.id);
+        if (alreadyApplied) return true;
+
+        const filledCount = targetJob.assignedWorkers.filter((w) =>
+          ['applied', 'accepted', 'checked_in'].includes(w.status)
+        ).length;
+
+        if (filledCount >= (targetJob.workersRequired || 1)) {
+          // Update local copy with full cloud state and reject
+          set((s) => ({
+            jobs: s.jobs.map((j) => (j.id === jobId ? targetJob : j))
+          }));
+          get().showToast('આ કામની તમામ જગ્યાઓ ભરાઈ ગઈ છે (Job Full!)', 'error');
+          return false;
+        }
+
+        const newAssignment: JobAssignment = {
+          workerId: currentWorker.id,
+          workerName: currentWorker.name,
+          skills: currentWorker.skills,
+          status: 'applied',
+          appliedAt: 'હમણાં જ (Just now)'
+        };
+
+        const updatedJob: Job = {
+          ...targetJob,
+          workersAssignedCount: filledCount + 1,
+          assignedWorkers: [...targetJob.assignedWorkers, newAssignment],
+          timeline: [
+            ...targetJob.timeline,
+            { timestamp: 'હમણાં જ', event: `${currentWorker.name} દ્વારા અરજી કરવામાં આવી` }
+          ]
+        };
+
+        await saveRecordToCloud('jobs', updatedJob);
+
+        const newNotif: NotificationItem = {
+          id: `notif-${Date.now()}`,
+          type: 'worker_applied',
+          titleKey: 'notifications.worker_applied_title',
+          messageKey: 'notifications.worker_applied_msg',
+          timeAgoKey: 'હમણાં જ',
+          date: targetJob.date || 'આજે',
+          read: false,
+          jobId
+        };
+
+        set((s) => ({
+          jobs: s.jobs.map((j) => (j.id === jobId ? updatedJob : j)),
+          notifications: [newNotif, ...s.notifications],
+          selectedJobForDetails: updatedJob
+        }));
+        return true;
       },
 
       acceptJob: (jobId: string) => {
@@ -625,6 +648,7 @@ export const useAppStore = create<AppState>()(
         const platformFee = Math.round(netWorkerPayout * 0.10); // 10% platform fee
         const totalJobCost = netWorkerPayout + platformFee;
         const platformPostingFee = count * 20; // 20rs per person advance
+        const attendanceCode = Math.floor(100000 + Math.random() * 900000).toString();
 
         const newJob: Job = {
           id,
@@ -657,7 +681,9 @@ export const useAppStore = create<AppState>()(
             lng: 72.5714,
             address: newJobData.location || 'Ahmedabad, Gujarat'
           },
-          assignedWorkers: [],
+          workerRoles: newJobData.workerRoles,
+          attendanceQrCode: newJobData.attendanceQrCode || attendanceCode,
+          assignedWorkers: newJobData.assignedWorkers || [],
           timeline: [
             { timestamp: 'હમણાં જ', event: 'જોબ સફળતાપૂર્વક પોસ્ટ કરવામાં આવી' }
           ]
@@ -691,11 +717,13 @@ export const useAppStore = create<AppState>()(
           title: `${target.title} (નકલ)`,
           status: 'upcoming',
           workersAssignedCount: 0,
+          attendanceQrCode: Math.floor(100000 + Math.random() * 900000).toString(),
           assignedWorkers: [],
           timeline: [
             { timestamp: 'હમણાં જ', event: 'જોબ ડુપ્લિકેટ કરવામાં આવી' }
           ]
         };
+        saveRecordToCloud('jobs', clone);
         set((state) => ({
           jobs: [clone, ...state.jobs]
         }));
@@ -1006,6 +1034,36 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           dataDeletionRequests: [req, ...s.dataDeletionRequests]
         }));
+      },
+
+      restoreFoundProfile: (type, record) => {
+        const cleanPhone = String(record.phone || '').replace(/\D/g, '');
+        if (type === 'worker') {
+          const isComplete = Boolean(record.name && record.skills && record.skills.length > 0);
+          set({
+            phone: cleanPhone,
+            profile: record,
+            currentPortal: 'worker',
+            isAuthenticated: true,
+            hasSelectedLanguage: true,
+            hasSelectedRole: true,
+            isOnboarded: isComplete,
+            activeTab: 'home'
+          });
+        } else {
+          const isComplete = Boolean(record.name && record.companyName);
+          set({
+            phone: cleanPhone,
+            posterProfile: record,
+            currentPortal: 'job_poster',
+            isAuthenticated: true,
+            hasSelectedLanguage: true,
+            hasSelectedRole: true,
+            isPosterOnboarded: isComplete,
+            hasSelectedPosterRole: true,
+            posterTab: 'overview'
+          });
+        }
       },
 
       syncPublicFromCloud: async () => {

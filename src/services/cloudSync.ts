@@ -90,6 +90,36 @@ export async function syncJobsAndPostersFromCloud() {
 }
 
 /**
+ * Looks up an existing Worker or Contractor profile by phone number in DynamoDB.
+ */
+export async function findExistingUserByPhone(phone: string): Promise<{
+  type: 'worker' | 'job_poster';
+  record: any;
+} | null> {
+  const cleanPhone = phone.replace(/\D/g, '');
+  if (!cleanPhone) return null;
+
+  try {
+    const [workers, posters] = await Promise.all([
+      fetchCollectionFromCloud<any>('workers'),
+      fetchCollectionFromCloud<any>('posters')
+    ]);
+    const matchedWorker = workers.find(
+      (w) => String(w.phone || '').replace(/\D/g, '') === cleanPhone && w.name
+    );
+    if (matchedWorker) return { type: 'worker', record: matchedWorker };
+
+    const matchedPoster = posters.find(
+      (p) => String(p.phone || '').replace(/\D/g, '') === cleanPhone && p.name
+    );
+    if (matchedPoster) return { type: 'job_poster', record: matchedPoster };
+  } catch (err) {
+    console.warn('[CloudSync] findExistingUserByPhone failed:', err);
+  }
+  return null;
+}
+
+/**
  * Full Admin sync across all DynamoDB collections.
  */
 export async function syncAllFromCloud() {

@@ -90,21 +90,33 @@ export const App: React.FC = () => {
       }
     });
 
-    // Lightweight Cloud Sync on launch (1-lakh user safe)
+    // Low-latency live updates (every 5s while visible) + full admin sync
     if (currentPortal === 'admin') {
       syncFromCloud();
     } else {
       syncPublicFromCloud();
     }
 
+    const liveInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        if (currentPortal === 'admin') syncFromCloud();
+        else syncPublicFromCloud();
+      }
+    }, 5000);
+
     return () => {
       window.removeEventListener('hashchange', handleHash);
+      clearInterval(liveInterval);
     };
   }, [isGitHubPages, currentPortal, syncFromCloud, syncPublicFromCloud]);
 
   // Android hardware back button & browser popstate navigation handler
   React.useEffect(() => {
     (window as any).__lemonHandleBack = () => {
+      if ((window as any).__lemonCloseSubModal) {
+        (window as any).__lemonCloseSubModal();
+        return true;
+      }
       if (showUpdateModal) {
         setShowUpdateModal(false);
         return true;

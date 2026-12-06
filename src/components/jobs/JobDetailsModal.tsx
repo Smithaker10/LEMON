@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   X, MapPin, Calendar, Clock, Navigation, 
@@ -28,6 +28,26 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
   const [groupChatOpen, setGroupChatOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  // Reset sub-modals whenever job changes/closes so chat never re-opens on next job click
+  useEffect(() => {
+    setGroupChatOpen(false);
+    setDisputeModalOpen(false);
+  }, [job?.id]);
+
+  // Hook Android back button to close chat/dispute modal first before closing job details
+  useEffect(() => {
+    if (groupChatOpen) {
+      (window as any).__lemonCloseSubModal = () => setGroupChatOpen(false);
+    } else if (disputeModalOpen) {
+      (window as any).__lemonCloseSubModal = () => setDisputeModalOpen(false);
+    } else {
+      delete (window as any).__lemonCloseSubModal;
+    }
+    return () => {
+      delete (window as any).__lemonCloseSubModal;
+    };
+  }, [groupChatOpen, disputeModalOpen]);
+
   if (!job) return null;
 
   const myAssignment = job.assignedWorkers.find(w => w.workerId === profile.id);
@@ -52,10 +72,12 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
     }, 300);
   };
 
-  const handleApply = () => {
-    applyForJob(job.id);
-    showToast(t('jobs.applied_success'), 'success');
-    onClose();
+  const handleApply = async () => {
+    const ok = await applyForJob(job.id);
+    if (ok) {
+      showToast(t('jobs.applied_success'), 'success');
+      onClose();
+    }
   };
 
   const handleComplete = () => {

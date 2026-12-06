@@ -32,21 +32,20 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onC
   const timerRef = useRef<any>(null);
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
 
-  if (!job) return null;
+  const jobMessages = job ? chatMessages.filter(m => m.jobId === job.id) : [];
+
+  // Auto scroll to bottom of chat (Hook always runs unconditionally)
+  useEffect(() => {
+    if (activeTab === 'chat' && isOpen && job) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [jobMessages.length, activeTab, isOpen, job?.id]);
+
+  if (!job || !isOpen) return null;
 
   const currentUserName = currentPortal === 'job_poster' ? (posterProfile.name || 'Job Poster') : profile.name;
   const currentUserPhone = currentPortal === 'job_poster' ? (posterProfile.phone || 'Poster Contact') : profile.phone;
   const currentUserId = currentPortal === 'job_poster' ? posterProfile.id : profile.id;
-
-  // Filter messages for this job
-  const jobMessages = chatMessages.filter(m => m.jobId === job.id);
-
-  // Auto scroll to bottom of chat
-  useEffect(() => {
-    if (activeTab === 'chat' && isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [jobMessages.length, activeTab, isOpen]);
 
   // Handle Text Send
   const handleSendText = (e?: React.FormEvent) => {

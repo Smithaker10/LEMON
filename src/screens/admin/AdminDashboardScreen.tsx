@@ -633,45 +633,18 @@ export const AdminDashboardScreen: React.FC = () => {
                 >
                   બધા ({workers.length})
                 </button>
-                <button
-                  onClick={() => setWorkerFilter('pending')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                    workerFilter === 'pending'
-                      ? 'bg-amber-500 text-white shadow-xs'
-                      : 'text-gray-600 hover:text-primary'
-                  }`}
-                >
-                  મંજૂરી બાકી ({totalPendingWorkers})
-                </button>
-                <button
-                  onClick={() => setWorkerFilter('approved')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                    workerFilter === 'approved'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-gray-600 hover:text-primary'
-                  }`}
-                >
-                  મંજૂર થયેલ ({workers.length - totalPendingWorkers})
-                </button>
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+                  કુલ શ્રમિકો: {workers.length}
+                </span>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {workers
-                .filter((w) => {
-                  if (workerFilter === 'pending') return w.approvalStatus === 'pending_approval';
-                  if (workerFilter === 'approved') return w.approvalStatus !== 'pending_approval';
-                  return true;
-                })
-                .map((worker: WorkerProfile) => {
-                  const isPending = worker.approvalStatus === 'pending_approval';
-
+              {workers.map((worker: WorkerProfile) => {
                   return (
                     <div
                       key={worker.id}
-                      className={`bg-white p-5 rounded-3xl border shadow-2xs space-y-3.5 transition-all ${
-                        isPending ? 'border-amber-300 ring-2 ring-amber-100' : 'border-gray-200'
-                      }`}
+                      className="bg-white p-5 rounded-3xl border border-gray-200 shadow-2xs space-y-3.5 transition-all"
                     >
                       <div className="flex items-start justify-between">
                         <div>
@@ -679,15 +652,9 @@ export const AdminDashboardScreen: React.FC = () => {
                             <h4 className="font-heading text-base font-bold text-primary">
                               {worker.name}
                             </h4>
-                            {isPending ? (
-                              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-amber-600" /> પેન્ડિંગ (Pending)
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-600" /> મંજૂર (Approved)
-                              </span>
-                            )}
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Active ID
+                            </span>
                           </div>
                           <p className="text-xs font-bold text-emerald-700 mt-0.5">
                             📞 {worker.phone}
@@ -761,24 +728,10 @@ export const AdminDashboardScreen: React.FC = () => {
                         </a>
 
                         <div className="flex items-center gap-2">
-                          {isPending ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                approveWorker(worker.id);
-                                showToast(`શ્રમિક ${worker.name} ની પ્રોફાઇલ સફળતાપૂર્વક મંજૂર કરવામાં આવી!`, 'success');
-                              }}
-                              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              <span>મંજૂર કરો (Approve Worker)</span>
-                            </button>
-                          ) : (
-                            <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                              <span>મંજૂર થયેલ છે</span>
-                            </span>
-                          )}
+                          <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <span>ID: {worker.id}</span>
+                          </span>
                         </div>
                       </div>
                     </div>

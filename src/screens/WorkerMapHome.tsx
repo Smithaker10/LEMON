@@ -138,9 +138,11 @@ export const WorkerMapHome: React.FC = () => {
     setSheetTab('nearby');
   };
 
-  const handleApply = (jobId: string) => {
-    applyForJob(jobId);
-    showToast(t('map_home.apply_success'), 'success');
+  const handleApply = async (jobId: string) => {
+    const ok = await applyForJob(jobId);
+    if (ok) {
+      showToast(t('map_home.apply_success'), 'success');
+    }
   };
 
   const handleLocate = () => {
@@ -511,13 +513,15 @@ export const WorkerMapHome: React.FC = () => {
                         <Button
                           variant="primary"
                           size="md"
-                          disabled={hasActiveBlock}
+                          disabled={hasActiveBlock || job.workersAssignedCount >= job.workersRequired}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleApply(job.id);
                           }}
                         >
-                          {t('jobs.apply_button')}
+                          {job.workersAssignedCount >= job.workersRequired
+                            ? 'ભરાઈ ગયું (Full)'
+                            : `${t('jobs.apply_button')} (${job.workersAssignedCount}/${job.workersRequired})`}
                         </Button>
                       )}
                     </div>

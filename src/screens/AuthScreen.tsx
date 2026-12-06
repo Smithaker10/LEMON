@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
 import { compressImageFile } from '../utils/imageCompress';
-import { verifyAdminLogin } from '../services/cloudSync';
+import { verifyAdminLogin, findExistingUserByPhone } from '../services/cloudSync';
 
 type AuthStep = 'phone' | 'naka' | 'photo';
 
@@ -23,7 +23,10 @@ export const AuthScreen: React.FC = () => {
     updateProfile,
     updatePosterProfile,
     verifyOtp,
-    enterAdminViaCode
+    enterAdminViaCode,
+    restoreFoundProfile,
+    workers,
+    posters
   } = useAppStore();
 
   const [step, setStep] = useState<AuthStep>('phone');
@@ -50,6 +53,36 @@ export const AuthScreen: React.FC = () => {
     if (cleanPhone.length < 10) {
       showToast(t('auth.enter_valid_phone', 'કૃપા કરીને 10 અંકનો ફોન નંબર દાખલ કરો'), 'error');
       return;
+    }
+
+    setIsLoading(true);
+    try {
+      // Check if an existing profile already exists for this phone number (local or cloud)
+      const localWorker = workers.find(
+        (w) => String(w.phone || '').replace(/\D/g, '') === cleanPhone && w.name
+      );
+      if (localWorker) {
+        restoreFoundProfile('worker', localWorker);
+        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
+        return;
+      }
+      const localPoster = posters.find(
+        (p) => String(p.phone || '').replace(/\D/g, '') === cleanPhone && p.name
+      );
+      if (localPoster) {
+        restoreFoundProfile('job_poster', localPoster);
+        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
+        return;
+      }
+
+      const cloudMatch = await findExistingUserByPhone(cleanPhone);
+      if (cloudMatch) {
+        restoreFoundProfile(cloudMatch.type, cloudMatch.record);
+        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
+        return;
+      }
+    } finally {
+      setIsLoading(false);
     }
 
     login(cleanPhone);
