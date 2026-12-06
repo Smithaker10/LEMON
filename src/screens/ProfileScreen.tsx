@@ -2,13 +2,37 @@ import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   User, Phone, MapPin, Award, CheckCircle2, Clock, 
-  IndianRupee, Briefcase, Settings, Edit3, Users, Star, Sparkles, Camera, CalendarCheck
+  IndianRupee, Briefcase, Settings, Edit3, Users, Star, Sparkles, Camera, CalendarCheck, AlertOctagon, HardHat, Wrench, Check
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Avatar } from '../components/ui/Avatar';
 import { SpeechButton } from '../components/ui/SpeechButton';
+import { DisputeModal } from '../components/jobs/DisputeModal';
+import { Button } from '../components/ui/Button';
 import { compressImageFile } from '../utils/imageCompress';
 import { SKILLS_CATALOG } from '../data/skillsCatalog';
+
+const MAJUR_CATEGORY_KEYS = [
+  { id: 'chantar', key: 'worker_categories.majur_chantar', fallback: 'Chantar' },
+  { id: 'plaster', key: 'worker_categories.majur_plaster', fallback: 'Plaster' },
+  { id: 'saliya', key: 'worker_categories.majur_saliya', fallback: 'Saliya' },
+  { id: 'senting', key: 'worker_categories.majur_senting', fallback: 'Senting' },
+  { id: 'bharai', key: 'worker_categories.majur_bharai', fallback: 'Bharai' },
+  { id: 'casting', key: 'worker_categories.majur_casting', fallback: 'Casting' },
+  { id: 'color', key: 'worker_categories.majur_color', fallback: 'Color kaam' },
+  { id: 'rcc', key: 'worker_categories.majur_rcc', fallback: 'RCC' },
+  { id: 'OTHER_MAJUR', key: 'worker_categories.majur_other', fallback: 'Other (Majur)' }
+];
+
+const KAARIGAR_CATEGORY_KEYS = [
+  { id: 'chantar', key: 'worker_categories.kaarigar_chantar', fallback: 'Chantar' },
+  { id: 'plaster', key: 'worker_categories.kaarigar_plaster', fallback: 'Plaster' },
+  { id: 'rcc', key: 'worker_categories.kaarigar_rcc', fallback: 'RCC' },
+  { id: 'saliya', key: 'worker_categories.kaarigar_saliya', fallback: 'Saliya' },
+  { id: 'senting', key: 'worker_categories.kaarigar_senting', fallback: 'Senting' },
+  { id: 'color', key: 'worker_categories.kaarigar_color', fallback: 'Color' },
+  { id: 'OTHER_KARIGAR', key: 'worker_categories.kaarigar_other', fallback: 'Other (Karigar)' }
+];
 
 interface ProfileScreenProps {
   onOpenSettings: () => void;
@@ -18,6 +42,43 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
   const { t } = useTranslation();
   const { profile, phone, updateProfile, showToast } = useAppStore();
   const liveCameraRef = useRef<HTMLInputElement>(null);
+  const [isEditingCategory, setIsEditingCategory] = useState(false);
+  const [editWorkerType, setEditWorkerType] = useState<'majur' | 'kaarigar'>(profile.workerType || 'majur');
+  const [editCatIds, setEditCatIds] = useState<string[]>([]);
+  const [editCustomCat, setEditCustomCat] = useState('');
+  const [disputeOpen, setDisputeOpen] = useState(false);
+
+  const openCategoryEditor = () => {
+    setEditWorkerType(profile.workerType || 'majur');
+    setEditCatIds([]);
+    setEditCustomCat('');
+    setIsEditingCategory(true);
+  };
+
+  const toggleEditCat = (id: string) => {
+    setEditCatIds((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
+  };
+
+  const saveCategoryChanges = () => {
+    if (editCatIds.length === 0) {
+      showToast('કૃપા કરીને ઓછામાં ઓછી એક કેટેગરી પસંદ કરો', 'error');
+      return;
+    }
+    const hasOther = editCatIds.includes('OTHER_MAJUR') || editCatIds.includes('OTHER_KARIGAR');
+    if (hasOther && editCustomCat.trim().length < 2) {
+      showToast('કૃપા કરીને અન્ય (Other) કામનું નામ લખો', 'error');
+      return;
+    }
+    const list = editWorkerType === 'majur' ? MAJUR_CATEGORY_KEYS : KAARIGAR_CATEGORY_KEYS;
+    const nextSkills = editCatIds.map((c) => {
+      if (c === 'OTHER_MAJUR' || c === 'OTHER_KARIGAR') return editCustomCat.trim();
+      const found = list.find((item) => item.id === c);
+      return found ? t(found.key, found.fallback) : c;
+    });
+    updateProfile({ workerType: editWorkerType, skills: nextSkills });
+    setIsEditingCategory(false);
+    showToast('✓ કેટેગરી અને કામની વિગત અપડેટ થઈ ગઈ!', 'success');
+  };
 
   const handleLiveSelfieChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -193,35 +254,127 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
         </div>
       )}
 
-      {/* Skills Section */}
+      {/* Skills & Category Section (Editable Majur / Kaarigar + Sub-categories) */}
       <div className="bg-card rounded-3xl p-5 border border-gray-100 shadow-soft space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Briefcase className="w-4 h-4 text-primary" />
             <h4 className="text-sm font-extrabold text-primary">
-              {t('profile.skills')}
+              {t('profile.skills')} ({profile.workerType === 'kaarigar' ? 'કારીગર / Kaarigar' : 'મજૂર / Majur'})
             </h4>
           </div>
-          <span className="text-xs font-bold text-secondary">
-            {profile.skills.length} પસંદ કરેલ
-          </span>
+          <button
+            type="button"
+            onClick={() => (isEditingCategory ? setIsEditingCategory(false) : openCategoryEditor())}
+            className="text-xs font-extrabold text-primary bg-accent/40 hover:bg-accent/60 px-3 py-1 rounded-xl flex items-center gap-1"
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            <span>{isEditingCategory ? 'રદ કરો' : 'કેટેગરી બદલો'}</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {profile.skills.map((skillId) => {
-            const skill = getSkillObject(skillId);
-            return (
-              <span
-                key={skillId}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary"
+        {isEditingCategory ? (
+          <div className="space-y-3 pt-1">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => { setEditWorkerType('majur'); setEditCatIds([]); }}
+                className={`p-3 rounded-2xl border-2 flex items-center justify-center gap-2 text-xs font-black ${
+                  editWorkerType === 'majur' ? 'border-primary bg-primary text-accent' : 'border-gray-200 bg-gray-50 text-gray-700'
+                }`}
               >
-                <span>{skill?.icon || '👷'}</span>
-                <span>{skill ? t(skill.titleKey) : skillId}</span>
-              </span>
-            );
-          })}
-        </div>
+                <HardHat className="w-4 h-4" />
+                <span>મજૂર (Majur)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setEditWorkerType('kaarigar'); setEditCatIds([]); }}
+                className={`p-3 rounded-2xl border-2 flex items-center justify-center gap-2 text-xs font-black ${
+                  editWorkerType === 'kaarigar' ? 'border-primary bg-primary text-accent' : 'border-gray-200 bg-gray-50 text-gray-700'
+                }`}
+              >
+                <Wrench className="w-4 h-4" />
+                <span>કારીગર (Kaarigar)</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {(editWorkerType === 'majur' ? MAJUR_CATEGORY_KEYS : KAARIGAR_CATEGORY_KEYS).map((cat) => {
+                const selected = editCatIds.includes(cat.id);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => toggleEditCat(cat.id)}
+                    className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+                      selected ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-gray-50 text-gray-700'
+                    }`}
+                  >
+                    <span>{t(cat.key, cat.fallback)}</span>
+                    {selected && <Check className="w-3.5 h-3.5 text-accent" />}
+                  </button>
+                );
+              })}
+            </div>
+
+            {(editCatIds.includes('OTHER_MAJUR') || editCatIds.includes('OTHER_KARIGAR')) && (
+              <input
+                type="text"
+                value={editCustomCat}
+                onChange={(e) => setEditCustomCat(e.target.value)}
+                placeholder="અન્ય કામનું નામ લખો..."
+                className="w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-300 text-xs font-bold text-primary outline-none"
+              />
+            )}
+
+            <Button variant="primary" size="md" className="w-full" onClick={saveCategoryChanges}>
+              કેટેગરી સેવ કરો (Save Category)
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {profile.skills.map((skillId) => {
+              const skill = getSkillObject(skillId);
+              return (
+                <span
+                  key={skillId}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary"
+                >
+                  <span>{skill?.icon || '👷'}</span>
+                  <span>{skill ? t(skill.titleKey) : skillId}</span>
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
+
+      {/* Raise Dispute Section */}
+      <div className="bg-red-50/70 rounded-3xl p-4 border border-red-200 shadow-soft flex items-center justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-extrabold text-red-900">
+            કોઈ સમસ્યા કે ફરિયાદ છે? (Raise Dispute)
+          </h4>
+          <p className="text-[11px] text-red-700 font-medium">
+            પેમેન્ટ અથવા કામ અંગે ફરિયાદ નોંધાવો — એડમિન તમને સીધો ફોન કરશે.
+          </p>
+        </div>
+        <Button
+          variant="danger"
+          size="md"
+          onClick={() => setDisputeOpen(true)}
+          leftIcon={<AlertOctagon className="w-4 h-4" />}
+          className="shrink-0"
+        >
+          ફરિયાદ કરો
+        </Button>
+      </div>
+
+      <DisputeModal
+        job={null}
+        isOpen={disputeOpen}
+        onClose={() => setDisputeOpen(false)}
+      />
 
       {/* Experience & Availability Details */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

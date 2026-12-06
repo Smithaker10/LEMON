@@ -6,6 +6,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { WorkerProfile } from '../../types';
+import { getWorkerBusySummary } from '../../utils/jobMatching';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 
@@ -82,7 +83,9 @@ export const PosterWorkersScreen: React.FC = () => {
 
       {/* Worker Cards Grid (Strictly NO phone numbers, NO profile photos) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredWorkers.map((worker) => (
+        {filteredWorkers.map((worker) => {
+          const busy = getWorkerBusySummary(worker.id, jobs);
+          return (
           <div
             key={worker.id}
             className="bg-card rounded-3xl p-5 border border-gray-200 shadow-soft flex flex-col justify-between select-none hover:shadow-soft-lg transition-all"
@@ -124,6 +127,21 @@ export const PosterWorkersScreen: React.FC = () => {
                 >
                   <Bookmark className="w-4 h-4" />
                 </button>
+              </div>
+
+              {/* Availability Status Badge (Shows live/scheduled busy window) */}
+              <div className="mb-3">
+                {busy.busyLabel ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-red-50 text-red-800 border border-red-200">
+                    <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+                    <span>{busy.busyLabel} (Unavailable)</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                    <span>ઉપલબ્ધ (Available)</span>
+                  </span>
+                )}
               </div>
 
               {/* Skills Chips */}
@@ -176,7 +194,8 @@ export const PosterWorkersScreen: React.FC = () => {
               </Button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Assign to Job Dialog */}

@@ -41,7 +41,7 @@ import { SAMPLE_WORKERS } from '../data/sampleWorkers';
 import { SAMPLE_POSTERS } from '../data/samplePosters';
 import i18n from '../i18n';
 import { saveRecordToCloud, syncAllFromCloud, syncJobsAndPostersFromCloud, fetchCollectionFromCloud } from '../services/cloudSync';
-import { doesJobMatchWorker, hasJobTimeConflict } from '../utils/jobMatching';
+import { doesJobMatchWorker, hasJobTimeConflict, getWorkerBusySummary } from '../utils/jobMatching';
 
 function stripHeavyBlobs<T extends Record<string, any>>(item: T): T {
   const copy: any = { ...item };
@@ -458,10 +458,30 @@ export const useAppStore = create<AppState>()(
       },
 
       toggleAvailability: () => {
-        set((state) => ({ isAvailableToday: !state.isAvailableToday }));
+        const state = get();
+        const busy = getWorkerBusySummary(state.profile.id, state.jobs);
+        if (!state.isAvailableToday && busy.hasLiveToday) {
+          state.showToast(
+            'તમારું લાઇવ કામ ચાલુ છે! જ્યાં સુધી તમે આ કામ પૂર્ણ ન કરો ત્યાં સુધી તમે ઉપલબ્ધ થઈ શકશો નહીં અને બીજું કામ લઈ શકશો નહીં.',
+            'error'
+          );
+          set({ isAvailableToday: false });
+          return;
+        }
+        set({ isAvailableToday: !state.isAvailableToday });
       },
 
       setAvailability: (available: boolean) => {
+        const state = get();
+        const busy = getWorkerBusySummary(state.profile.id, state.jobs);
+        if (available && busy.hasLiveToday) {
+          state.showToast(
+            'તમારું લાઇવ કામ ચાલુ છે! જ્યાં સુધી તમે આ કામ પૂર્ણ ન કરો ત્યાં સુધી તમે ઉપલબ્ધ થઈ શકશો નહીં.',
+            'error'
+          );
+          set({ isAvailableToday: false });
+          return;
+        }
         set({ isAvailableToday: available });
       },
 

@@ -788,7 +788,15 @@ export const AdminDashboardScreen: React.FC = () => {
                     <strong>વિગત:</strong> {disp.statement}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
+                  <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+                    {disp.workerPhone && (
+                      <a
+                        href={`tel:${disp.workerPhone}`}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-700"
+                      >
+                        <Phone className="w-3.5 h-3.5" /> Call {disp.workerPhone}
+                      </a>
+                    )}
                     <a
                       href={`mailto:lemonabuses@gmail.com?subject=Resolution%20for%20${disp.ticketId}&body=Investigation%20status%20for%20worker%20${disp.workerName}`}
                       className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold flex items-center gap-1.5 hover:bg-primary-hover"

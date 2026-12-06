@@ -152,3 +152,48 @@ export function getPosterPhoneForJob(job: Job, posters: PosterProfile[]): string
   const found = posters.find((p) => p.id === job.posterId || p.companyName === job.company);
   return found?.phone;
 }
+
+export function getWorkerActiveScheduledJobs(workerId: string, jobs: Job[]): Job[] {
+  return jobs.filter(
+    (j) =>
+      j.status !== 'completed' &&
+      j.status !== 'cancelled' &&
+      j.assignedWorkers.some(
+        (w) => w.workerId === workerId && ['accepted', 'checked_in'].includes(w.status)
+      )
+  );
+}
+
+export function getWorkerBusySummary(workerId: string, jobs: Job[]): {
+  hasLiveToday: boolean;
+  liveTodayJob?: Job;
+  scheduledJobs: Job[];
+  busyLabel?: string;
+} {
+  const todayIso = formatDateToIso(new Date());
+  const scheduledJobs = getWorkerActiveScheduledJobs(workerId, jobs);
+  const liveTodayJob = scheduledJobs.find((j) => {
+    const dayKey = normalizeJobDayKey(j);
+    return dayKey === todayIso;
+  });
+
+  if (liveTodayJob) {
+    return {
+      hasLiveToday: true,
+      liveTodayJob,
+      scheduledJobs,
+      busyLabel: `વ્યસ્ત (Live): ${liveTodayJob.time || liveTodayJob.date}`
+    };
+  }
+
+  if (scheduledJobs.length > 0) {
+    const nextJob = scheduledJobs[0];
+    return {
+      hasLiveToday: false,
+      scheduledJobs,
+      busyLabel: `વ્યસ્ત (${nextJob.date}): ${nextJob.time}`
+    };
+  }
+
+  return { hasLiveToday: false, scheduledJobs: [] };
+}

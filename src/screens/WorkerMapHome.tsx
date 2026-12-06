@@ -10,7 +10,7 @@ import { Button } from '../components/ui/Button';
 import { DateSelectorBar } from '../components/ui/DateSelectorBar';
 import { Job, Language } from '../types';
 import { formatDateToIso, generateDateStrip, matchesJobDate } from '../utils/dateUtils';
-import { doesJobMatchWorker } from '../utils/jobMatching';
+import { doesJobMatchWorker, getWorkerBusySummary } from '../utils/jobMatching';
 
 export const WorkerMapHome: React.FC = () => {
   const { t } = useTranslation();
@@ -146,7 +146,20 @@ export const WorkerMapHome: React.FC = () => {
     setMapCenter([profile.locationCoords.lat, profile.locationCoords.lng]);
   };
 
+  const busySummary = useMemo(
+    () => getWorkerBusySummary(profile.id, jobs),
+    [profile.id, jobs]
+  );
+  const effectiveAvailable = isAvailableToday && !busySummary.hasLiveToday;
+
   const handleToggleAvailability = () => {
+    if (busySummary.hasLiveToday) {
+      showToast(
+        'તમારું લાઇવ કામ ચાલુ છે! જ્યાં સુધી તમે આ કામ પૂર્ણ ન કરો ત્યાં સુધી તમે ઉપલબ્ધ થઈ શકશો નહીં અને બીજું કામ લઈ શકશો નહીં.',
+        'error'
+      );
+      return;
+    }
     toggleAvailability();
     const next = !isAvailableToday;
     showToast(
@@ -250,11 +263,19 @@ export const WorkerMapHome: React.FC = () => {
                 type="button"
                 onClick={handleToggleAvailability}
                 className={`px-3 py-2 rounded-2xl text-[11px] font-black uppercase shadow-soft flex items-center gap-1.5 ${
-                  isAvailableToday ? 'bg-primary text-white' : 'bg-white text-secondary'
+                  effectiveAvailable
+                    ? 'bg-primary text-white'
+                    : busySummary.hasLiveToday
+                    ? 'bg-red-600 text-white'
+                    : 'bg-white text-secondary'
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${isAvailableToday ? 'bg-accent' : 'bg-gray-400'}`} />
-                {isAvailableToday ? t('map_home.available_pill') : t('map_home.unavailable_pill')}
+                <span className={`w-2 h-2 rounded-full ${effectiveAvailable ? 'bg-accent' : busySummary.hasLiveToday ? 'bg-white animate-pulse' : 'bg-gray-400'}`} />
+                {effectiveAvailable
+                  ? t('map_home.available_pill')
+                  : busySummary.hasLiveToday
+                  ? 'વ્યસ્ત (Live Job)'
+                  : t('map_home.unavailable_pill')}
               </button>
 
               <div className="relative">
