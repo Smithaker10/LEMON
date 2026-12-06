@@ -35,7 +35,7 @@ export function normalizeCloudPhone(phone?: string): string {
   return digits.length > 10 ? digits.slice(-10) : digits;
 }
 
-const FETCH_TIMEOUT_MS = 8000;
+const FETCH_TIMEOUT_MS = 15000;
 
 async function fetchWithTimeout(url: string, options?: RequestInit): Promise<Response> {
   const controller = new AbortController();
@@ -178,18 +178,32 @@ export async function fetchCloudMediaItems(): Promise<CloudMediaItem[]> {
   );
 }
 
+export async function fetchReferralAccountsFromCloud(): Promise<any[]> {
+  const items = await fetchCollectionFromCloud<any>('referrals');
+  return items.filter(
+    (item) => Boolean(item && item.id && item.code && item.type !== 'cloud_media_bucket' && item.type !== 'cloud_media_healthcheck')
+  );
+}
+
 /**
  * Lightweight sync for regular Workers & Contractors (fetches active/recent jobs & posters only)
  * so 100,000+ users stay fast and lightweight.
  */
 export async function syncJobsAndPostersFromCloud() {
-  const [allJobs, posters, mediaItems] = await Promise.all([
+  const [allJobs, posters, rawReferrals] = await Promise.all([
     fetchCollectionFromCloud<any>('jobs'),
     fetchCollectionFromCloud<any>('posters'),
-    fetchCloudMediaItems()
+    fetchCollectionFromCloud<any>('referrals')
   ]);
   const jobs = allJobs.filter(isActiveOrRecentJob);
-  return { jobs, posters, mediaItems };
+  const mediaItems = rawReferrals.filter(
+    (item): item is CloudMediaItem =>
+      Boolean(item && item.type === 'cloud_media_bucket' && typeof item.dataUrl === 'string' && item.dataUrl)
+  );
+  const referralAccounts = rawReferrals.filter(
+    (item) => Boolean(item && item.id && item.code && item.type !== 'cloud_media_bucket' && item.type !== 'cloud_media_healthcheck')
+  );
+  return { jobs, posters, mediaItems, referralAccounts };
 }
 
 /**
@@ -263,15 +277,23 @@ export async function findExistingUserByPhone(phone: string): Promise<{
  * Full Admin sync across all DynamoDB collections.
  */
 export async function syncAllFromCloud() {
-  const [jobs, workers, posters, disputes, dataDeletionRequests, mediaItems] =
+  const [jobs, workers, posters, disputes, dataDeletionRequests, rawReferrals] =
     await Promise.all([
       fetchCollectionFromCloud<any>('jobs'),
       fetchCollectionFromCloud<any>('workers'),
       fetchCollectionFromCloud<any>('posters'),
       fetchCollectionFromCloud<any>('disputes'),
       fetchCollectionFromCloud<any>('deletion-requests'),
-      fetchCloudMediaItems()
+      fetchCollectionFromCloud<any>('referrals')
     ]);
+
+  const mediaItems = rawReferrals.filter(
+    (item): item is CloudMediaItem =>
+      Boolean(item && item.type === 'cloud_media_bucket' && typeof item.dataUrl === 'string' && item.dataUrl)
+  );
+  const referralAccounts = rawReferrals.filter(
+    (item) => Boolean(item && item.id && item.code && item.type !== 'cloud_media_bucket' && item.type !== 'cloud_media_healthcheck')
+  );
 
   return {
     jobs,
@@ -279,6 +301,7 @@ export async function syncAllFromCloud() {
     posters,
     disputes,
     dataDeletionRequests,
-    mediaItems
+    mediaItems,
+    referralAccounts
   };
 }

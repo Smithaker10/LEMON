@@ -59,14 +59,19 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
       markersLayerRef.current = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
     } else {
-      mapInstanceRef.current.setView(center, zoom, { animate: true });
+      const cur = mapInstanceRef.current.getCenter();
+      const dLat = Math.abs(cur.lat - center[0]);
+      const dLng = Math.abs(cur.lng - center[1]);
+      if (dLat > 0.0002 || dLng > 0.0002 || mapInstanceRef.current.getZoom() !== zoom) {
+        mapInstanceRef.current.setView(center, zoom, { animate: true });
+      }
     }
 
     const timer = window.setTimeout(() => {
       mapInstanceRef.current?.invalidateSize();
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [center, zoom, fullScreen]);
+  }, [center[0], center[1], zoom, fullScreen]);
 
   // Update Markers
   useEffect(() => {

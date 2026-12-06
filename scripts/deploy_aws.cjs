@@ -152,7 +152,7 @@ async function run() {
     region,
     bucketName: BUCKET_NAME,
     websiteUrl: `http://${BUCKET_NAME}.s3-website.${region}.amazonaws.com`,
-    apkUrl: `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/lemon.apk`,
+    apkUrl: `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/Digital-Labour-Naka.apk`,
     userPoolId,
     clientId,
     tables: tables.map(t => t.name)

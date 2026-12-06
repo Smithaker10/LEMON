@@ -21,6 +21,7 @@ export const AdminDashboardScreen: React.FC = () => {
     posters, 
     disputes, 
     dataDeletionRequests,
+    referralAccounts = [],
     cloudMedia = [],
     syncFromCloud,
     approveJobPayment, 
@@ -28,6 +29,7 @@ export const AdminDashboardScreen: React.FC = () => {
     cancelJobByAdmin, 
     verifyPoster,
     approveWorker,
+    verifyReferralPayout,
     setPortal,
     showToast 
   } = useAppStore();
@@ -53,6 +55,18 @@ export const AdminDashboardScreen: React.FC = () => {
     subtitle?: string;
     amount?: number;
   } | null>(null);
+  const [previewImgError, setPreviewImgError] = useState(false);
+
+  const openPreviewMedia = (media: {
+    url: string;
+    title: string;
+    jobId?: string;
+    subtitle?: string;
+    amount?: number;
+  }) => {
+    setPreviewImgError(false);
+    setPreviewMedia(media);
+  };
 
   const resolveJobScreenshot = (job: Job): string => {
     if (job.paymentScreenshotUrl) return job.paymentScreenshotUrl;
@@ -112,7 +126,20 @@ export const AdminDashboardScreen: React.FC = () => {
 
   const jobsWithScreenshots = jobs.filter((j) => Boolean(resolveJobScreenshot(j)));
   const workersWithScreenshots = workers.filter((w) => Boolean(resolveWorkerActivationProof(w)));
-  const totalScreenshotsCount = jobsWithScreenshots.length + workersWithScreenshots.length;
+  const referralsWithScreenshots = referralAccounts.filter((r) => Boolean(r.upiScannerUrl));
+  const unmatchedCloudProofs = cloudMedia.filter(
+    (m) =>
+      (m.folder === 'payment_proofs' || m.folder === 'activation_proofs') &&
+      Boolean(m.dataUrl) &&
+      !jobsWithScreenshots.some((j) => m.jobId && String(m.jobId) === String(j.id)) &&
+      !workersWithScreenshots.some((w) => m.ownerId && String(m.ownerId) === String(w.id)) &&
+      !referralsWithScreenshots.some((r) => m.ownerId && String(m.ownerId) === String(r.id))
+  );
+  const totalScreenshotsCount =
+    jobsWithScreenshots.length +
+    workersWithScreenshots.length +
+    referralsWithScreenshots.length +
+    unmatchedCloudProofs.length;
 
   // Filtered jobs
   const filteredJobs = jobs.filter(j => {
@@ -535,7 +562,7 @@ export const AdminDashboardScreen: React.FC = () => {
                         <div className="flex items-center gap-3 w-full sm:w-auto">
                           {screenshotUrl ? (
                             <div 
-                              onClick={() => setPreviewMedia({
+                              onClick={() => openPreviewMedia({
                                 url: screenshotUrl,
                                 title: `Payment Screenshot • Job ID #${job.id}`,
                                 jobId: job.id,
@@ -576,7 +603,7 @@ export const AdminDashboardScreen: React.FC = () => {
                           <Button
                             variant="outline"
                             size="md"
-                            onClick={() => setPreviewMedia({
+                            onClick={() => openPreviewMedia({
                               url: screenshotUrl,
                               title: `Payment Screenshot • Job ID #${job.id}`,
                               jobId: job.id,
@@ -650,7 +677,7 @@ export const AdminDashboardScreen: React.FC = () => {
               </span>
             </div>
 
-            {jobsWithScreenshots.length === 0 && workersWithScreenshots.length === 0 ? (
+            {totalScreenshotsCount === 0 ? (
               <div className="bg-white rounded-3xl p-10 text-center border border-gray-200 text-gray-500 text-sm">
                 હજુ સુધી કોઈ પેમેન્ટ સ્ક્રીનશોટ અપલોડ થયો નથી.
               </div>
@@ -677,7 +704,7 @@ export const AdminDashboardScreen: React.FC = () => {
 
                       <div
                         onClick={() =>
-                          setPreviewMedia({
+                          openPreviewMedia({
                             url: screenshotUrl,
                             title: `Payment Screenshot • Job ID #${job.id}`,
                             jobId: job.id,
@@ -747,7 +774,7 @@ export const AdminDashboardScreen: React.FC = () => {
                       </div>
                       <div
                         onClick={() =>
-                          setPreviewMedia({
+                          openPreviewMedia({
                             url: proofUrl,
                             title: `Worker Activation Receipt (${worker.name})`,
                             subtitle: `ID: ${worker.id} • 📞 ${worker.phone}`,
@@ -769,6 +796,116 @@ export const AdminDashboardScreen: React.FC = () => {
                     </div>
                   );
                 })}
+
+                {referralsWithScreenshots.map((acc) => (
+                  <div
+                    key={`ref-proof-${acc.id}`}
+                    className="bg-white rounded-3xl border border-gray-200 shadow-2xs overflow-hidden flex flex-col"
+                  >
+                    <div className="p-3 bg-indigo-900 text-white flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-black text-yellow-300">
+                        Referral UPI: {acc.code}
+                      </span>
+                      <span className="text-xs font-black bg-white/15 px-2 py-0.5 rounded-full">
+                        ₹{acc.totalEarned}
+                      </span>
+                    </div>
+                    <div
+                      onClick={() =>
+                        openPreviewMedia({
+                          url: acc.upiScannerUrl!,
+                          title: `Referral UPI Scanner (${acc.ownerName})`,
+                          subtitle: `Code: ${acc.code} • 📞 ${acc.ownerPhone}`,
+                          amount: acc.totalEarned
+                        })
+                      }
+                      className="h-48 bg-gray-100 cursor-pointer overflow-hidden relative group"
+                    >
+                      <img
+                        src={acc.upiScannerUrl}
+                        alt={`Referral ${acc.code} UPI`}
+                        className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                      />
+                      <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1">
+                        <Eye className="w-3 h-3" /> Zoom
+                      </span>
+                    </div>
+                    <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                      <div>
+                        <p className="text-xs font-extrabold text-primary">{acc.ownerName}</p>
+                        <p className="text-[11px] text-gray-500">📞 {acc.ownerPhone}</p>
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          acc.payoutStatus === 'paid'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : acc.payoutStatus === 'verified'
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {acc.payoutStatus}
+                        </span>
+                        {acc.payoutStatus !== 'paid' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              verifyReferralPayout(acc.code, acc.payoutStatus === 'verified' ? 'paid' : 'verified');
+                              showToast(`✓ Referral ${acc.code} updated!`, 'success');
+                            }}
+                            className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                          >
+                            {acc.payoutStatus === 'verified' ? 'Mark Paid ✓' : 'Verify ✓'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {unmatchedCloudProofs.map((media) => (
+                  <div
+                    key={media.id}
+                    className="bg-white rounded-3xl border border-gray-200 shadow-2xs overflow-hidden flex flex-col"
+                  >
+                    <div className="p-3 bg-gray-700 text-white flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-black text-yellow-300">
+                        {media.jobId ? `Job #${media.jobId} (Draft/Media)` : media.folder}
+                      </span>
+                      {media.amount !== undefined && (
+                        <span className="text-xs font-black bg-white/15 px-2 py-0.5 rounded-full">
+                          ₹{media.amount}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      onClick={() =>
+                        openPreviewMedia({
+                          url: media.dataUrl,
+                          title: `Cloud Media Screenshot (${media.folder})`,
+                          jobId: media.jobId,
+                          subtitle: `${media.ownerName || 'User'} • 📞 ${media.ownerPhone || ''}`,
+                          amount: media.amount
+                        })
+                      }
+                      className="h-48 bg-gray-100 cursor-pointer overflow-hidden relative group"
+                    >
+                      <img
+                        src={media.dataUrl}
+                        alt={media.id}
+                        className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                      />
+                      <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1">
+                        <Eye className="w-3 h-3" /> Zoom
+                      </span>
+                    </div>
+                    <div className="p-4">
+                      <p className="text-xs font-extrabold text-primary">{media.ownerName || 'Uploaded Proof'}</p>
+                      <p className="text-[11px] text-gray-500">
+                        {media.ownerPhone ? `📞 ${media.ownerPhone}` : new Date(media.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -793,7 +930,7 @@ export const AdminDashboardScreen: React.FC = () => {
                       <div
                         onClick={() =>
                           posterPhoto &&
-                          setPreviewMedia({
+                          openPreviewMedia({
                             url: posterPhoto,
                             title: `${poster.companyName || poster.name} — Profile Photo`,
                             subtitle: `📞 ${poster.phone} • ${poster.city}`
@@ -923,7 +1060,7 @@ export const AdminDashboardScreen: React.FC = () => {
                           <div
                             onClick={() =>
                               workerPhoto &&
-                              setPreviewMedia({
+                              openPreviewMedia({
                                 url: workerPhoto,
                                 title: `${worker.name} — Live Selfie Photo`,
                                 subtitle: `Worker ID: ${worker.id} • 📞 ${worker.phone}`
@@ -989,7 +1126,7 @@ export const AdminDashboardScreen: React.FC = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                setPreviewMedia({
+                                openPreviewMedia({
                                   url: activationProof,
                                   title: `Worker Activation Receipt (${worker.name})`,
                                   subtitle: `Worker ID: ${worker.id} • 📞 ${worker.phone}`,
@@ -1288,6 +1425,7 @@ export const AdminDashboardScreen: React.FC = () => {
         title={previewMedia?.title || 'ચુકવણી સ્ક્રીનશોટ (Payment Proof Screenshot)'}
         confirmText="બંધ કરો (Close)"
         onConfirm={() => setPreviewMedia(null)}
+        maxWidthClass="max-w-2xl"
       >
         {previewMedia && (
           <div className="space-y-3">
@@ -1309,11 +1447,19 @@ export const AdminDashboardScreen: React.FC = () => {
               </div>
             )}
             <div className="max-h-[60vh] overflow-y-auto rounded-2xl border border-gray-200 bg-black flex items-center justify-center p-2">
-              <img 
-                src={previewMedia.url} 
-                alt={previewMedia.title} 
-                className="max-h-[55vh] max-w-full object-contain rounded-lg"
-              />
+              {previewImgError ? (
+                <div className="py-12 px-4 text-center text-gray-300 space-y-2">
+                  <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto" />
+                  <p className="text-xs font-bold">સ્ક્રીનશોટ લોડ થઈ શક્યો નથી (Image failed to load)</p>
+                </div>
+              ) : (
+                <img 
+                  src={previewMedia.url} 
+                  alt={previewMedia.title} 
+                  onError={() => setPreviewImgError(true)}
+                  className="max-h-[55vh] max-w-full object-contain rounded-lg"
+                />
+              )}
             </div>
             <p className="text-xs text-gray-500 text-center font-medium">
               ખાતરી કરો કે UPI ટ્રાન્ઝેક્શન આઈડી, Job ID અને રકમ બરાબર છે.

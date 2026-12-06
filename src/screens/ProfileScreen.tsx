@@ -83,6 +83,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
 
   const handleLiveSelfieChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     try {
       const compressed = await compressImageUnderLimit(file, 480, 70000);
@@ -148,21 +149,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
             verified={true}
           />
           <input
+            id="worker-profile-selfie-input"
             ref={liveCameraRef}
             type="file"
             accept="image/*"
-            capture="user"
-            className="hidden"
+            className="sr-only"
             onChange={handleLiveSelfieChange}
           />
-          <button
-            type="button"
-            onClick={() => liveCameraRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-primary transition-colors"
+          <label
+            htmlFor="worker-profile-selfie-input"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-primary transition-colors cursor-pointer"
           >
             <Camera className="w-3.5 h-3.5" />
             <span>{t('profile.change_live_selfie', 'લાઇવ સેલ્ફી બદલો (Change Photo)')}</span>
-          </button>
+          </label>
         </div>
 
         <h3 className="text-2xl font-extrabold text-primary tracking-tight">

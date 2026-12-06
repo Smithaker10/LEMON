@@ -9,22 +9,39 @@ import { WorkerProfile } from '../../types';
 import { getWorkerBusySummary } from '../../utils/jobMatching';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
+import { normalizeCloudPhone } from '../../services/cloudSync';
 
 export const PosterWorkersScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { workers, jobs, assignWorkerToJob, toggleShortlistWorker, showToast } = useAppStore();
+  const { workers, jobs, cloudMedia = [], assignWorkerToJob, toggleShortlistWorker, showToast } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTrade, setSelectedTrade] = useState<string>('all');
   const [assigningWorker, setAssigningWorker] = useState<WorkerProfile | null>(null);
   const [viewingWorker, setViewingWorker] = useState<WorkerProfile | null>(null);
+  const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
 
-  const filteredWorkers = workers.filter((worker) => {
-    const matchesSearch = worker.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      worker.skills.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesTrade = selectedTrade === 'all' || worker.skills.includes(selectedTrade);
-    return matchesSearch && matchesTrade;
-  });
+  const resolveWorkerPhoto = (worker: WorkerProfile): string => {
+    if (brokenPhotoIds[worker.id]) return '';
+    if (worker.photoUrl) return worker.photoUrl;
+    const wPhone = normalizeCloudPhone(worker.phone);
+    const match = cloudMedia.find(
+      (m) =>
+        m.folder === 'worker_photos' &&
+        m.dataUrl &&
+        ((worker.id && m.ownerId === worker.id) || (wPhone && normalizeCloudPhone(m.ownerPhone) === wPhone))
+    );
+    return match?.dataUrl || '';
+  };
+
+  const filteredWorkers = workers
+    .filter((w) => w.id !== 'worker-empty' && Boolean(w.name && w.name.trim()))
+    .filter((worker) => {
+      const matchesSearch = worker.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        worker.skills.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesTrade = selectedTrade === 'all' || worker.skills.includes(selectedTrade);
+      return matchesSearch && matchesTrade;
+    });
 
   const handleAssignToJob = (jobId: string) => {
     if (assigningWorker) {
@@ -85,18 +102,24 @@ export const PosterWorkersScreen: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredWorkers.map((worker) => {
           const busy = getWorkerBusySummary(worker.id, jobs);
+          const photo = resolveWorkerPhoto(worker);
           return (
           <div
             key={worker.id}
             className="bg-card rounded-3xl p-5 border border-gray-200 shadow-soft flex flex-col justify-between select-none hover:shadow-soft-lg transition-all"
           >
             <div>
-              {/* Header: Initials Avatar Badge (NO Photo), Rating & Shortlist */}
+              {/* Header: Worker Photo (with Initials fallback), Rating & Shortlist */}
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-full overflow-hidden bg-accent/20 flex items-center justify-center shrink-0">
-                    {worker.photoUrl ? (
-                      <img src={worker.photoUrl} alt={worker.name} className="w-full h-full object-cover" />
+                    {photo ? (
+                      <img
+                        src={photo}
+                        alt={worker.name}
+                        onError={() => setBrokenPhotoIds((prev) => ({ ...prev, [worker.id]: true }))}
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
                       <span className="font-bold text-sm">{worker.name.substring(0, 2)}</span>
                     )}
@@ -234,9 +257,14 @@ export const PosterWorkersScreen: React.FC = () => {
         {viewingWorker && (
           <div className="space-y-3 font-body">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full overflow-hidden bg-accent/20 flex items-center justify-center shrink-0">
-                {viewingWorker.photoUrl ? (
-                  <img src={viewingWorker.photoUrl} alt={viewingWorker.name} className="w-full h-full object-cover" />
+              <div className="w-14 h-14 rounded-full overflow-hidden bg-accent/20 flex items-center justify-center shrink-0">
+                {resolveWorkerPhoto(viewingWorker) ? (
+                  <img
+                    src={resolveWorkerPhoto(viewingWorker)}
+                    alt={viewingWorker.name}
+                    onError={() => setBrokenPhotoIds((prev) => ({ ...prev, [viewingWorker.id]: true }))}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <span className="font-bold text-sm">{viewingWorker.name.substring(0, 2)}</span>
                 )}

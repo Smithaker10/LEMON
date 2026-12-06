@@ -19,10 +19,17 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
   const handleDownloadUpdate = () => {
     const fallbackUrl = typeof window !== 'undefined'
-      ? new URL('Digital-Labour-Naka.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
+      ? new URL('Digital-Labour-Naka.apk', new URL('.', window.location.href.split('#')[0].split('?')[0])).href
       : './Digital-Labour-Naka.apk';
     const downloadUrl = updateInfo.apkUrl || fallbackUrl;
-    window.open(downloadUrl, '_blank');
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = 'Digital-Labour-Naka.apk';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (

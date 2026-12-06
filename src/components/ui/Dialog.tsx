@@ -13,6 +13,7 @@ interface DialogProps {
   onConfirm?: () => void;
   confirmVariant?: 'primary' | 'accent' | 'danger' | 'success';
   isLoading?: boolean;
+  maxWidthClass?: string;
 }
 
 export const Dialog: React.FC<DialogProps> = ({
@@ -24,7 +25,8 @@ export const Dialog: React.FC<DialogProps> = ({
   cancelText,
   onConfirm,
   confirmVariant = 'primary',
-  isLoading = false
+  isLoading = false,
+  maxWidthClass = 'max-w-sm'
 }) => {
   return (
     <AnimatePresence>
@@ -44,7 +46,7 @@ export const Dialog: React.FC<DialogProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="relative w-full max-w-sm bg-card rounded-3xl shadow-soft-lg border border-gray-100 z-10 max-h-[80vh] flex flex-col overflow-hidden"
+            className={`relative w-full ${maxWidthClass} bg-card rounded-3xl shadow-soft-lg border border-gray-100 z-10 max-h-[85vh] flex flex-col overflow-hidden`}
           >
             <div className="flex items-center justify-between p-5 pb-3 border-b border-gray-100 shrink-0">
               <h3 className="text-xl font-bold text-primary tracking-tight font-heading">

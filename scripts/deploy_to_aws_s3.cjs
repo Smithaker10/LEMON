@@ -62,7 +62,7 @@ async function main() {
     await uploadDirectory(bucket, distDir);
     console.log(`✅ Deployment to ${bucket} complete!`);
     console.log(`🌐 Live URL: http://${bucket}.s3-website.${region}.amazonaws.com`);
-    console.log(`📦 APK Direct Download: http://${bucket}.s3-website.${region}.amazonaws.com/lemon.apk`);
+    console.log(`📦 APK Direct Download: http://${bucket}.s3-website.${region}.amazonaws.com/Digital-Labour-Naka.apk`);
   }
 }
 

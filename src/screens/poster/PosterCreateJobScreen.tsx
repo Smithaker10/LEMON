@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -15,7 +15,7 @@ import { LocationPicker } from '../../components/ui/LocationPicker';
 import { RequestedUnitType, WorkerRoleSlot } from '../../types';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
-import { uploadMediaToCloud } from '../../utils/s3Upload';
+import { uploadMediaToCloud, uploadMediaToS3 } from '../../utils/s3Upload';
 import { compressImageUnderLimit } from '../../utils/imageCompress';
 import { generateFiveDigitJobId } from '../../utils/jobMatching';
 import { formatDateToIso } from '../../utils/dateUtils';
@@ -108,14 +108,15 @@ export const PosterCreateJobScreen: React.FC = () => {
 
   // ── Step 4: Previous Workers Notification & Fill Mode ──────────────────
   const previousWorkersList = useMemo(() => {
+    const validWorkers = workers.filter((w) => w.id !== 'worker-empty' && Boolean(w.name && w.name.trim()));
     const workedIds = new Set<string>();
     jobs.forEach(j => {
       if (j.posterId === posterProfile.id || j.status === 'completed' || j.assignedWorkers.length > 0) {
         j.assignedWorkers.forEach(aw => workedIds.add(aw.workerId));
       }
     });
-    const matched = workers.filter(w => workedIds.has(w.id));
-    return matched.length > 0 ? matched : workers.slice(0, 5);
+    const matched = validWorkers.filter(w => workedIds.has(w.id));
+    return matched.length > 0 ? matched : validWorkers.slice(0, 5);
   }, [workers, jobs, posterProfile.id]);
 
   const [notifyPreviousWorkers, setNotifyPreviousWorkers] = useState(true);
@@ -133,6 +134,7 @@ export const PosterCreateJobScreen: React.FC = () => {
   // ── Step 5: Payment ────────────────────────────────────────────────────
   const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState('');
   const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
+  const [isDragOverScreenshot, setIsDragOverScreenshot] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -153,13 +155,24 @@ export const PosterCreateJobScreen: React.FC = () => {
     setTimeout(() => setCopiedUpi(false), 2000);
   };
 
-  const handleScreenshotSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processScreenshotFile = useCallback(async (file: File) => {
+    const isLikelyImage =
+      !file.type ||
+      file.type.startsWith('image/') ||
+      /\.(png|jpe?g|webp|gif|bmp|heic|heif|avif|jfif)$/i.test(file.name || '');
+
+    if (!isLikelyImage) {
+      showToast('કૃપા કરીને માત્ર ઈમેજ ફાઇલ (PNG / JPG / Screenshot) પસંદ કરો.', 'error');
+      return;
+    }
+
     setIsUploadingScreenshot(true);
     setScreenshotCloudSaved(false);
     try {
       const compactDataUrl = await compressImageUnderLimit(file, 720, 110000);
+      if (!compactDataUrl || !compactDataUrl.startsWith('data:image/')) {
+        throw new Error('Could not decode screenshot image');
+      }
       setPaymentScreenshotUrl(compactDataUrl);
 
       const uploadRes = await uploadMediaToCloud(compactDataUrl, 'payment_proofs', {
@@ -182,12 +195,39 @@ export const PosterCreateJobScreen: React.FC = () => {
       );
     } catch (err) {
       console.error('[PosterCreateJob] Screenshot upload error:', err);
-      showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
+      showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, PNG/JPG ફાઇલથી ફરી પ્રયાસ કરો.', 'error');
     } finally {
       setIsUploadingScreenshot(false);
-      e.target.value = '';
     }
+  }, [addCloudMediaItem, draftJobId, platformPostingFee, posterProfile.companyName, posterProfile.id, posterProfile.name, posterProfile.phone, showToast]);
+
+  const handleScreenshotSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await processScreenshotFile(file);
   };
+
+  // Support Ctrl+V / Cmd+V screenshot paste in desktop browsers on Step 5
+  useEffect(() => {
+    if (step !== 5) return;
+    const onWindowPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const pastedFile = items[i].getAsFile();
+          if (pastedFile) {
+            e.preventDefault();
+            processScreenshotFile(pastedFile);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onWindowPaste);
+    return () => window.removeEventListener('paste', onWindowPaste);
+  }, [step, processScreenshotFile]);
 
   // Convert targetDate to friendly display string
   const formatFriendlyDate = (isoStr: string) => {
@@ -621,7 +661,23 @@ export const PosterCreateJobScreen: React.FC = () => {
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 block flex items-center gap-1">
                     <Mic className="w-3.5 h-3.5" /> Voice Description (Voice JD)
                   </label>
-                  <VoiceRecorder onRecordingComplete={(_, url) => setVoiceUrl(url)} />
+                  <VoiceRecorder
+                    onRecordingComplete={async (blob, url) => {
+                      if (blob && blob.size > 0) {
+                        setVoiceUrl(url);
+                        try {
+                          const cloudVoiceUrl = await uploadMediaToS3(blob, 'voice_jds', {
+                            jobId: draftJobId,
+                            ownerId: posterProfile.id,
+                            ownerPhone: posterProfile.phone
+                          });
+                          if (cloudVoiceUrl) setVoiceUrl(cloudVoiceUrl);
+                        } catch {}
+                      } else {
+                        setVoiceUrl(url);
+                      }
+                    }}
+                  />
                   {voiceUrl && (
                     <div className="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                       <audio src={voiceUrl} controls className="w-full h-8" />
@@ -828,43 +884,69 @@ export const PosterCreateJobScreen: React.FC = () => {
                   <span>₹{platformPostingFee}</span>
                 </div>
 
-                {/* Screenshot upload (Direct touch overlay input for 100% Android WebView compatibility) */}
+                {/* Single persistent file input so it never unmounts mid-upload */}
+                <input
+                  id="payment-screenshot-file-input"
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleScreenshotSelect}
+                  className="sr-only"
+                />
+
+                {/* Screenshot upload (Label + drag-and-drop + paste support for desktop & mobile browsers) */}
                 {paymentScreenshotUrl ? (
                   <div className="space-y-3">
                     <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-emerald-50/30 p-2">
-                      <img src={paymentScreenshotUrl} alt="Payment Screenshot" className="w-full max-h-56 object-contain rounded-xl" />
+                      <img src={paymentScreenshotUrl} alt="Payment Screenshot" className="w-full max-h-56 object-contain rounded-xl bg-white" />
                       <div className="absolute top-4 right-4 bg-emerald-600 text-white px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> {screenshotCloudSaved ? `Cloud Saved #${draftJobId}` : 'Uploaded ✓'}
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {isUploadingScreenshot ? 'Saving...' : screenshotCloudSaved ? `Cloud Saved #${draftJobId}` : 'Uploaded ✓'}
                       </div>
                     </div>
-                    <div className="relative w-full py-2.5 px-4 rounded-2xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer overflow-hidden">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleScreenshotSelect}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                      />
+                    <label
+                      htmlFor="payment-screenshot-file-input"
+                      onDragOver={(e) => { e.preventDefault(); setIsDragOverScreenshot(true); }}
+                      onDragLeave={() => setIsDragOverScreenshot(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDragOverScreenshot(false);
+                        const droppedFile = e.dataTransfer.files?.[0];
+                        if (droppedFile) processScreenshotFile(droppedFile);
+                      }}
+                      className={`w-full py-2.5 px-4 rounded-2xl border-2 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer transition-colors ${
+                        isDragOverScreenshot ? 'border-primary bg-yellow-50' : 'border-gray-300'
+                      }`}
+                    >
                       <span>{isUploadingScreenshot ? 'Uploading...' : 'Screenshot બદલો (Change)'}</span>
-                    </div>
+                    </label>
                   </div>
                 ) : (
-                  <div className="relative w-full border-2 border-dashed border-gray-300 hover:border-primary p-6 rounded-2xl flex flex-col items-center gap-2 transition-all bg-gray-50/50 hover:bg-yellow-50/30 group cursor-pointer overflow-hidden">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleScreenshotSelect}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                    />
+                  <label
+                    htmlFor="payment-screenshot-file-input"
+                    onDragOver={(e) => { e.preventDefault(); setIsDragOverScreenshot(true); }}
+                    onDragLeave={() => setIsDragOverScreenshot(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDragOverScreenshot(false);
+                      const droppedFile = e.dataTransfer.files?.[0];
+                      if (droppedFile) processScreenshotFile(droppedFile);
+                    }}
+                    className={`w-full border-2 border-dashed p-6 rounded-2xl flex flex-col items-center gap-2 transition-all group cursor-pointer ${
+                      isDragOverScreenshot
+                        ? 'border-primary bg-yellow-50'
+                        : 'border-gray-300 hover:border-primary bg-gray-50/50 hover:bg-yellow-50/30'
+                    }`}
+                  >
                     <div className="w-12 h-12 rounded-full bg-yellow-100 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Upload className="w-6 h-6" />
                     </div>
                     <span className="font-bold text-sm text-primary">
                       {isUploadingScreenshot ? 'Uploading...' : 'Payment Screenshot અપલોડ કરો'}
                     </span>
-                    <span className="text-[11px] text-gray-400">Tap here to choose PNG / JPG</span>
-                  </div>
+                    <span className="text-[11px] text-gray-500 text-center">
+                      Click to choose PNG / JPG, drag & drop, or press Ctrl+V to paste
+                    </span>
+                  </label>
                 )}
 
                 {/* Notice */}

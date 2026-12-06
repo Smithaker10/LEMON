@@ -13,11 +13,14 @@ interface DownloadLandingPageProps {
 
 export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBackToApp }) => {
   const [copied, setCopied] = useState(false);
+  const currentBaseDir = typeof window !== 'undefined'
+    ? new URL('.', window.location.href.split('#')[0].split('?')[0]).href
+    : 'https://smithaker10.github.io/LEMON/';
   const currentUrl = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:'
-    ? window.location.href.split('#')[0]
+    ? currentBaseDir
     : 'https://smithaker10.github.io/LEMON/';
   const downloadApkUrl = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')
-    ? new URL('Digital-Labour-Naka.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
+    ? new URL('Digital-Labour-Naka.apk', currentBaseDir).href
     : 'https://smithaker10.github.io/LEMON/Digital-Labour-Naka.apk';
 
   const handleCopyLink = () => {
@@ -92,7 +95,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <a
               href={downloadApkUrl}
-              download="Digital Labour Naka.apk"
+              download="Digital-Labour-Naka.apk"
               className="flex-1 py-4 px-6 rounded-2xl bg-accent hover:bg-accent-dark text-primary font-heading font-black text-base flex items-center justify-center gap-2.5 shadow-xl active:scale-95 transition-all text-center"
             >
               <Download className="w-5 h-5" />

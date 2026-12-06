@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   User, Building2, Phone, MapPin, Camera, CheckCircle2, RefreshCw, Briefcase
@@ -29,10 +29,24 @@ export const PosterOnboardingScreen: React.FC = () => {
   const streamRef = useRef<MediaStream | null>(null);
   const nativeCameraRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (cameraActive && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraActive]);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
   const startCamera = useCallback(async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        nativeCameraRef.current?.click();
+        showToast('કેમેરા ઉપલબ્ધ નથી — નીચેથી ફોટો અપલોડ કરો.', 'info');
         return;
       }
       if (streamRef.current) {
@@ -43,19 +57,14 @@ export const PosterOnboardingScreen: React.FC = () => {
       });
       streamRef.current = stream;
       setCameraActive(true);
-      setTimeout(async () => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          try { await videoRef.current.play(); } catch {}
-        }
-      }, 50);
     } catch {
-      nativeCameraRef.current?.click();
+      showToast('કેમેરા પરવાનગી મળી નથી — નીચેથી ફોટો અપલોડ કરો.', 'info');
     }
-  }, []);
+  }, [showToast]);
 
   const handleNativeCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     try {
       const compressed = await compressImageUnderLimit(file, 480, 70000);
@@ -76,20 +85,26 @@ export const PosterOnboardingScreen: React.FC = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      showToast('કેમેરા લોડ થઈ રહ્યો છે, કૃપા કરીને એક સેકન્ડ રાહ જુઓ.', 'info');
+      return;
+    }
     const maxSide = 480;
-    const vw = video.videoWidth || 480;
-    const vh = video.videoHeight || 480;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
     const scale = Math.min(1, maxSide / Math.max(vw, vh));
     canvas.width = Math.round(vw * scale);
     canvas.height = Math.round(vh * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
     setPhotoUrl(canvas.toDataURL('image/jpeg', 0.65));
     stopCamera();
-  }, [stopCamera]);
+  }, [stopCamera, showToast]);
 
   const handleComplete = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,11 +188,11 @@ export const PosterOnboardingScreen: React.FC = () => {
               )}
               <canvas ref={canvasRef} className="hidden" />
               <input
+                id="poster-onboarding-photo-input"
                 ref={nativeCameraRef}
                 type="file"
                 accept="image/*"
-                capture="user"
-                className="hidden"
+                className="sr-only"
                 onChange={handleNativeCapture}
               />
             </div>
@@ -191,14 +206,23 @@ export const PosterOnboardingScreen: React.FC = () => {
                 📸 ફોટો ક્લિક કરો
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={startCamera}
-                className="px-3.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold flex items-center gap-1.5"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>{photoUrl ? 'લાઇવ સેલ્ફી ફરીથી લો' : 'લાઇવ સેલ્ફી લો *'}</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap justify-center">
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="px-3.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{photoUrl ? 'લાઇવ સેલ્ફી ફરીથી લો' : 'લાઇવ સેલ્ફી લો *'}</span>
+                </button>
+                <label
+                  htmlFor="poster-onboarding-photo-input"
+                  className="px-3.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>ફોટો અપલોડ કરો</span>
+                </label>
+              </div>
             )}
           </div>
 

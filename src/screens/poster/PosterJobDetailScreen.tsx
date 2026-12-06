@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   ArrowLeft, MapPin, Calendar, Clock, Users, IndianRupee, 
-  CheckCircle2, Clock3, AlertCircle, ShieldCheck, FileText, Phone, MessageSquare, QrCode
+  CheckCircle2, Clock3, AlertCircle, ShieldCheck, FileText, Phone, MessageSquare, QrCode, Image as ImageIcon
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Job } from '../../types';
@@ -11,6 +11,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { GroupChatModal } from '../../components/jobs/GroupChatModal';
 import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
 import { isJobChatExpired } from '../../utils/jobMatching';
+import { normalizeCloudPhone } from '../../services/cloudSync';
 
 interface PosterJobDetailScreenProps {
   job: Job;
@@ -22,9 +23,14 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
   onBack
 }) => {
   const { t } = useTranslation();
-  const { workers } = useAppStore();
+  const { workers, cloudMedia = [] } = useAppStore();
   const [chatOpen, setChatOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+
+  const paymentScreenshot =
+    job.paymentScreenshotUrl ||
+    cloudMedia.find((m) => m.folder === 'payment_proofs' && m.jobId && String(m.jobId) === String(job.id) && m.dataUrl)?.dataUrl ||
+    '';
 
   return (
     <div className="space-y-5 pb-20">
@@ -179,9 +185,16 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
           <div className="space-y-2.5">
             {job.assignedWorkers.map((w, idx) => {
               const matchedWorker = workers.find((wk) => wk.id === w.workerId || wk.name === w.workerName);
+              const wPhone = normalizeCloudPhone(w.phone ?? matchedWorker?.phone);
+              const cloudPhoto = cloudMedia.find(
+                (m) =>
+                  m.folder === 'worker_photos' &&
+                  m.dataUrl &&
+                  ((w.workerId && m.ownerId === w.workerId) || (wPhone && normalizeCloudPhone(m.ownerPhone) === wPhone))
+              )?.dataUrl;
               const worker = {
                 name: w.workerName,
-                photoUrl: w.photoUrl ?? matchedWorker?.photoUrl,
+                photoUrl: w.photoUrl || matchedWorker?.photoUrl || cloudPhoto,
                 phone: w.phone ?? matchedWorker?.phone ?? '9825011223',
               };
 
@@ -270,6 +283,23 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
           )}
         </div>
       </div>
+
+      {/* Payment Screenshot Preview */}
+      {paymentScreenshot && (
+        <div className="bg-card rounded-3xl p-5 border border-gray-100 shadow-soft space-y-2.5">
+          <h4 className="text-sm font-bold text-primary font-heading flex items-center gap-1.5">
+            <ImageIcon className="w-4 h-4 text-emerald-600" />
+            <span>અપલોડ કરેલ પેમેન્ટ સ્ક્રીનશોટ (Payment Screenshot)</span>
+          </h4>
+          <div className="rounded-2xl overflow-hidden border border-gray-200 bg-gray-50 p-2">
+            <img
+              src={paymentScreenshot}
+              alt={`Payment proof for Job #${job.id}`}
+              className="w-full max-h-60 object-contain rounded-xl"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Activity Timeline */}
       <div className="bg-card rounded-3xl p-5 border border-gray-100 shadow-soft">

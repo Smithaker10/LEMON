@@ -12,6 +12,8 @@ import { Job, WorkerProfile } from '../../types';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { formatDateToIso, generateDateStrip, matchesJobDate } from '../../utils/dateUtils';
 import { isJobOwnedByPoster } from '../../utils/jobMatching';
+import { normalizeCloudPhone } from '../../services/cloudSync';
+import { Dialog } from '../../components/ui/Dialog';
 
 export const PosterMapHome: React.FC = () => {
   const { t } = useTranslation();
@@ -19,6 +21,7 @@ export const PosterMapHome: React.FC = () => {
   const {
     workers,
     jobs,
+    cloudMedia = [],
     posterProfile,
     phone,
     language,
@@ -30,7 +33,27 @@ export const PosterMapHome: React.FC = () => {
 
   const [selectedWorker, setSelectedWorker] = useState<WorkerProfile | null>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [previewWorkerPhoto, setPreviewWorkerPhoto] = useState<{ name: string; url: string } | null>(null);
+  const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
   const [sheetSnap, setSheetSnap] = useState<SnapPoint>('peek');
+
+  const nearbyWorkers = useMemo(
+    () => workers.filter((w) => w.id !== 'worker-empty' && Boolean(w.name && w.name.trim())),
+    [workers]
+  );
+
+  const resolveWorkerPhoto = (worker: WorkerProfile): string => {
+    if (brokenPhotoIds[worker.id]) return '';
+    if (worker.photoUrl) return worker.photoUrl;
+    const wPhone = normalizeCloudPhone(worker.phone);
+    const match = cloudMedia.find(
+      (m) =>
+        m.folder === 'worker_photos' &&
+        m.dataUrl &&
+        ((worker.id && m.ownerId === worker.id) || (wPhone && normalizeCloudPhone(m.ownerPhone) === wPhone))
+    );
+    return match?.dataUrl || '';
+  };
   const [sheetTab, setSheetTab] = useState('jobs'); // default to jobs so poster immediately sees their postings
   const [mapCenter, setMapCenter] = useState<[number, number]>([
     posterProfile.locationCoords.lat,
@@ -98,10 +121,10 @@ export const PosterMapHome: React.FC = () => {
   const sheetTabs = useMemo(
     () => [
       { id: 'jobs', label: t('map_home_poster.tab_my_jobs'), badge: dateFilteredJobs.length },
-      { id: 'workers', label: t('map_home_poster.tab_workers'), badge: workers.length },
+      { id: 'workers', label: t('map_home_poster.tab_workers'), badge: nearbyWorkers.length },
       { id: 'dashboard', label: t('map_home_poster.tab_dashboard') },
     ],
-    [t, dateFilteredJobs.length, workers.length]
+    [t, dateFilteredJobs.length, nearbyWorkers.length]
   );
 
   return (
@@ -110,7 +133,7 @@ export const PosterMapHome: React.FC = () => {
         <OpenStreetMap
           center={mapCenter}
           zoom={13}
-          workers={workers}
+          workers={nearbyWorkers}
           jobs={dateFilteredJobs}
           selectedWorkerId={selectedWorker?.id}
           selectedJobId={selectedJob?.id}
@@ -185,7 +208,7 @@ export const PosterMapHome: React.FC = () => {
                 {t('map_home_poster.active_jobs', { count: dateFilteredJobs.length })}
               </p>
               <p className="text-[11px] font-semibold text-secondary">
-                {t('map_home_poster.workers_nearby', { count: workers.length })}
+                {t('map_home_poster.workers_nearby', { count: nearbyWorkers.length })}
               </p>
             </div>
             <span className="text-[10px] font-bold text-gray-400 flex items-center gap-1">
@@ -254,12 +277,33 @@ export const PosterMapHome: React.FC = () => {
 
         {sheetTab === 'workers' && (
           <div className="space-y-2">
-            {selectedWorker && (
+            {selectedWorker && (() => {
+              const selectedPhoto = resolveWorkerPhoto(selectedWorker);
+              return (
               <div className="rounded-3xl border border-gray-100 bg-gray-50 p-4 space-y-3 mb-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-primary text-white font-heading text-lg font-bold flex items-center justify-center">
-                      {selectedWorker.name.substring(0, 2)}
+                    <div
+                      onClick={() =>
+                        selectedPhoto &&
+                        setPreviewWorkerPhoto({ name: selectedWorker.name, url: selectedPhoto })
+                      }
+                      className={`w-14 h-14 rounded-2xl bg-primary text-white font-heading text-lg font-bold flex items-center justify-center overflow-hidden shrink-0 ${
+                        selectedPhoto ? 'cursor-pointer ring-2 ring-accent/70' : ''
+                      }`}
+                    >
+                      {selectedPhoto ? (
+                        <img
+                          src={selectedPhoto}
+                          alt={selectedWorker.name}
+                          onError={() =>
+                            setBrokenPhotoIds((prev) => ({ ...prev, [selectedWorker.id]: true }))
+                          }
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        selectedWorker.name.substring(0, 2)
+                      )}
                     </div>
                     <div>
                       <p className="font-heading text-base font-bold text-primary">{selectedWorker.name}</p>
@@ -292,14 +336,17 @@ export const PosterMapHome: React.FC = () => {
                   </Button>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
-            {workers.length === 0 ? (
+            {nearbyWorkers.length === 0 ? (
               <p className="py-8 text-center text-sm font-semibold text-gray-400">
                 {t('map_home_poster.no_nearby_workers')}
               </p>
             ) : (
-              workers.map((worker) => (
+              nearbyWorkers.map((worker) => {
+                const photo = resolveWorkerPhoto(worker);
+                return (
                 <button
                   key={worker.id}
                   type="button"
@@ -311,13 +358,32 @@ export const PosterMapHome: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-accent/30 font-heading font-bold flex items-center justify-center text-sm shrink-0">
-                      {worker.name.substring(0, 2)}
+                    <div
+                      onClick={(e) => {
+                        if (photo) {
+                          e.stopPropagation();
+                          setPreviewWorkerPhoto({ name: worker.name, url: photo });
+                        }
+                      }}
+                      className="w-11 h-11 rounded-xl bg-accent/30 font-heading font-bold flex items-center justify-center text-sm shrink-0 overflow-hidden border border-accent/40"
+                    >
+                      {photo ? (
+                        <img
+                          src={photo}
+                          alt={worker.name}
+                          onError={() =>
+                            setBrokenPhotoIds((prev) => ({ ...prev, [worker.id]: true }))
+                          }
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        worker.name.substring(0, 2)
+                      )}
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-primary truncate">{worker.name}</p>
                       <p className="text-[11px] text-secondary capitalize truncate">
-                        {worker.skills[0]?.replace('_', ' ')}
+                        {worker.skills[0]?.replace('_', ' ') || 'Worker'}
                       </p>
                     </div>
                   </div>
@@ -326,7 +392,8 @@ export const PosterMapHome: React.FC = () => {
                     <p className="text-[10px] font-semibold text-emerald-700">{worker.attendanceRate}%</p>
                   </div>
                 </button>
-              ))
+                );
+              })
             )}
           </div>
         )}
@@ -369,6 +436,24 @@ export const PosterMapHome: React.FC = () => {
           </div>
         )}
       </BottomSheet>
+
+      <Dialog
+        isOpen={Boolean(previewWorkerPhoto)}
+        onClose={() => setPreviewWorkerPhoto(null)}
+        title={previewWorkerPhoto?.name || 'Worker Photo'}
+        confirmText="બંધ કરો (Close)"
+        onConfirm={() => setPreviewWorkerPhoto(null)}
+      >
+        {previewWorkerPhoto && (
+          <div className="rounded-2xl overflow-hidden bg-black flex items-center justify-center p-2">
+            <img
+              src={previewWorkerPhoto.url}
+              alt={previewWorkerPhoto.name}
+              className="max-h-[55vh] max-w-full object-contain rounded-xl"
+            />
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 };

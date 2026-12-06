@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Phone, ArrowRight, ShieldCheck, CheckCircle2, Camera, RefreshCw, MapPin, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -130,10 +130,24 @@ export const AuthScreen: React.FC = () => {
 
   // ── CAMERA FLOW ───────────────────────────────────────────────────────────
 
+  useEffect(() => {
+    if (cameraActive && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraActive]);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
   const startCamera = useCallback(async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        nativeCameraRef.current?.click();
+        showToast('કેમેરા ઉપલબ્ધ નથી — નીચેથી ફોટો/ફાઇલ અપલોડ કરો.', 'info');
         return;
       }
       if (streamRef.current) {
@@ -144,19 +158,14 @@ export const AuthScreen: React.FC = () => {
       });
       streamRef.current = stream;
       setCameraActive(true);
-      setTimeout(async () => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          try { await videoRef.current.play(); } catch {}
-        }
-      }, 50);
     } catch {
-      nativeCameraRef.current?.click();
+      showToast('કેમેરા પરવાનગી મળી નથી — નીચેના બટનથી ફોટો અપલોડ કરો.', 'info');
     }
-  }, [facingMode]);
+  }, [facingMode, showToast]);
 
   const handleNativeCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     try {
       const compressed = await compressImageUnderLimit(file, 480, 70000);
@@ -183,10 +192,14 @@ export const AuthScreen: React.FC = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      showToast('કેમેરા લોડ થઈ રહ્યો છે, કૃપા કરીને એક સેકન્ડ રાહ જુઓ.', 'info');
+      return;
+    }
 
     const maxSide = 480;
-    const vw = video.videoWidth || 480;
-    const vh = video.videoHeight || 480;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
     const scale = Math.min(1, maxSide / Math.max(vw, vh));
     canvas.width = Math.round(vw * scale);
     canvas.height = Math.round(vh * scale);
@@ -194,16 +207,18 @@ export const AuthScreen: React.FC = () => {
     if (!ctx) return;
 
     // Mirror the image for selfie (front camera)
+    ctx.save();
     if (facingMode === 'user') {
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
     setCapturedPhoto(dataUrl);
     stopCamera();
-  }, [facingMode, stopCamera]);
+  }, [facingMode, stopCamera, showToast]);
 
   const retakePhoto = useCallback(() => {
     setCapturedPhoto(null);
@@ -471,24 +486,23 @@ export const AuthScreen: React.FC = () => {
 
                 <canvas ref={canvasRef} className="hidden" />
                 <input
+                  id="auth-photo-file-input"
                   ref={nativeCameraRef}
                   type="file"
                   accept="image/*"
-                  capture="user"
-                  className="hidden"
+                  className="sr-only"
                   onChange={handleNativeCameraCapture}
                 />
               </div>
 
               {!cameraActive && !capturedPhoto && (
-                <button
-                  type="button"
-                  onClick={() => nativeCameraRef.current?.click()}
-                  className="w-full py-2.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-primary font-bold text-xs flex items-center justify-center gap-2"
+                <label
+                  htmlFor="auth-photo-file-input"
+                  className="w-full py-2.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-primary font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>ફોનનો કેમેરા સીધો ખોલો (Open Phone Camera)</span>
-                </button>
+                  <span>ફોન/ડિવાઇસમાંથી ફોટો પસંદ કરો (Upload Photo / Camera)</span>
+                </label>
               )}
 
               {/* Controls */}

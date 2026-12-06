@@ -15,13 +15,55 @@ const resilientStorage: StateStorage = {
   },
   setItem: (name: string, value: string): void => {
     try {
+      if (value.length >= 1500000) {
+        try {
+          localStorage.removeItem(BACKUP_STORAGE_KEY);
+        } catch {}
+      }
       localStorage.setItem(name, value);
-      try {
-        localStorage.setItem(BACKUP_STORAGE_KEY, value);
-      } catch {
-        // Ignore if backup quota is full; primary is already saved
+      if (value.length < 1500000) {
+        try {
+          localStorage.setItem(BACKUP_STORAGE_KEY, value);
+        } catch {
+          // Ignore if backup quota is full; primary is already saved
+        }
       }
     } catch (err) {
+      // Primary quota exceeded: strip duplicate/heavy inline base64 blobs and retry
+      try {
+        localStorage.removeItem(BACKUP_STORAGE_KEY);
+        const parsed = JSON.parse(value);
+        if (parsed?.state) {
+          parsed.state.cloudMedia = [];
+          if (Array.isArray(parsed.state.jobs)) {
+            parsed.state.jobs = parsed.state.jobs.slice(0, 40).map((j: any) => ({
+              ...j,
+              paymentScreenshotUrl:
+                typeof j?.paymentScreenshotUrl === 'string' && j.paymentScreenshotUrl.startsWith('data:')
+                  ? ''
+                  : j?.paymentScreenshotUrl
+            }));
+          }
+          if (Array.isArray(parsed.state.workers)) {
+            parsed.state.workers = parsed.state.workers.slice(0, 40).map((w: any) => ({
+              ...w,
+              photoUrl: typeof w?.photoUrl === 'string' && w.photoUrl.startsWith('data:') ? '' : w?.photoUrl,
+              paymentScreenshotUrl:
+                typeof w?.paymentScreenshotUrl === 'string' && w.paymentScreenshotUrl.startsWith('data:')
+                  ? ''
+                  : w?.paymentScreenshotUrl
+            }));
+          }
+          if (Array.isArray(parsed.state.posters)) {
+            parsed.state.posters = parsed.state.posters.slice(0, 40).map((p: any) => ({
+              ...p,
+              photoUrl: typeof p?.photoUrl === 'string' && p.photoUrl.startsWith('data:') ? '' : p?.photoUrl
+            }));
+          }
+          localStorage.setItem(name, JSON.stringify(parsed));
+          return;
+        }
+      } catch {}
       console.warn('[Storage] Primary write quota warning:', err);
     }
   },
@@ -73,6 +115,7 @@ function mergeById<T extends { id: string }>(localItems: T[], remoteItems: T[]):
         ...remote,
         photoUrl: remote.photoUrl || local.photoUrl || '',
         paymentScreenshotUrl: remote.paymentScreenshotUrl || local.paymentScreenshotUrl || '',
+        upiScannerUrl: remote.upiScannerUrl || local.upiScannerUrl,
         voiceDescriptionUrl: remote.voiceDescriptionUrl || local.voiceDescriptionUrl
       });
     } else {
@@ -536,10 +579,11 @@ export const useAppStore = create<AppState>()(
             saveRecordToCloud('workers', nextProfile);
           }
           const existingIdx = state.workers.findIndex((w) => w.id === nextProfile.id);
+          const hasValidName = Boolean(nextProfile.name && nextProfile.name.trim());
           const updatedWorkers =
             existingIdx >= 0
               ? state.workers.map((w, i) => (i === existingIdx ? nextProfile : w))
-              : nextProfile.id !== 'worker-empty'
+              : nextProfile.id !== 'worker-empty' && hasValidName
               ? [nextProfile, ...state.workers]
               : state.workers;
           return { profile: nextProfile, workers: updatedWorkers };
@@ -984,6 +1028,7 @@ export const useAppStore = create<AppState>()(
           workersAssignedCount: 0,
           status: 'upcoming',
           paymentStatus: newJobData.paymentStatus || 'pending_verification',
+          adminApproved: newJobData.adminApproved ?? false,
           paymentScreenshotUrl: newJobData.paymentScreenshotUrl,
           platformPostingFee,
           totalJobCost,
@@ -1045,11 +1090,14 @@ export const useAppStore = create<AppState>()(
       },
 
       cancelJob: (jobId) => {
-        set((state) => ({
-          jobs: state.jobs.map((j) =>
+        set((state) => {
+          const updatedJobs = state.jobs.map((j) =>
             j.id === jobId ? { ...j, status: 'cancelled' as const } : j
-          )
-        }));
+          );
+          const target = updatedJobs.find((j) => j.id === jobId);
+          if (target) saveRecordToCloud('jobs', target);
+          return { jobs: updatedJobs };
+        });
       },
 
       deleteJob: (jobId) => {
@@ -1284,13 +1332,15 @@ export const useAppStore = create<AppState>()(
               rewardAmount,
               enrolledAt: new Date().toISOString()
             };
-            return {
+            const nextAcc = {
               ...acc,
               workersReferred: acc.workersReferred + (role === 'worker' ? 1 : 0),
               contractorsReferred: acc.contractorsReferred + (role === 'job_poster' ? 1 : 0),
               totalEarned: acc.totalEarned + rewardAmount,
               enrollments: [enrollment, ...acc.enrollments]
             };
+            saveRecordToCloud('referrals', nextAcc);
+            return nextAcc;
           });
           return { referralAccounts: updated, pendingReferralCode: null };
         });
@@ -1298,27 +1348,33 @@ export const useAppStore = create<AppState>()(
 
       uploadReferralUpiScanner: (code: string, scannerUrl: string) => {
         const cleanCode = code.trim().toUpperCase();
-        set((state) => ({
-          referralAccounts: state.referralAccounts.map((acc) =>
-            acc.code.toUpperCase() === cleanCode
-              ? {
-                  ...acc,
-                  upiScannerUrl: scannerUrl,
-                  upiScannerUploadedAt: new Date().toISOString(),
-                  payoutStatus: acc.payoutStatus === 'paid' ? 'paid' : 'pending_verification'
-                }
-              : acc
-          )
-        }));
+        set((state) => {
+          const updated = state.referralAccounts.map((acc) => {
+            if (acc.code.toUpperCase() !== cleanCode) return acc;
+            const nextAcc = {
+              ...acc,
+              upiScannerUrl: scannerUrl,
+              upiScannerUploadedAt: new Date().toISOString(),
+              payoutStatus: acc.payoutStatus === 'paid' ? ('paid' as const) : ('pending_verification' as const)
+            };
+            saveRecordToCloud('referrals', nextAcc);
+            return nextAcc;
+          });
+          return { referralAccounts: updated };
+        });
       },
 
       verifyReferralPayout: (code: string, status: 'verified' | 'paid' | 'unverified') => {
         const cleanCode = code.trim().toUpperCase();
-        set((state) => ({
-          referralAccounts: state.referralAccounts.map((acc) =>
-            acc.code.toUpperCase() === cleanCode ? { ...acc, payoutStatus: status } : acc
-          )
-        }));
+        set((state) => {
+          const updated = state.referralAccounts.map((acc) => {
+            if (acc.code.toUpperCase() !== cleanCode) return acc;
+            const nextAcc = { ...acc, payoutStatus: status };
+            saveRecordToCloud('referrals', nextAcc);
+            return nextAcc;
+          });
+          return { referralAccounts: updated };
+        });
       },
 
       enterAdminViaCode: (phone: string) => {
@@ -1462,6 +1518,7 @@ export const useAppStore = create<AppState>()(
 
             return {
               cloudMedia: nextCloudMedia,
+              referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
               jobs: hydrated.jobs,
               posters: hydrated.posters,
               workers: hydrated.workers,
@@ -1502,6 +1559,7 @@ export const useAppStore = create<AppState>()(
             );
             return {
               cloudMedia: nextCloudMedia,
+              referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
               jobs: hydrated.jobs,
               workers: hydrated.workers,
               posters: hydrated.posters,
@@ -1564,7 +1622,7 @@ export const useAppStore = create<AppState>()(
         chatMessages: state.chatMessages.slice(0, 100),
         posters: state.posters.slice(0, 100).map(stripHeavyBlobs),
         disputes: state.disputes,
-        cloudMedia: (state.cloudMedia || []).slice(0, 40).filter((m) => (m.dataUrl || '').length <= 180000),
+        cloudMedia: (state.cloudMedia || []).slice(0, 25).filter((m) => (m.dataUrl || '').length <= 160000),
         referralAccounts: state.referralAccounts,
         pendingReferralCode: state.pendingReferralCode,
         dataDeletionRequests: state.dataDeletionRequests,

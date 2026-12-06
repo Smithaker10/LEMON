@@ -1,7 +1,13 @@
 function loadImageFromSrc(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
+    img.onload = () => {
+      if ((img.naturalWidth || img.width) <= 0 || (img.naturalHeight || img.height) <= 0) {
+        reject(new Error('Image has zero dimensions'));
+        return;
+      }
+      resolve(img);
+    };
     img.onerror = () => reject(new Error('Invalid image data'));
     img.src = src;
   });
@@ -17,9 +23,11 @@ function readBlobAsDataUrl(blob: Blob): Promise<string> {
 }
 
 function renderImageToJpeg(img: HTMLImageElement, maxDimension: number, quality: number): string {
-  const scale = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
-  const w = Math.max(1, Math.round((img.width || 1) * scale));
-  const h = Math.max(1, Math.round((img.height || 1) * scale));
+  const srcW = img.naturalWidth || img.width || 1;
+  const srcH = img.naturalHeight || img.height || 1;
+  const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -33,6 +41,32 @@ function renderImageToJpeg(img: HTMLImageElement, maxDimension: number, quality:
   return canvas.toDataURL('image/jpeg', quality);
 }
 
+function compressLoadedImageUnderLimit(
+  img: HTMLImageElement,
+  maxSize: number,
+  maxChars: number
+): string {
+  const attempts: Array<[number, number]> = [
+    [maxSize, 0.72],
+    [maxSize, 0.58],
+    [Math.round(maxSize * 0.78), 0.55],
+    [Math.round(maxSize * 0.62), 0.48],
+    [420, 0.42],
+    [320, 0.35],
+    [240, 0.30],
+    [180, 0.25],
+  ];
+  let best = '';
+  for (const [dim, quality] of attempts) {
+    const candidate = renderImageToJpeg(img, Math.max(160, dim), quality);
+    best = candidate;
+    if (candidate.length <= maxChars) {
+      return candidate;
+    }
+  }
+  return best;
+}
+
 /**
  * Compresses an existing image data URL until its length stays under maxChars
  * (safe for cloud DynamoDB records and persistent mobile storage).
@@ -42,40 +76,36 @@ export async function compressDataUrlUnderLimit(
   maxSize = 720,
   maxChars = 110000
 ): Promise<string> {
-  if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+  if (!dataUrl || !dataUrl.startsWith('data:')) {
     return dataUrl;
   }
   if (dataUrl.length <= maxChars && dataUrl.startsWith('data:image/jpeg')) {
     return dataUrl;
   }
   const img = await loadImageFromSrc(dataUrl);
-  const attempts: Array<[number, number]> = [
-    [maxSize, 0.72],
-    [maxSize, 0.58],
-    [Math.round(maxSize * 0.78), 0.55],
-    [Math.round(maxSize * 0.62), 0.48],
-    [420, 0.42],
-    [320, 0.35],
-  ];
-  let best = '';
-  for (const [dim, quality] of attempts) {
-    const candidate = renderImageToJpeg(img, Math.max(200, dim), quality);
-    best = candidate;
-    if (candidate.length <= maxChars) {
-      return candidate;
-    }
-  }
-  return best || dataUrl;
+  return compressLoadedImageUnderLimit(img, maxSize, maxChars) || dataUrl;
 }
 
 /**
  * Compresses a File or Blob image into a JPEG data URL guaranteed under maxChars.
+ * Uses Object URL decoding first so screenshots without a MIME type still compress cleanly.
  */
 export async function compressImageUnderLimit(
   fileOrBlob: File | Blob,
   maxSize = 720,
   maxChars = 110000
 ): Promise<string> {
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    const objectUrl = URL.createObjectURL(fileOrBlob);
+    try {
+      const img = await loadImageFromSrc(objectUrl);
+      return compressLoadedImageUnderLimit(img, maxSize, maxChars);
+    } catch {
+      // Fall back to FileReader below
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
   const raw = await readBlobAsDataUrl(fileOrBlob);
   return compressDataUrlUnderLimit(raw, maxSize, maxChars);
 }

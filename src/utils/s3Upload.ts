@@ -60,14 +60,18 @@ export async function uploadMediaToCloud(
   let contentType = 'application/octet-stream';
 
   if (typeof input === 'string') {
-    dataUrl = input.startsWith('data:image/')
+    dataUrl = input.startsWith('data:')
       ? await compressDataUrlUnderLimit(input, maxDim, maxChars)
       : input;
     const match = dataUrl.match(/^data:([^;]+);/);
     if (match?.[1]) contentType = match[1];
   } else {
     contentType = input.type || 'application/octet-stream';
-    if (contentType.startsWith('image/') || folder === 'payment_proofs' || folder === 'activation_proofs' || isProfilePhoto) {
+    const isImageFolder =
+      folder === 'payment_proofs' ||
+      folder === 'activation_proofs' ||
+      isProfilePhoto;
+    if (contentType.startsWith('image/') || isImageFolder) {
       dataUrl = await compressImageUnderLimit(input, maxDim, maxChars);
       contentType = 'image/jpeg';
     } else {

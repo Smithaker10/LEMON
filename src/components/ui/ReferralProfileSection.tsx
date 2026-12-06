@@ -5,6 +5,8 @@ import {
   Clock, QrCode, Users, Briefcase, Sparkles, IndianRupee
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
+import { compressImageUnderLimit } from '../../utils/imageCompress';
+import { uploadMediaToCloud } from '../../utils/s3Upload';
 
 interface ReferralProfileSectionProps {
   ownerName: string;
@@ -26,6 +28,7 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
 
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [isUploadingScanner, setIsUploadingScanner] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const cleanPhone = (ownerPhone || '').replace(/\D/g, '');
@@ -68,17 +71,30 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
     }
   };
 
-  const handleScannerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleScannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !myAccount) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      uploadReferralUpiScanner(myAccount.code, result);
+    setIsUploadingScanner(true);
+    try {
+      const compressed = await compressImageUnderLimit(file, 640, 90000);
+      if (!compressed || !compressed.startsWith('data:image/')) {
+        throw new Error('Invalid screenshot image');
+      }
+      const uploadRes = await uploadMediaToCloud(compressed, 'payment_proofs', {
+        ownerId: myAccount.id,
+        ownerName: myAccount.ownerName,
+        ownerPhone: myAccount.ownerPhone
+      });
+      uploadReferralUpiScanner(myAccount.code, uploadRes.url || compressed);
       showToast('✓ UPI સ્કેનર સ્ક્રીનશોટ અપલોડ થયો! ચકાસણી પછી ૧ મહિનામાં ઉપાડ પ્રોસેસ થશે.', 'success');
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      console.error('[ReferralProfileSection] UPI scanner upload error:', err);
+      showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
+    } finally {
+      setIsUploadingScanner(false);
+    }
   };
 
   return (
@@ -273,24 +289,26 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
             )}
 
             <input
+              id={`referral-upi-scanner-${myAccount.code}`}
               ref={fileInputRef}
               type="file"
               accept="image/*"
               onChange={handleScannerUpload}
-              className="hidden"
+              className="sr-only"
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-primary font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-2xs"
+            <label
+              htmlFor={`referral-upi-scanner-${myAccount.code}`}
+              className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-primary font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-2xs cursor-pointer"
             >
               <Upload className="w-4 h-4 text-primary" />
               <span>
-                {myAccount.upiScannerUrl
+                {isUploadingScanner
+                  ? 'Uploading...'
+                  : myAccount.upiScannerUrl
                   ? 'નવો UPI સ્કેનર સ્ક્રીનશોટ અપલોડ કરો'
                   : 'UPI સ્કેનર સ્ક્રીનશોટ અપલોડ કરો (Upload UPI QR)'}
               </span>
-            </button>
+            </label>
           </div>
         </>
       )}
