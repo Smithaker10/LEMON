@@ -215,8 +215,10 @@ export function isJobOwnedByPoster(
 ): boolean {
   if (!job) return false;
   if (posterProfile?.id && job.posterId === posterProfile.id) return true;
-  const myPhone = (posterProfile?.phone || fallbackPhone || '').replace(/\D/g, '');
-  const jobPhone = (job.posterPhone || '').replace(/\D/g, '');
+  const rawMy = (posterProfile?.phone || fallbackPhone || '').replace(/\D/g, '');
+  const rawJob = (job.posterPhone || '').replace(/\D/g, '');
+  const myPhone = rawMy.length > 10 ? rawMy.slice(-10) : rawMy;
+  const jobPhone = rawJob.length > 10 ? rawJob.slice(-10) : rawJob;
   if (myPhone && jobPhone && myPhone === jobPhone) return true;
   return false;
 }

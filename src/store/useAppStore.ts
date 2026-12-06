@@ -265,7 +265,7 @@ interface AppState {
   addCloudMediaItem: (item: CloudMediaItem) => void;
   syncFromCloud: () => Promise<void>;
   syncPublicFromCloud: () => Promise<void>;
-  restoreFoundProfile: (type: 'worker' | 'job_poster', record: any) => void;
+  restoreFoundProfile: (type: 'worker' | 'job_poster', record: any, partnerRecord?: any) => void;
 
   // Two-Way Ratings
   dismissedRatingJobIds: string[];
@@ -1209,7 +1209,7 @@ export const useAppStore = create<AppState>()(
         const newAccount: ReferralAccount = {
           id: `ref-${Date.now()}`,
           code: newCode,
-          ownerName: ownerName || 'Digital Labour Chowk User',
+          ownerName: ownerName || 'Digital Labour Naka User',
           ownerPhone: cleanPhone || ownerPhone,
           ownerRole,
           source: 'profile_generated',
@@ -1351,19 +1351,32 @@ export const useAppStore = create<AppState>()(
         }));
       },
 
-      restoreFoundProfile: (type, record) => {
+      restoreFoundProfile: (type, record, partnerRecord) => {
         const cleanPhone = normalizeCloudPhone(record.phone);
         if (type === 'worker') {
           const isComplete = Boolean(record.name && record.skills && record.skills.length > 0);
+          const isPartnerPosterComplete = Boolean(partnerRecord?.name && partnerRecord?.companyName);
           set((state) => {
             const idx = state.workers.findIndex((w) => w.id === record.id);
             const nextWorkers = idx >= 0
               ? state.workers.map((w, i) => (i === idx ? record : w))
               : [record, ...state.workers];
+            const nextPosters = partnerRecord?.id
+              ? (state.posters.some((p) => p.id === partnerRecord.id)
+                  ? state.posters.map((p) => (p.id === partnerRecord.id ? partnerRecord : p))
+                  : [partnerRecord, ...state.posters])
+              : state.posters;
             return {
               phone: cleanPhone,
               profile: record,
               workers: nextWorkers,
+              ...(partnerRecord
+                ? {
+                    posterProfile: partnerRecord,
+                    posters: nextPosters,
+                    isPosterOnboarded: isPartnerPosterComplete
+                  }
+                : {}),
               currentPortal: 'worker',
               isAuthenticated: true,
               hasSelectedLanguage: true,
@@ -1374,15 +1387,28 @@ export const useAppStore = create<AppState>()(
           });
         } else {
           const isComplete = Boolean(record.name && record.companyName);
+          const isPartnerWorkerComplete = Boolean(partnerRecord?.name && partnerRecord?.skills?.length > 0);
           set((state) => {
             const idx = state.posters.findIndex((p) => p.id === record.id);
             const nextPosters = idx >= 0
               ? state.posters.map((p, i) => (i === idx ? record : p))
               : [record, ...state.posters];
+            const nextWorkers = partnerRecord?.id
+              ? (state.workers.some((w) => w.id === partnerRecord.id)
+                  ? state.workers.map((w) => (w.id === partnerRecord.id ? partnerRecord : w))
+                  : [partnerRecord, ...state.workers])
+              : state.workers;
             return {
               phone: cleanPhone,
               posterProfile: record,
               posters: nextPosters,
+              ...(partnerRecord
+                ? {
+                    profile: partnerRecord,
+                    workers: nextWorkers,
+                    isOnboarded: isPartnerWorkerComplete
+                  }
+                : {}),
               currentPortal: 'job_poster',
               isAuthenticated: true,
               hasSelectedLanguage: true,

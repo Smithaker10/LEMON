@@ -102,6 +102,27 @@ export async function saveRecordToCloud<T extends { id: string }>(
 /**
  * Fetches records for a collection from DynamoDB via API Gateway (with 8s timeout).
  */
+const LEGACY_SAMPLE_JOB_ID_MAP: Record<string, string> = {
+  'job-101': '10101',
+  'job-102': '10102',
+  'job-103': '10103',
+  'job-104': '10104'
+};
+
+export function normalizeCloudJobId(rawId?: string): string {
+  const id = String(rawId || '').trim();
+  if (!id) return '';
+  if (/^\d{5}$/.test(id)) return id;
+  if (LEGACY_SAMPLE_JOB_ID_MAP[id]) return LEGACY_SAMPLE_JOB_ID_MAP[id];
+  const digits = id.replace(/\D/g, '');
+  if (digits.length >= 5) return digits.slice(-5);
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return String(10000 + (hash % 90000));
+}
+
 export async function fetchCollectionFromCloud<T>(collection: CloudCollection): Promise<T[]> {
   try {
     const res = await fetchWithTimeout(`${CLOUD_API_URL}/${collection}`);
@@ -112,7 +133,11 @@ export async function fetchCollectionFromCloud<T>(collection: CloudCollection): 
     for (const item of rawItems) {
       if (item?.payload?.S) {
         try {
-          parsed.push(JSON.parse(item.payload.S) as T);
+          const obj = JSON.parse(item.payload.S);
+          if (collection === 'jobs' && obj?.id) {
+            obj.id = normalizeCloudJobId(obj.id);
+          }
+          parsed.push(obj as T);
         } catch {
           // Ignore malformed item
         }
@@ -173,6 +198,8 @@ export async function syncJobsAndPostersFromCloud() {
 export async function findExistingUserByPhone(phone: string): Promise<{
   type: 'worker' | 'job_poster';
   record: any;
+  workerRecord?: any;
+  posterRecord?: any;
 } | null> {
   const cleanPhone = normalizeCloudPhone(phone);
   if (!cleanPhone) return null;
@@ -186,33 +213,45 @@ export async function findExistingUserByPhone(phone: string): Promise<{
     const matchedWorker = workers.find(
       (w) => normalizeCloudPhone(w.phone) === cleanPhone && w.name
     );
-    if (matchedWorker) {
-      if (!matchedWorker.photoUrl) {
-        const photoMedia = mediaItems.find(
-          (m) =>
-            m.folder === 'worker_photos' &&
-            ((matchedWorker.id && m.ownerId === matchedWorker.id) ||
-              (m.ownerPhone && normalizeCloudPhone(m.ownerPhone) === cleanPhone))
-        );
-        if (photoMedia?.dataUrl) matchedWorker.photoUrl = photoMedia.dataUrl;
-      }
-      return { type: 'worker', record: matchedWorker };
+    if (matchedWorker && !matchedWorker.photoUrl) {
+      const photoMedia = mediaItems.find(
+        (m) =>
+          m.folder === 'worker_photos' &&
+          ((matchedWorker.id && m.ownerId === matchedWorker.id) ||
+            (m.ownerPhone && normalizeCloudPhone(m.ownerPhone) === cleanPhone))
+      );
+      if (photoMedia?.dataUrl) matchedWorker.photoUrl = photoMedia.dataUrl;
     }
 
     const matchedPoster = posters.find(
       (p) => normalizeCloudPhone(p.phone) === cleanPhone && p.name
     );
+    if (matchedPoster && !matchedPoster.photoUrl) {
+      const photoMedia = mediaItems.find(
+        (m) =>
+          m.folder === 'poster_photos' &&
+          ((matchedPoster.id && m.ownerId === matchedPoster.id) ||
+            (m.ownerPhone && normalizeCloudPhone(m.ownerPhone) === cleanPhone))
+      );
+      if (photoMedia?.dataUrl) matchedPoster.photoUrl = photoMedia.dataUrl;
+    }
+
+    if (matchedWorker) {
+      return {
+        type: 'worker',
+        record: matchedWorker,
+        workerRecord: matchedWorker,
+        posterRecord: matchedPoster
+      };
+    }
+
     if (matchedPoster) {
-      if (!matchedPoster.photoUrl) {
-        const photoMedia = mediaItems.find(
-          (m) =>
-            m.folder === 'poster_photos' &&
-            ((matchedPoster.id && m.ownerId === matchedPoster.id) ||
-              (m.ownerPhone && normalizeCloudPhone(m.ownerPhone) === cleanPhone))
-        );
-        if (photoMedia?.dataUrl) matchedPoster.photoUrl = photoMedia.dataUrl;
-      }
-      return { type: 'job_poster', record: matchedPoster };
+      return {
+        type: 'job_poster',
+        record: matchedPoster,
+        workerRecord: matchedWorker,
+        posterRecord: matchedPoster
+      };
     }
   } catch (err) {
     console.warn('[CloudSync] findExistingUserByPhone failed:', err);

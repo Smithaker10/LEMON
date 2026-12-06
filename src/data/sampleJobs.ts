@@ -81,7 +81,7 @@ export const INITIAL_JOBS: Job[] = [
     instructions: [
       'લેવલ પાઇપ અને ટાઇલ સ્પેસર પોતાની સાથે રાખવા.',
       'કામમાં ફિનિશિંગ ઉત્તમ હોવું જરૂરી છે.',
-      'સાઇટ પહોંચીને Digital Labour Chowk ઍપમાં સેલ્ફી ચેક-ઇન કરવું.'
+      'સાઇટ પહોંચીને Digital Labour Naka ઍપમાં સેલ્ફી ચેક-ઇન કરવું.'
     ],
     mapCoords: {
       lat: 23.0805,

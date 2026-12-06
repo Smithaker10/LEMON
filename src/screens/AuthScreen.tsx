@@ -67,23 +67,26 @@ export const AuthScreen: React.FC = () => {
       const localWorker = workers.find(
         (w) => normalizeCloudPhone(w.phone) === normalizedClean && w.name
       );
-      if (localWorker) {
-        restoreFoundProfile('worker', localWorker);
-        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
-        return;
-      }
       const localPoster = posters.find(
         (p) => normalizeCloudPhone(p.phone) === normalizedClean && p.name
       );
+
+      if (localWorker) {
+        restoreFoundProfile('worker', localWorker, localPoster);
+        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
+        return;
+      }
       if (localPoster) {
-        restoreFoundProfile('job_poster', localPoster);
+        restoreFoundProfile('job_poster', localPoster, localWorker);
         showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
         return;
       }
 
       const cloudMatch = await findExistingUserByPhone(cleanPhone);
       if (cloudMatch) {
-        restoreFoundProfile(cloudMatch.type, cloudMatch.record);
+        const partner =
+          cloudMatch.type === 'worker' ? cloudMatch.posterRecord : cloudMatch.workerRecord;
+        restoreFoundProfile(cloudMatch.type, cloudMatch.record, partner);
         showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
         return;
       }

@@ -258,7 +258,7 @@ export const PosterWorkersScreen: React.FC = () => {
             </div>
 
             <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-900 font-semibold">
-              🔒 શ્રમિકના અંગત ફોન નંબર અને ફોટો Digital Labour Chowk સેફ્ટી પોલિસી હેઠળ સુરક્ષિત રાખવામાં આવે છે.
+              🔒 શ્રમિકના અંગત ફોન નંબર અને ફોટો Digital Labour Naka સેફ્ટી પોલિસી હેઠળ સુરક્ષિત રાખવામાં આવે છે.
             </div>
 
             <Button

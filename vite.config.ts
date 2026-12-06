@@ -16,25 +16,25 @@ export default defineConfig({
         name: 'Digital Labour Naka',
         short_name: 'Digital Labour Naka',
         description: 'Digital Labour Naka for Skilled & Daily Wage Workers',
-        theme_color: '#FFD54A',
+        theme_color: '#FCC902',
         background_color: '#F7F8FA',
         display: 'standalone',
         orientation: 'portrait',
-        scope: '/',
-        start_url: '/',
+        scope: './',
+        start_url: './',
         icons: [
           {
-            src: '/icons/icon-192x192.png',
+            src: './icons/icon-192x192.png',
             sizes: '192x192',
             type: 'image/png'
           },
           {
-            src: '/icons/icon-512x512.png',
+            src: './icons/icon-512x512.png',
             sizes: '512x512',
             type: 'image/png'
           },
           {
-            src: '/icons/icon-512x512.png',
+            src: './icons/icon-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable'
