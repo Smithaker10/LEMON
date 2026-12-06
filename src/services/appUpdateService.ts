@@ -11,8 +11,8 @@ export interface RemoteVersionInfo {
   updatedAt: string;
 }
 
-export const CURRENT_APP_VERSION = '1.7.0';
-export const CURRENT_BUILD_NUMBER = 8;
+export const CURRENT_APP_VERSION = '1.8.0';
+export const CURRENT_BUILD_NUMBER = 9;
 
 // Compare semver or buildNumber: returns true if remote is newer than current
 export const isNewerVersion = (

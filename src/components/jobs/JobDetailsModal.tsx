@@ -77,7 +77,7 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
   const handleApply = async () => {
     const ok = await applyForJob(job.id);
     if (ok) {
-      showToast(t('jobs.applied_success'), 'success');
+      showToast('🎉 અભિનંદન! તમને આ કામ મળી ગયું છે! (Assigned Jobs માં જુઓ)', 'success');
       onClose();
     }
   };

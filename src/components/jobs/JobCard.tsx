@@ -58,7 +58,7 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onOpenDetails }) => {
   const handleApply = async () => {
     const ok = await applyForJob(job.id);
     if (ok) {
-      showToast(t('jobs.applied_success'), 'success');
+      showToast('🎉 અભિનંદન! તમને આ કામ મળી ગયું છે! (Assigned Jobs માં જુઓ)', 'success');
     }
   };
   const posterPhone = getPosterPhoneForJob(job, posters);

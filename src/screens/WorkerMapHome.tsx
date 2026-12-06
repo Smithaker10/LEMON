@@ -8,6 +8,7 @@ import { OpenStreetMap } from '../components/map/OpenStreetMap';
 import { BottomSheet, SheetTabs, SnapPoint } from '../components/ui/BottomSheet';
 import { Button } from '../components/ui/Button';
 import { DateSelectorBar } from '../components/ui/DateSelectorBar';
+import { AvailabilityCalendarModal } from '../components/worker/AvailabilityCalendarModal';
 import { Job, Language } from '../types';
 import { formatDateToIso, generateDateStrip, matchesJobDate } from '../utils/dateUtils';
 import { doesJobMatchWorker, getWorkerBusySummary } from '../utils/jobMatching';
@@ -35,6 +36,7 @@ export const WorkerMapHome: React.FC = () => {
   const [sheetSnap, setSheetSnap] = useState<SnapPoint>('peek');
   const [sheetTab, setSheetTab] = useState('nearby');
   const [langOpen, setLangOpen] = useState(false);
+  const [availabilityModalOpen, setAvailabilityModalOpen] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>([
     profile.locationCoords.lat,
     profile.locationCoords.lng,
@@ -160,12 +162,7 @@ export const WorkerMapHome: React.FC = () => {
       );
       return;
     }
-    toggleAvailability();
-    const next = !isAvailableToday;
-    showToast(
-      next ? t('home.status_available') : t('home.status_unavailable'),
-      next ? 'success' : 'info'
-    );
+    setAvailabilityModalOpen(true);
   };
 
   const listJobs =
@@ -234,10 +231,10 @@ export const WorkerMapHome: React.FC = () => {
           <div className="flex items-start justify-between gap-2">
             <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-soft px-3 py-2 flex items-center gap-2">
               <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0">
-                <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
+                <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
               </div>
               <div>
-                <p className="font-heading text-lg leading-none text-primary">Digital Labour Chowk</p>
+                <p className="font-heading text-lg leading-none text-primary">Digital Labour Naka</p>
                 <p className="text-[10px] font-bold text-secondary truncate max-w-[120px]">
                   {profile.city}
                 </p>
@@ -262,20 +259,20 @@ export const WorkerMapHome: React.FC = () => {
               <button
                 type="button"
                 onClick={handleToggleAvailability}
-                className={`px-3 py-2 rounded-2xl text-[11px] font-black uppercase shadow-soft flex items-center gap-1.5 ${
-                  effectiveAvailable
-                    ? 'bg-primary text-white'
-                    : busySummary.hasLiveToday
-                    ? 'bg-red-600 text-white'
-                    : 'bg-white text-secondary'
+                className={`px-3.5 py-2.5 rounded-2xl text-xs font-black uppercase shadow-md flex items-center gap-1.5 border-2 ${
+                  busySummary.hasLiveToday
+                    ? 'bg-red-600 text-white border-red-700'
+                    : (profile.availableDates && profile.availableDates.length > 0)
+                    ? 'bg-emerald-600 text-white border-emerald-700'
+                    : 'bg-red-500 text-white border-red-600 animate-pulse'
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${effectiveAvailable ? 'bg-accent' : busySummary.hasLiveToday ? 'bg-white animate-pulse' : 'bg-gray-400'}`} />
-                {effectiveAvailable
-                  ? t('map_home.available_pill')
-                  : busySummary.hasLiveToday
-                  ? 'વ્યસ્ત (Live Job)'
-                  : t('map_home.unavailable_pill')}
+                <Calendar className="w-3.5 h-3.5" />
+                <span>
+                  {busySummary.hasLiveToday
+                    ? 'વ્યસ્ત (Live)'
+                    : `ઉપલબ્ધ (${(profile.availableDates || []).length}/4)`}
+                </span>
               </button>
 
               <div className="relative">
@@ -583,6 +580,11 @@ export const WorkerMapHome: React.FC = () => {
           </div>
         </div>
       </BottomSheet>
+
+      <AvailabilityCalendarModal
+        isOpen={availabilityModalOpen}
+        onClose={() => setAvailabilityModalOpen(false)}
+      />
     </div>
   );
 };

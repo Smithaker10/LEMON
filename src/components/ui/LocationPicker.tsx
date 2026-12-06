@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   MapPin, Search, Navigation, Crosshair, Check, X, Loader2
@@ -32,6 +33,32 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [tempCoords, setTempCoords] = useState<{ lat: number; lng: number }>(initialCoords);
+  const [coordsInput, setCoordsInput] = useState('');
+
+  const handleApplyGoogleCoords = () => {
+    const raw = coordsInput.trim();
+    if (!raw) return;
+    // Matches "23.0225, 72.5714" or Google Maps URLs containing @23.0225,72.5714 or q=23.0225,72.5714
+    const match = raw.match(/(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+    if (!match) {
+      alert('માન્ય Google Maps લિંક અથવા Coordinates (દા.ત. 23.0225, 72.5714) દાખલ કરો');
+      return;
+    }
+    const lat = parseFloat(match[1]);
+    const lng = parseFloat(match[2]);
+    if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      alert('અમાન્ય Coordinates');
+      return;
+    }
+    const label = address || `Google Maps (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    setCoords({ lat, lng });
+    setTempCoords({ lat, lng });
+    if (!address) {
+      setAddress(label);
+      setQuery(label);
+    }
+    onLocationSelect(label, { lat, lng });
+  };
 
   const debounceTimer = useRef<NodeJS.Timeout | null>(null);
 
@@ -220,17 +247,35 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
         )}
       </AnimatePresence>
 
+      {/* Direct Google Maps Link / Coordinates Input */}
+      <div className="flex items-center gap-1.5">
+        <input
+          type="text"
+          value={coordsInput}
+          onChange={(e) => setCoordsInput(e.target.value)}
+          placeholder="Google Maps લિંક અથવા 23.0225, 72.5714 પેસ્ટ કરો"
+          className="flex-1 px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-primary outline-none focus:border-primary"
+        />
+        <button
+          type="button"
+          onClick={handleApplyGoogleCoords}
+          className="px-3 py-2 rounded-xl bg-primary text-white text-xs font-bold shrink-0"
+        >
+          Apply Coords
+        </button>
+      </div>
+
       {/* Selected location feedback pill */}
       {address && (
         <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">
           <Check className="w-3 h-3 text-emerald-600 shrink-0" />
-          <span className="truncate">સ્થળ નક્કી થયું: {address}</span>
+          <span className="truncate">સ્થળ નક્કી થયું: {address} ({coords.lat.toFixed(4)}, {coords.lng.toFixed(4)})</span>
         </div>
       )}
 
-      {/* Full-Screen Pin Drop Map Modal */}
-      {isMapModalOpen && (
-        <div className="fixed inset-0 z-[100] flex flex-col bg-white">
+      {/* Full-Screen Pin Drop Map Modal rendered in document.body portal so it's never clipped */}
+      {isMapModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[120] flex flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           {/* Header */}
           <div className="p-4 bg-primary text-white flex items-center justify-between shadow-md">
             <div>
@@ -292,7 +337,8 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
               આ સ્થાન પસંદ કરો (Confirm Pin)
             </Button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

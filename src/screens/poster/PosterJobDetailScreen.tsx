@@ -199,9 +199,14 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
                       )}
                     </div>
                     <div>
-                      <h5 className="text-sm font-bold text-primary">
-                        {worker.name}
-                      </h5>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h5 className="text-sm font-bold text-primary">
+                          {worker.name}
+                        </h5>
+                        <span className="text-[10px] font-black bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded-md">
+                          ⭐ {(matchedWorker?.rating ?? 5.0).toFixed(1)}
+                        </span>
+                      </div>
                       <p className="text-xs text-secondary flex items-center gap-1 mt-0.5">
                         <Phone className="w-3 h-3" /> {worker.phone}
                       </p>

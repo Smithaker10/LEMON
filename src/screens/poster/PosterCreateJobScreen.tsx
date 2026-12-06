@@ -28,26 +28,31 @@ const UNIT_TYPES: { id: RequestedUnitType; icon: any; label: string }[] = [
   { id: 'mixed', icon: Combine, label: 'Any/Mixed' },
 ];
 
-const COMMON_ROLES = [
-  'Majdoor (મજૂર)',
-  'Karigar (કારીગર)',
-  'Mistri (મિસ્ત્રી)',
-  'Helper (હેલ્પર)',
-  'Driver (ડ્રાઇવર)',
-  'Loader (લોડર)',
-  'Cleaner (ક્લીનર)',
-  'Custom (અન્ય / કસ્ટમ)',
+const MAJDOR_ROLES = [
+  'Chantar Majdoor (ચણતર મજૂર)',
+  'Plaster Majdoor (પ્લાસ્ટર મજૂર)',
+  'Saliya Majdoor (સળિયા મજૂર)',
+  'Senting Majdoor (સેન્ટિંગ મજૂર)',
+  'Bharai Majdoor (ભરાઈ મજૂર)',
+  'Casting Majdoor (કાસ્ટિંગ મજૂર)',
+  'RCC Majdoor (આરસીસી મજૂર)',
+  'Colour kaam Majdoor (કલર કામ મજૂર)',
+  'Other Majdoor (અન્ય મજૂર)',
 ];
 
-const KARIGAR_SUBCATEGORIES = [
-  'Tiles Karigar (ટાઇલ્સ)',
-  'Saliya Karigar (સળિયા / Steel)',
-  'Plumber (પ્લમ્બર)',
-  'Electrician (ઇલેક્ટ્રિશિયન)',
-  'Carpenter (સુથાર)',
-  'Painter (પેઇન્ટર)',
-  'Plaster Karigar (પ્લાસ્ટર)',
-  'Custom Karigar (કસ્ટમ)',
+const KARIGAR_ROLES = [
+  'Chantar Karigar (ચણતર કારીગર)',
+  'Plaster Karigar (પ્લાસ્ટર કારીગર)',
+  'Saliya Karigar (સળિયા કારીગર)',
+  'Senting Karigar (સેન્ટિંગ કારીગર)',
+  'Bharai Karigar (ભરાઈ કારીગર)',
+  'Colour kaam Karigar (કલર કામ કારીગર)',
+  'Other Karigar (અન્ય કારીગર)',
+];
+
+const TIME_OPTIONS = [
+  '07:00 AM', '07:30 AM', '08:00 AM', '08:30 AM', '09:00 AM', '09:30 AM', '10:00 AM',
+  '12:00 PM', '01:00 PM', '02:00 PM', '04:00 PM', '05:00 PM', '05:30 PM', '06:00 PM', '06:30 PM', '07:00 PM'
 ];
 
 const UPI_ID = 'koshtiyatharth7777-1@okicici';
@@ -67,14 +72,21 @@ export const PosterCreateJobScreen: React.FC = () => {
   const [unitTypes, setUnitTypes] = useState<RequestedUnitType[]>(['any']);
   const [transportProvided, setTransportProvided] = useState<boolean>(true);
 
-  // Hotel-style date selection for the job
+  // Job Poster can only post for tomorrow or future dates (never today)
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
-  const [targetDate, setTargetDate] = useState<string>(todayIso);
+  const tomorrowIso = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return formatDateToIso(d);
+  }, []);
+  const [targetDate, setTargetDate] = useState<string>(tomorrowIso);
+  const [startTime, setStartTime] = useState<string>('09:00 AM');
+  const [endTime, setEndTime] = useState<string>('05:00 PM');
 
   // ── Step 2: Workers & Roles ────────────────────────────────────────────
   // Each slot = { role, count, dailyWage }
   const [workerSlots, setWorkerSlots] = useState<WorkerRoleSlot[]>([
-    { role: 'Majdoor (મજૂર)', count: 1, dailyWage: 600 },
+    { role: MAJDOR_ROLES[0], count: 1, dailyWage: 600 },
   ]);
 
   const totalWorkers = workerSlots.reduce((sum, s) => sum + s.count, 0);
@@ -83,7 +95,7 @@ export const PosterCreateJobScreen: React.FC = () => {
     ? Math.round(workerSlots.reduce((sum, s) => sum + s.count * s.dailyWage, 0) / totalWorkers)
     : 0;
 
-  const addSlot = () => setWorkerSlots(prev => [...prev, { role: 'Helper (હેલ્પર)', count: 1, dailyWage: 500 }]);
+  const addSlot = () => setWorkerSlots(prev => [...prev, { role: MAJDOR_ROLES[0], count: 1, dailyWage: 500 }]);
   const removeSlot = (i: number) => setWorkerSlots(prev => prev.filter((_, idx) => idx !== i));
   const updateSlot = (i: number, update: Partial<WorkerRoleSlot>) =>
     setWorkerSlots(prev => prev.map((s, idx) => idx === i ? { ...s, ...update } : s));
@@ -201,6 +213,10 @@ export const PosterCreateJobScreen: React.FC = () => {
       showToast('Job નું નામ ભૂલ્યા?', 'error');
       return;
     }
+    if (targetDate <= todayIso) {
+      showToast('આજના દિવસની જોબ પોસ્ટ કરી શકાતી નથી — આવતીકાલ કે આગળની તારીખ પસંદ કરો.', 'error');
+      return;
+    }
 
     const invitedAssignments = notifyPreviousWorkers
       ? previousWorkersList
@@ -240,6 +256,7 @@ export const PosterCreateJobScreen: React.FC = () => {
       },
       targetDate: targetDate,
       date: formatFriendlyDate(targetDate),
+      time: `${startTime} - ${endTime}`,
     });
 
     showToast(
@@ -254,7 +271,7 @@ export const PosterCreateJobScreen: React.FC = () => {
   const TOTAL_STEPS = 5;
 
   return (
-    <div className="absolute inset-0 bg-gray-50 z-40 overflow-y-auto pb-28">
+    <div className="bg-gray-50 min-h-screen pb-44">
       {/* Header */}
       <div className="bg-white px-4 py-3 flex items-center gap-3 border-b border-gray-100 sticky top-0 z-10">
         <button onClick={handleBack} className="w-10 h-10 rounded-2xl bg-gray-100 flex items-center justify-center">
@@ -299,7 +316,44 @@ export const PosterCreateJobScreen: React.FC = () => {
                       onSelectDate={setTargetDate}
                       showAllOption={false}
                       compact={true}
+                      minOffsetDays={1}
                     />
+                  </div>
+                  <p className="text-[11px] text-amber-800 font-semibold mt-1">
+                    નોંધ: માત્ર આવતીકાલ કે આગળના દિવસની જોબ પોસ્ટ કરી શકાય છે (આજની જોબ પોસ્ટ થશે નહીં).
+                  </p>
+                </div>
+
+                {/* Work Time Picker */}
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5 block">
+                    ⏰ કામનો સમય (Work Timing) *
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <span className="text-[10px] font-bold text-gray-500 block mb-1">શરૂ સમય (Start)</span>
+                      <select
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-xs font-bold text-primary outline-none focus:border-primary"
+                      >
+                        {TIME_OPTIONS.map((tm) => (
+                          <option key={`start-${tm}`} value={tm}>{tm}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-gray-500 block mb-1">પૂર્ણ સમય (End)</span>
+                      <select
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-xs font-bold text-primary outline-none focus:border-primary"
+                      >
+                        {TIME_OPTIONS.map((tm) => (
+                          <option key={`end-${tm}`} value={tm}>{tm}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -408,84 +462,88 @@ export const PosterCreateJobScreen: React.FC = () => {
                         )}
                       </div>
 
-                      {/* Role selector + Karigar sub-menu + Custom input */}
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold text-gray-400 block">Role / Skill</label>
-                        <select
-                          value={
-                            COMMON_ROLES.includes(slot.role)
-                              ? slot.role
-                              : KARIGAR_SUBCATEGORIES.includes(slot.role) || slot.role.startsWith('Karigar:')
-                              ? 'Karigar (કારીગર)'
-                              : 'Custom (અન્ય / કસ્ટમ)'
-                          }
-                          onChange={e => {
-                            const val = e.target.value;
-                            if (val === 'Karigar (કારીગર)') {
-                              updateSlot(i, { role: 'Tiles Karigar (ટાઇલ્સ)' });
-                            } else if (val === 'Custom (અન્ય / કસ્ટમ)') {
-                              updateSlot(i, { role: 'Custom:' });
-                            } else {
-                              updateSlot(i, { role: val });
-                            }
-                          }}
-                          className="w-full px-3 py-2.5 rounded-xl bg-white border-2 border-gray-200 focus:border-primary font-semibold text-primary outline-none text-sm"
-                        >
-                          {COMMON_ROLES.map(r => <option key={r}>{r}</option>)}
-                        </select>
+                      {/* Exact Majdoor vs Karigar Two-Step Role Selector */}
+                      <div className="space-y-2.5">
+                        <label className="text-xs font-semibold text-gray-500 block">
+                          વર્ગ પસંદ કરો (Worker Type) *
+                        </label>
+                        {(() => {
+                          const isKarigar =
+                            KARIGAR_ROLES.includes(slot.role) ||
+                            slot.role.toLowerCase().includes('karigar') ||
+                            slot.role.startsWith('Karigar:');
+                          const activeList = isKarigar ? KARIGAR_ROLES : MAJDOR_ROLES;
+                          return (
+                            <>
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => updateSlot(i, { role: MAJDOR_ROLES[0] })}
+                                  className={`py-2.5 px-3 rounded-xl border-2 text-xs font-black transition-all ${
+                                    !isKarigar
+                                      ? 'bg-primary text-accent border-primary'
+                                      : 'bg-white text-gray-700 border-gray-200'
+                                  }`}
+                                >
+                                  મજૂર (Majdoor)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => updateSlot(i, { role: KARIGAR_ROLES[0] })}
+                                  className={`py-2.5 px-3 rounded-xl border-2 text-xs font-black transition-all ${
+                                    isKarigar
+                                      ? 'bg-primary text-accent border-primary'
+                                      : 'bg-white text-gray-700 border-gray-200'
+                                  }`}
+                                >
+                                  કારીગર (Kaarigar)
+                                </button>
+                              </div>
 
-                        {/* Karigar Sub-categories menu (Tiles, Saliya, etc.) */}
-                        {(KARIGAR_SUBCATEGORIES.includes(slot.role) || slot.role.startsWith('Karigar:')) && (
-                          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-2">
-                            <span className="text-[11px] font-bold text-amber-900 block">
-                              કારીગર પ્રકાર પસંદ કરો (Karigar Category):
-                            </span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {KARIGAR_SUBCATEGORIES.map(sub => {
-                                const isCustomSub = sub.startsWith('Custom Karigar');
-                                const isSelected = isCustomSub
-                                  ? slot.role.startsWith('Karigar:')
-                                  : slot.role === sub;
-                                return (
-                                  <button
-                                    key={sub}
-                                    type="button"
-                                    onClick={() => updateSlot(i, { role: isCustomSub ? 'Karigar: ' : sub })}
-                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
-                                      isSelected
-                                        ? 'bg-primary text-white border-primary'
-                                        : 'bg-white text-gray-700 border-gray-200 hover:border-primary'
-                                    }`}
-                                  >
-                                    {sub}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            {slot.role.startsWith('Karigar:') && (
-                              <input
-                                type="text"
-                                value={slot.role.replace(/^Karigar:\s*/, '')}
-                                onChange={e => updateSlot(i, { role: `Karigar: ${e.target.value}` })}
-                                placeholder="તમારી કારીગર કેટેગરી લખો (દા.ત. POP, Marble)..."
-                                className="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold text-primary outline-none"
-                              />
-                            )}
-                          </div>
-                        )}
-
-                        {/* Top-level Custom Category input */}
-                        {!COMMON_ROLES.includes(slot.role) &&
-                          !KARIGAR_SUBCATEGORIES.includes(slot.role) &&
-                          !slot.role.startsWith('Karigar:') && (
-                          <input
-                            type="text"
-                            value={slot.role.replace(/^Custom:\s*/, '')}
-                            onChange={e => updateSlot(i, { role: `Custom: ${e.target.value}` })}
-                            placeholder="તમારી કસ્ટમ કેટેગરી લખો (Type custom role)..."
-                            className="w-full px-3 py-2 rounded-xl bg-white border-2 border-primary/40 text-xs font-bold text-primary outline-none"
-                          />
-                        )}
+                              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-2">
+                                <span className="text-[11px] font-bold text-amber-900 block">
+                                  {isKarigar ? 'કારીગર કેટેગરી પસંદ કરો:' : 'મજૂર કેટેગરી પસંદ કરો:'}
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {activeList.map((sub) => {
+                                    const isOther = sub.startsWith('Other');
+                                    const prefix = isKarigar ? 'Karigar: ' : 'Majdoor: ';
+                                    const isSelected = isOther
+                                      ? slot.role.startsWith(prefix)
+                                      : slot.role === sub;
+                                    return (
+                                      <button
+                                        key={sub}
+                                        type="button"
+                                        onClick={() => updateSlot(i, { role: isOther ? prefix : sub })}
+                                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
+                                          isSelected
+                                            ? 'bg-primary text-white border-primary'
+                                            : 'bg-white text-gray-700 border-gray-200 hover:border-primary'
+                                        }`}
+                                      >
+                                        {sub}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                {(slot.role.startsWith('Karigar: ') || slot.role.startsWith('Majdoor: ')) && (
+                                  <input
+                                    type="text"
+                                    value={slot.role.replace(/^(Karigar|Majdoor):\s*/, '')}
+                                    onChange={(e) =>
+                                      updateSlot(i, {
+                                        role: `${isKarigar ? 'Karigar: ' : 'Majdoor: '}${e.target.value}`
+                                      })
+                                    }
+                                    placeholder="અન્ય કેટેગરી લખો..."
+                                    className="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold text-primary outline-none"
+                                  />
+                                )}
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
 
                       {/* Count + Wage row */}
@@ -763,16 +821,7 @@ export const PosterCreateJobScreen: React.FC = () => {
                   ₹{platformPostingFee} ભર્યા પછી screenshot અપલોડ કરો 👇
                 </p>
 
-                {/* Screenshot upload (Android WebView compatible label + sr-only input) */}
-                <input
-                  id="payment-screenshot-upload"
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleScreenshotSelect}
-                  className="sr-only"
-                />
-
+                {/* Screenshot upload (Direct touch overlay input for 100% Android WebView compatibility) */}
                 {paymentScreenshotUrl ? (
                   <div className="space-y-3">
                     <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-emerald-50/30 p-2">
@@ -781,26 +830,34 @@ export const PosterCreateJobScreen: React.FC = () => {
                         <CheckCircle2 className="w-3.5 h-3.5" /> Uploaded ✓
                       </div>
                     </div>
-                    <label
-                      htmlFor="payment-screenshot-upload"
-                      className="w-full py-2.5 px-4 rounded-2xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer"
-                    >
-                      {isUploadingScreenshot ? 'Uploading...' : 'Screenshot બદલો (Change)'}
-                    </label>
+                    <div className="relative w-full py-2.5 px-4 rounded-2xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer overflow-hidden">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleScreenshotSelect}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                      />
+                      <span>{isUploadingScreenshot ? 'Uploading...' : 'Screenshot બદલો (Change)'}</span>
+                    </div>
                   </div>
                 ) : (
-                  <label
-                    htmlFor="payment-screenshot-upload"
-                    className="w-full border-2 border-dashed border-gray-300 hover:border-primary p-6 rounded-2xl flex flex-col items-center gap-2 transition-all bg-gray-50/50 hover:bg-yellow-50/30 group cursor-pointer"
-                  >
+                  <div className="relative w-full border-2 border-dashed border-gray-300 hover:border-primary p-6 rounded-2xl flex flex-col items-center gap-2 transition-all bg-gray-50/50 hover:bg-yellow-50/30 group cursor-pointer overflow-hidden">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleScreenshotSelect}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                    />
                     <div className="w-12 h-12 rounded-full bg-yellow-100 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Upload className="w-6 h-6" />
                     </div>
                     <span className="font-bold text-sm text-primary">
                       {isUploadingScreenshot ? 'Uploading...' : 'Payment Screenshot અપલોડ કરો'}
                     </span>
-                    <span className="text-[11px] text-gray-400">PNG, JPG (Max 10MB)</span>
-                  </label>
+                    <span className="text-[11px] text-gray-400">Tap here to choose PNG / JPG</span>
+                  </div>
                 )}
 
                 {/* Notice */}
@@ -817,8 +874,8 @@ export const PosterCreateJobScreen: React.FC = () => {
         </AnimatePresence>
       </div>
 
-      {/* Bottom Action */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md p-4 border-t border-gray-100 z-30">
+      {/* Bottom Action (positioned above PosterLayout's 64px bottom tab bar) */}
+      <div className="fixed bottom-16 left-0 right-0 bg-white/95 backdrop-blur-md p-3.5 border-t border-gray-200 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
         <div className="max-w-md mx-auto flex gap-3">
           {step < 5 ? (
             <Button

@@ -553,28 +553,29 @@ export const useAppStore = create<AppState>()(
           return false;
         }
 
-        // 4. Auto-assign as 'applied' (pending worker Accept — do NOT count as accepted until worker clicks Accept)
+        // 4. Instant assignment (no poster verification needed — worker gets the job immediately)
         const newAssignment: JobAssignment = {
           workerId: currentWorker.id,
           workerName: currentWorker.name,
           skills: currentWorker.skills,
           phone: currentWorker.phone,
           photoUrl: currentWorker.photoUrl,
-          status: 'applied',
+          status: 'accepted',
           appliedAt: 'હમણાં જ (Just now)'
         };
 
         const acceptedCount = targetJob.assignedWorkers.filter((w) =>
           ['accepted', 'checked_in'].includes(w.status)
-        ).length;
+        ).length + 1;
 
         const updatedJob: Job = {
           ...targetJob,
+          status: acceptedCount >= (targetJob.workersRequired || 1) ? ('accepted' as const) : targetJob.status,
           workersAssignedCount: acceptedCount,
           assignedWorkers: [...targetJob.assignedWorkers, newAssignment],
           timeline: [
             ...targetJob.timeline,
-            { timestamp: 'હમણાં જ', event: `${currentWorker.name} ને કામ ફાળવવામાં આવ્યું (Accept બાકી)` }
+            { timestamp: 'હમણાં જ', event: `${currentWorker.name} ને કામ મળી ગયું (Assigned)` }
           ]
         };
 

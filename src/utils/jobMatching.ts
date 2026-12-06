@@ -64,24 +64,34 @@ export function doesJobMatchWorker(job: Job, worker: WorkerProfile): boolean {
   return job.workerRoles.some((slot) => {
     const slotText = slot.role || '';
     const slotTrades = extractSpecificTrades(slotText);
+    const slotNeedsMajur = hasAnyToken(slotText, GENERIC_MAJUR_TOKENS);
+    const slotNeedsKarigar = hasAnyToken(slotText, GENERIC_KARIGAR_TOKENS);
 
-    // Specific trade slot (e.g. "Saliya Majdoor", "Tiles Karigar")
+    // Strict workerType check: Saliya Majdoor !== Saliya Karigar
+    if (slotNeedsMajur && !slotNeedsKarigar && worker.workerType === 'kaarigar') {
+      return false;
+    }
+    if (slotNeedsKarigar && !slotNeedsMajur && worker.workerType === 'majur') {
+      return false;
+    }
+
+    // Specific trade slot (e.g. "Saliya Majdoor", "Saliya Karigar")
     if (slotTrades.length > 0) {
       return slotTrades.some((st) => workerTrades.includes(st));
     }
 
     // Generic Majdoor / Helper slot
-    if (hasAnyToken(slotText, GENERIC_MAJUR_TOKENS)) {
+    if (slotNeedsMajur) {
       return worker.workerType === 'majur' || hasAnyToken(workerSkillText, GENERIC_MAJUR_TOKENS) || workerTrades.length === 0;
     }
 
     // Generic Karigar / Mistri slot
-    if (hasAnyToken(slotText, GENERIC_KARIGAR_TOKENS)) {
+    if (slotNeedsKarigar) {
       return worker.workerType === 'kaarigar' || hasAnyToken(workerSkillText, GENERIC_KARIGAR_TOKENS);
     }
 
     // Fallback substring match for custom roles
-    const cleanSlot = slotText.replace(/^(Custom|Karigar):\s*/i, '').trim().toLowerCase();
+    const cleanSlot = slotText.replace(/^(Custom|Karigar|Majdoor):\s*/i, '').trim().toLowerCase();
     if (!cleanSlot) return true;
     return workerSkillText.toLowerCase().includes(cleanSlot);
   });

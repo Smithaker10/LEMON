@@ -24,10 +24,10 @@ const MAJUR_CATEGORY_KEYS = [
 const KAARIGAR_CATEGORY_KEYS = [
   { id: 'chantar', key: 'worker_categories.kaarigar_chantar', fallback: 'Chantar' },
   { id: 'plaster', key: 'worker_categories.kaarigar_plaster', fallback: 'Plaster' },
-  { id: 'rcc', key: 'worker_categories.kaarigar_rcc', fallback: 'RCC' },
   { id: 'saliya', key: 'worker_categories.kaarigar_saliya', fallback: 'Saliya' },
   { id: 'senting', key: 'worker_categories.kaarigar_senting', fallback: 'Senting' },
-  { id: 'color', key: 'worker_categories.kaarigar_color', fallback: 'Color' },
+  { id: 'bharai', key: 'worker_categories.kaarigar_bharai', fallback: 'Bharai' },
+  { id: 'color', key: 'worker_categories.kaarigar_color', fallback: 'Colour kaam' },
   { id: 'OTHER_KARIGAR', key: 'worker_categories.kaarigar_other', fallback: 'Other (Karigar)' }
 ];
 

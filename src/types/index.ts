@@ -56,6 +56,7 @@ export interface WorkerProfile {
   workerType?: 'majur' | 'kaarigar';
   experience: ExperienceLevel;
   availability: AvailabilitySlot[];
+  availableDates?: string[]; // 4-day advance availability ISO dates (YYYY-MM-DD)
   dailyWage: number;
   
   // Group / Family / Friends details

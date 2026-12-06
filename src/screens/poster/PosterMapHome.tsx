@@ -130,11 +130,11 @@ export const PosterMapHome: React.FC = () => {
               onClick={openMenu}
               className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-soft px-3 py-2 flex items-center gap-2"
             >
-              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
-                <span className="text-lg">🍋</span>
+              <div className="w-9 h-9 rounded-xl overflow-hidden shadow-2xs shrink-0">
+                <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
               </div>
               <div className="text-left">
-                <p className="font-heading text-lg leading-none text-primary">Digital Labour Chowk</p>
+                <p className="font-heading text-lg leading-none text-primary">Digital Labour Naka</p>
                 <p className="text-[10px] font-bold text-secondary truncate max-w-[140px]">
                   {posterProfile.companyName || 'Job Poster'}
                 </p>
