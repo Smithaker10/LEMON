@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   X, MapPin, Calendar, Clock, Navigation, 
   Check, AlertCircle, FileText, CheckCircle2, ShieldAlert, Camera,
-  Car, Footprints, Volume2, Play, Pause, MessageSquare, AlertOctagon
+  Car, Footprints, Volume2, Play, Pause, MessageSquare, AlertOctagon, Phone
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Job } from '../../types';
@@ -13,6 +13,7 @@ import { OpenStreetMap } from '../map/OpenStreetMap';
 import { useAppStore } from '../../store/useAppStore';
 import { DisputeModal } from './DisputeModal';
 import { GroupChatModal } from './GroupChatModal';
+import { getPosterPhoneForJob } from '../../utils/jobMatching';
 
 interface JobDetailsModalProps {
   job: Job | null;
@@ -21,7 +22,8 @@ interface JobDetailsModalProps {
 
 export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }) => {
   const { t } = useTranslation();
-  const { acceptJob, declineJob, completeJob, applyForJob, setCheckInModalJob, showToast, profile } = useAppStore();
+  const { acceptJob, declineJob, completeJob, applyForJob, setCheckInModalJob, showToast, profile, posters } = useAppStore();
+  const posterPhone = job ? getPosterPhoneForJob(job, posters) : undefined;
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
@@ -373,8 +375,17 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
                     {t('jobs.accept')}
                   </Button>
                 </div>
-              ) : job.status === 'accepted' ? (
+              ) : (job.status === 'accepted' || myAssignment?.status === 'accepted' || myAssignment?.status === 'checked_in') ? (
                 <div className="flex flex-col gap-2">
+                  {posterPhone && (
+                    <a
+                      href={`tel:${posterPhone}`}
+                      className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-bold"
+                    >
+                      <Phone className="w-4 h-4 text-blue-700" />
+                      <span>કોન્ટ્રાક્ટર ફોન નંબર: {posterPhone}</span>
+                    </a>
+                  )}
                   {!isCheckedIn ? (
                     <Button
                       variant="accent"
@@ -385,7 +396,7 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
                       }}
                       leftIcon={<Camera className="w-6 h-6" />}
                     >
-                      {t('jobs.check_in')}
+                      Check In
                     </Button>
                   ) : (
                     <Button

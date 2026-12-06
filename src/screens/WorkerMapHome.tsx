@@ -9,7 +9,8 @@ import { BottomSheet, SheetTabs, SnapPoint } from '../components/ui/BottomSheet'
 import { Button } from '../components/ui/Button';
 import { DateSelectorBar } from '../components/ui/DateSelectorBar';
 import { Job, Language } from '../types';
-import { formatDateToIso, matchesJobDate } from '../utils/dateUtils';
+import { formatDateToIso, generateDateStrip, matchesJobDate } from '../utils/dateUtils';
+import { doesJobMatchWorker } from '../utils/jobMatching';
 
 export const WorkerMapHome: React.FC = () => {
   const { t } = useTranslation();
@@ -48,26 +49,47 @@ export const WorkerMapHome: React.FC = () => {
     { code: 'en', label: 'EN' },
   ];
 
-  // Filter jobs by selected date
+  // Filter jobs by selected date, skill match, and active status (synced with JobsScreen)
   const dateFilteredJobs = useMemo(() => {
-    return jobs.filter((job) => matchesJobDate(job, selectedDate));
-  }, [jobs, selectedDate]);
+    return jobs.filter((job) => {
+      const isMine = job.assignedWorkers.some(
+        (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+      );
+      if (job.status === 'completed' || job.status === 'cancelled') {
+        return false;
+      }
+      if (!isMine) {
+        const filledCount = job.assignedWorkers.filter((w) =>
+          ['applied', 'accepted', 'checked_in'].includes(w.status)
+        ).length;
+        if (filledCount >= (job.workersRequired || 1)) return false;
+        if (!doesJobMatchWorker(job, profile)) return false;
+      }
+      return matchesJobDate(job, selectedDate);
+    });
+  }, [jobs, selectedDate, profile]);
 
-  // Count jobs per date for badges
+  // Count jobs per date for badges (using exact same matching logic)
   const jobCountByDate = useMemo(() => {
     const counts: Record<string, number> = {};
-    jobs.forEach((job) => {
-      if (job.targetDate) {
-        counts[job.targetDate] = (counts[job.targetDate] || 0) + 1;
-      } else {
-        const dLower = (job.date || '').toLowerCase();
-        if (dLower.includes('આજે') || dLower.includes('today')) {
-          counts[todayIso] = (counts[todayIso] || 0) + 1;
-        }
-      }
+    const strip = generateDateStrip(14, language);
+    const eligibleJobs = jobs.filter((job) => {
+      if (job.status === 'completed' || job.status === 'cancelled') return false;
+      const isMine = job.assignedWorkers.some(
+        (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+      );
+      if (isMine) return true;
+      const filledCount = job.assignedWorkers.filter((w) =>
+        ['applied', 'accepted', 'checked_in'].includes(w.status)
+      ).length;
+      return filledCount < (job.workersRequired || 1) && doesJobMatchWorker(job, profile);
+    });
+
+    strip.forEach((d) => {
+      counts[d.dateStr] = eligibleJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
     });
     return counts;
-  }, [jobs, todayIso]);
+  }, [jobs, language, profile]);
 
   const wages = dateFilteredJobs.map((j) => j.dailyWage);
   const minWage = wages.length ? Math.min(...wages) : 0;

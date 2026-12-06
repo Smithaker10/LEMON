@@ -41,6 +41,7 @@ import { SAMPLE_WORKERS } from '../data/sampleWorkers';
 import { SAMPLE_POSTERS } from '../data/samplePosters';
 import i18n from '../i18n';
 import { saveRecordToCloud, syncAllFromCloud, syncJobsAndPostersFromCloud, fetchCollectionFromCloud } from '../services/cloudSync';
+import { doesJobMatchWorker, hasJobTimeConflict } from '../utils/jobMatching';
 
 function stripHeavyBlobs<T extends Record<string, any>>(item: T): T {
   const copy: any = { ...item };
@@ -464,7 +465,7 @@ export const useAppStore = create<AppState>()(
         set({ isAvailableToday: available });
       },
 
-      // Worker applies to a nearby job (with cloud congestion control)
+      // Worker applies to a nearby job (auto-assigns if matching skill, no time conflict, and vacancy exists)
       applyForJob: async (jobId: string): Promise<boolean> => {
         const state = get();
         const currentWorker = state.profile;
@@ -479,15 +480,39 @@ export const useAppStore = create<AppState>()(
         const targetJob = latestRemoteJob || get().jobs.find((j) => j.id === jobId);
         if (!targetJob) return false;
 
-        const alreadyApplied = targetJob.assignedWorkers.some((w) => w.workerId === currentWorker.id);
+        const alreadyApplied = targetJob.assignedWorkers.some(
+          (w) => w.workerId === currentWorker.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+        );
         if (alreadyApplied) return true;
 
+        // 1. Prevent applying if worker already has an active/assigned job overlapping in date & time
+        const conflictingJob = get().jobs.find(
+          (j) =>
+            j.id !== jobId &&
+            j.status !== 'completed' &&
+            j.status !== 'cancelled' &&
+            j.assignedWorkers.some(
+              (w) => w.workerId === currentWorker.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+            ) &&
+            hasJobTimeConflict(j, targetJob)
+        );
+        if (conflictingJob) {
+          get().showToast('આ સમય માટે તમારું એક કામ પહેલેથી ચાલુ/ફાળવેલ છે! (Active job conflict)', 'error');
+          return false;
+        }
+
+        // 2. Enforce skill/role match
+        if (!doesJobMatchWorker(targetJob, currentWorker)) {
+          get().showToast('આ કામ તમારી કેટેગરી/સ્કિલ મુજબ નથી.', 'error');
+          return false;
+        }
+
+        // 3. Enforce vacancy
         const filledCount = targetJob.assignedWorkers.filter((w) =>
           ['applied', 'accepted', 'checked_in'].includes(w.status)
         ).length;
 
         if (filledCount >= (targetJob.workersRequired || 1)) {
-          // Update local copy with full cloud state and reject
           set((s) => ({
             jobs: s.jobs.map((j) => (j.id === jobId ? targetJob : j))
           }));
@@ -495,11 +520,14 @@ export const useAppStore = create<AppState>()(
           return false;
         }
 
+        // 4. Auto-assign immediately (FCFS, no manual contractor review)
         const newAssignment: JobAssignment = {
           workerId: currentWorker.id,
           workerName: currentWorker.name,
           skills: currentWorker.skills,
-          status: 'applied',
+          phone: currentWorker.phone,
+          photoUrl: currentWorker.photoUrl,
+          status: 'accepted',
           appliedAt: 'હમણાં જ (Just now)'
         };
 
@@ -509,7 +537,7 @@ export const useAppStore = create<AppState>()(
           assignedWorkers: [...targetJob.assignedWorkers, newAssignment],
           timeline: [
             ...targetJob.timeline,
-            { timestamp: 'હમણાં જ', event: `${currentWorker.name} દ્વારા અરજી કરવામાં આવી` }
+            { timestamp: 'હમણાં જ', event: `${currentWorker.name} ને કામ ફાળવવામાં આવ્યું (Auto-Assigned)` }
           ]
         };
 
@@ -517,9 +545,9 @@ export const useAppStore = create<AppState>()(
 
         const newNotif: NotificationItem = {
           id: `notif-${Date.now()}`,
-          type: 'worker_applied',
-          titleKey: 'notifications.worker_applied_title',
-          messageKey: 'notifications.worker_applied_msg',
+          type: 'job_accepted',
+          titleKey: 'notifications.job_accepted_title',
+          messageKey: 'notifications.job_accepted_msg',
           timeAgoKey: 'હમણાં જ',
           date: targetJob.date || 'આજે',
           read: false,
@@ -1182,11 +1210,36 @@ export const useAppStore = create<AppState>()(
 
       syncPublicFromCloud: async () => {
         try {
-          const remote = await syncJobsAndPostersFromCloud();
-          set((state) => ({
-            jobs: mergeById(state.jobs, remote.jobs),
-            posters: mergeById(state.posters, remote.posters)
-          }));
+          const currentPortal = get().currentPortal;
+          const [remote, remoteWorkers] = await Promise.all([
+            syncJobsAndPostersFromCloud(),
+            currentPortal === 'job_poster'
+              ? fetchCollectionFromCloud<WorkerProfile>('workers')
+              : Promise.resolve([])
+          ]);
+
+          set((state) => {
+            const nextJobs = mergeById(state.jobs, remote.jobs);
+            const nextPosters = mergeById(state.posters, remote.posters);
+            const nextWorkers =
+              remoteWorkers.length > 0 ? mergeById(state.workers, remoteWorkers) : state.workers;
+
+            // Keep logged-in poster/worker rating & info synced with cloud
+            const matchedPoster = nextPosters.find((p) => p.id === state.posterProfile.id);
+            const matchedWorker = nextWorkers.find((w) => w.id === state.profile.id);
+
+            return {
+              jobs: nextJobs,
+              posters: nextPosters,
+              workers: nextWorkers,
+              posterProfile: matchedPoster
+                ? { ...state.posterProfile, rating: matchedPoster.rating, ratingCount: matchedPoster.ratingCount }
+                : state.posterProfile,
+              profile: matchedWorker
+                ? { ...state.profile, rating: matchedWorker.rating, ratingCount: matchedWorker.ratingCount }
+                : state.profile
+            };
+          });
         } catch (err) {
           console.warn('[CloudSync] syncPublicFromCloud error:', err);
         }

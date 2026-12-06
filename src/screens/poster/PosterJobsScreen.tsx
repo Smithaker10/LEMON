@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Briefcase, Calendar, Clock, MapPin, Users, Copy, 
-  Trash2, XCircle, Eye, AlertCircle, CheckCircle2, ChevronRight, QrCode 
+  Trash2, XCircle, Eye, AlertCircle, CheckCircle2, ChevronRight, QrCode, MessageSquare 
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
@@ -11,6 +11,7 @@ import { Dialog } from '../../components/ui/Dialog';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
 import { formatDateToIso, matchesJobDate } from '../../utils/dateUtils';
 import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
+import { GroupChatModal } from '../../components/jobs/GroupChatModal';
 
 interface PosterJobsScreenProps {
   onViewJobDetail: (job: Job) => void;
@@ -25,6 +26,7 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
   const [selectedJobForDelete, setSelectedJobForDelete] = useState<Job | null>(null);
   const [selectedJobForCancel, setSelectedJobForCancel] = useState<Job | null>(null);
   const [selectedJobForQr, setSelectedJobForQr] = useState<Job | null>(null);
+  const [selectedJobForChat, setSelectedJobForChat] = useState<Job | null>(null);
 
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
 
@@ -285,14 +287,27 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {job.attendanceQrCode && (
+                      <span className="px-2.5 py-1 rounded-xl bg-gray-900 text-accent font-mono text-xs font-black tracking-widest">
+                        Code: {job.attendanceQrCode}
+                      </span>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="md"
+                      onClick={() => setSelectedJobForChat(job)}
+                      leftIcon={<MessageSquare className="w-3.5 h-3.5 text-primary" />}
+                    >
+                      ચેટ
+                    </Button>
                     <Button
                       variant="outline"
                       size="md"
                       onClick={() => setSelectedJobForQr(job)}
                       leftIcon={<QrCode className="w-3.5 h-3.5 text-primary" />}
                     >
-                      હાજરી QR
+                      હાજરી કોડ
                     </Button>
                     <Button
                       variant="primary"
@@ -369,6 +384,13 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
         job={selectedJobForQr}
         isOpen={Boolean(selectedJobForQr)}
         onClose={() => setSelectedJobForQr(null)}
+      />
+
+      {/* Group Chat Modal */}
+      <GroupChatModal
+        job={selectedJobForChat}
+        isOpen={Boolean(selectedJobForChat)}
+        onClose={() => setSelectedJobForChat(null)}
       />
     </div>
   );

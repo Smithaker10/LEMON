@@ -77,24 +77,38 @@ export function matchesJobDate(job: { date: string; targetDate?: string }, selec
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowIso = formatDateToIso(tomorrow);
 
-  // If job has targetDate set, compare directly
+  // Normalize targetDate if present (supports 'YYYY-MM-DD' or ISO timestamps)
   if (job.targetDate) {
-    return job.targetDate === selectedDateIso;
+    const normalizedTarget = String(job.targetDate).trim().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(normalizedTarget)) {
+      return normalizedTarget === selectedDateIso;
+    }
   }
 
-  // Fallback heuristic based on legacy date string
+  // Fallback heuristic based on display date string
   const dateLower = (job.date || '').toLowerCase();
   const isTodayJob = dateLower.includes('આજે') || dateLower.includes('today') || dateLower.includes('आज');
   const isTomorrowJob = dateLower.includes('આવતીકાલે') || dateLower.includes('tomorrow') || dateLower.includes('कल');
 
-  if (selectedDateIso === todayIso) {
-    return isTodayJob;
+  if (selectedDateIso === todayIso && isTodayJob) {
+    return true;
   }
 
-  if (selectedDateIso === tomorrowIso) {
-    return isTomorrowJob;
+  if (selectedDateIso === tomorrowIso && isTomorrowJob) {
+    return true;
   }
 
-  // If selecting a further date and job string matches YYYY-MM-DD or numeric date
-  return job.date.includes(selectedDateIso);
+  // Match explicit YYYY-MM-DD or DD/MM/YYYY or 'D MMM' (e.g. '6 Dec')
+  if ((job.date || '').includes(selectedDateIso)) return true;
+
+  const parsedSel = new Date(`${selectedDateIso}T00:00:00`);
+  if (!Number.isNaN(parsedSel.getTime())) {
+    const dayNum = String(parsedSel.getDate());
+    const monthShort = EN_MONTHS[parsedSel.getMonth()].toLowerCase();
+    const ddmmyyyy = `${String(parsedSel.getDate()).padStart(2, '0')}/${String(parsedSel.getMonth() + 1).padStart(2, '0')}/${parsedSel.getFullYear()}`;
+    if ((job.date || '').includes(ddmmyyyy)) return true;
+    if (dateLower.includes(monthShort) && dateLower.includes(dayNum)) return true;
+  }
+
+  return false;
 }

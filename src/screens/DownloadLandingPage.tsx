@@ -30,8 +30,8 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Digital Labour Chowk App - Download Android App',
-          text: 'Digital Labour Chowk એપ ડાઉનલોડ કરો - ડિજિટલ મજૂર નાકો અને કોન્ટ્રાક્ટર નેટવર્ક:\n',
+          title: 'Digital Labour Naka App - Download Android App',
+          text: 'Digital Labour Naka એપ ડાઉનલોડ કરો - ડિજિટલ લેબર નાકા અને કોન્ટ્રાક્ટર નેટવર્ક:\n',
           url: currentUrl
         });
       } catch (e) {
@@ -50,16 +50,16 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
         <header className="flex items-center justify-between pt-2">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg shrink-0">
-              <img src="./logo.jpg" alt="Digital Labour Chowk Logo" className="w-full h-full object-cover" />
+              <img src="./logo.jpg" alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="font-heading text-xl font-black tracking-tight text-white flex items-center gap-2">
-                <span>Digital Labour Chowk</span>
+                <span>Digital Labour Naka</span>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-accent text-primary">
                   v{CURRENT_APP_VERSION}
                 </span>
               </h1>
-              <p className="text-xs text-gray-400 font-medium">Digital Labour Chowk & Contractor App</p>
+              <p className="text-xs text-gray-400 font-medium">Digital Labour Naka & Contractor App</p>
             </div>
           </div>
 

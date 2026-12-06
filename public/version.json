@@ -1,9 +1,9 @@
 {
-  "version": "1.1.0",
-  "buildNumber": 2,
+  "version": "1.2.0",
+  "buildNumber": 3,
   "mandatory": false,
-  "title": "LEMON App Update Available",
-  "titleGu": "લેમન એપ નવું વર્ઝન ઉપલબ્ધ છે!",
+  "title": "Digital Labour Naka Update Available",
+  "titleGu": "ડિજિટલ લેબર નાકા નવું વર્ઝન ઉપલબ્ધ છે!",
   "releaseNotes": "• Two-way Worker & Contractor rating popup\n• Gender selection in onboarding\n• Faster cloud sync with 8s timeout protection\n• 6-digit job attendance code & live updates",
   "releaseNotesGu": "• કામ પૂર્ણ થયા પછી શ્રમિક અને કોન્ટ્રાક્ટર માટે રેટિંગ પોપઅપ\n• પ્રોફાઇલ બનાવતી વખતે લિંગ (Gender) પસંદગી\n• ઝડપી ક્લાઉડ સિંક અને 8 સેકન્ડ ટાઇમઆઉટ સુરક્ષા\n• 6 અંકનો હાજરી કોડ અને લાઇવ અપડેટ્સ",
   "apkUrl": "https://yatharthkoshti.github.io/LEMON/lemon.apk",

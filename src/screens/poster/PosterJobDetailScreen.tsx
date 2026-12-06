@@ -92,6 +92,21 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
           </div>
         </div>
 
+        {/* 6-Digit Attendance Code Display for Job Poster */}
+        <div className="bg-gray-900 text-white rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+              ૬ અંકનો હાજરી કોડ (Attendance Code)
+            </span>
+            <p className="text-[11px] text-gray-300 mt-0.5">
+              શ્રમિક સાઇટ પર આવે ત્યારે આ કોડ આપો
+            </p>
+          </div>
+          <div className="font-heading text-3xl font-black tracking-[0.25em] text-accent bg-white/10 px-4 py-2 rounded-xl">
+            {job.attendanceQrCode || '------'}
+          </div>
+        </div>
+
         {/* Shareable Site Attendance QR Button */}
         <button
           type="button"
@@ -236,17 +251,15 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
             હાજરી QR કોડ (Show Attendance QR)
           </Button>
 
-          {job.assignedWorkers.length > 0 && (
-            <Button
-              variant="secondary"
-              size="lg"
-              className="flex-1"
-              onClick={() => setChatOpen(true)}
-              leftIcon={<MessageSquare className="w-5 h-5 text-primary" />}
-            >
-              ગ્રુપ ચેટ ({job.assignedWorkers.length + 1})
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            size="lg"
+            className="flex-1"
+            onClick={() => setChatOpen(true)}
+            leftIcon={<MessageSquare className="w-5 h-5 text-primary" />}
+          >
+            ગ્રુપ ચેટ અને વોઇસ નોટ ({job.assignedWorkers.length + 1})
+          </Button>
         </div>
       </div>
 

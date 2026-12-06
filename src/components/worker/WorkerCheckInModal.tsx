@@ -27,7 +27,7 @@ export const WorkerCheckInModal: React.FC<WorkerCheckInModalProps> = ({ job, onC
       return;
     }
 
-    if (expectedCode && cleanCode !== expectedCode) {
+    if (!expectedCode || cleanCode !== expectedCode) {
       showToast('ખોટો હાજરી કોડ! કોન્ટ્રાક્ટર પાસેથી સાચો ૬ અંકનો કોડ મેળવો.', 'error');
       return;
     }
@@ -106,7 +106,7 @@ export const WorkerCheckInModal: React.FC<WorkerCheckInModalProps> = ({ job, onC
             rightIcon={<ArrowRight className="w-5 h-5 text-accent" />}
           >
             <CheckCircle2 className="w-5 h-5 mr-1.5" />
-            હાજરી નોંધાવો (Verify Check-In)
+            Check In
           </Button>
         </form>
       </motion.div>

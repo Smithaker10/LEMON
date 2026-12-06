@@ -149,16 +149,8 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
                 })}
               </nav>
 
-              {/* Bottom: Switch Portal + Language */}
+              {/* Bottom: Language */}
               <div className="p-4 border-t border-gray-100 space-y-3">
-                <button
-                  onClick={() => { setPortal('worker'); setMenuOpen(false); }}
-                  className="w-full py-3 px-3 rounded-2xl bg-amber-100/70 border border-amber-300 text-amber-950 font-bold text-xs flex items-center justify-center gap-2 hover:bg-amber-200 active:scale-95 transition-all"
-                >
-                  <ArrowLeftRight className="w-4 h-4 text-primary" />
-                  <span>{t('portal.switch_to_worker')}</span>
-                </button>
-
                 <div className="flex items-center justify-between px-1 text-xs font-semibold text-secondary">
                   <span className="flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5" />

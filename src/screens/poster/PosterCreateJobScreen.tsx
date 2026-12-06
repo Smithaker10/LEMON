@@ -16,6 +16,7 @@ import { RequestedUnitType, WorkerRoleSlot } from '../../types';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
 import { uploadMediaToS3 } from '../../utils/s3Upload';
+import { compressImageFile } from '../../utils/imageCompress';
 import { formatDateToIso } from '../../utils/dateUtils';
 import paymentQr from '../../assets/payment-qr.jpg';
 
@@ -139,19 +140,33 @@ export const PosterCreateJobScreen: React.FC = () => {
 
   const handleScreenshotSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setIsUploadingScreenshot(true);
     try {
-      const s3Url = await uploadMediaToS3(file, 'payment_proofs' as any);
-      setPaymentScreenshotUrl(s3Url);
+      const compressedDataUrl = await compressImageFile(file, 900, 0.72);
+      try {
+        const res = await fetch(compressedDataUrl);
+        const blob = await res.blob();
+        const uploadedUrl = await uploadMediaToS3(blob, 'payment_proofs');
+        setPaymentScreenshotUrl(uploadedUrl || compressedDataUrl);
+      } catch {
+        setPaymentScreenshotUrl(compressedDataUrl);
+      }
       showToast('✓ Payment screenshot uploaded!', 'success');
     } catch {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setPaymentScreenshotUrl(reader.result as string);
-        showToast('✓ Payment screenshot saved!', 'success');
-      };
-      reader.readAsDataURL(file);
+      try {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (reader.result) {
+            setPaymentScreenshotUrl(String(reader.result));
+            showToast('✓ Payment screenshot saved!', 'success');
+          }
+        };
+        reader.readAsDataURL(file);
+      } catch {
+        showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
+      }
     } finally {
       setIsUploadingScreenshot(false);
     }

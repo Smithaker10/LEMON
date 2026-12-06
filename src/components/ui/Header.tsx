@@ -34,15 +34,15 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-2xs max-w-lg mx-auto">
       <div className="flex items-center justify-between px-4 py-3">
-        {/* Digital Labour Chowk Brand */}
+        {/* Digital Labour Naka Brand */}
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-soft shrink-0">
-            <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
+            <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-heading text-2xl tracking-wide text-primary leading-none">
-                Digital Labour Chowk
+                Digital Labour Naka
               </span>
               <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-sm bg-accent text-primary">
                 Worker

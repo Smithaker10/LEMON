@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, Calendar, Clock, Users, Check, X, ChevronRight, AlertTriangle, Camera, Car, Footprints, Volume2 } from 'lucide-react';
+import { MapPin, Calendar, Clock, Users, Check, X, ChevronRight, AlertTriangle, Camera, Car, Footprints, Volume2, Phone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Job } from '../../types';
 import { Button } from '../ui/Button';
@@ -8,6 +8,7 @@ import { StatusBadge } from '../ui/StatusBadge';
 import { SpeechButton } from '../ui/SpeechButton';
 import { Dialog } from '../ui/Dialog';
 import { useAppStore } from '../../store/useAppStore';
+import { getPosterPhoneForJob } from '../../utils/jobMatching';
 
 interface JobCardProps {
   job: Job;
@@ -16,7 +17,7 @@ interface JobCardProps {
 
 export const JobCard: React.FC<JobCardProps> = ({ job, onOpenDetails }) => {
   const { t } = useTranslation();
-  const { acceptJob, declineJob, applyForJob, showToast, openJobDetails, setCheckInModalJob, profile } = useAppStore();
+  const { acceptJob, declineJob, applyForJob, showToast, openJobDetails, setCheckInModalJob, profile, posters } = useAppStore();
 
   const [confirmAcceptOpen, setConfirmAcceptOpen] = useState(false);
   const [confirmDeclineOpen, setConfirmDeclineOpen] = useState(false);
@@ -54,10 +55,13 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onOpenDetails }) => {
     }, 300);
   };
 
-  const handleApply = () => {
-    applyForJob(job.id);
-    showToast(t('jobs.applied_success'), 'success');
+  const handleApply = async () => {
+    const ok = await applyForJob(job.id);
+    if (ok) {
+      showToast(t('jobs.applied_success'), 'success');
+    }
   };
+  const posterPhone = getPosterPhoneForJob(job, posters);
 
   // Text for low-literacy audio readout (Strictly NO phone numbers!)
   const audioSummary = `${job.title}। કંપની: ${job.company}। સ્થળ: ${job.location}। રોજનું વેતન: ₹${job.dailyWage}। સમય: ${job.time}।`;
@@ -195,8 +199,17 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onOpenDetails }) => {
               {t('jobs.accept')}
             </Button>
           </div>
-        ) : job.status === 'accepted' ? (
+        ) : (job.status === 'accepted' || myAssignment?.status === 'accepted' || myAssignment?.status === 'checked_in') ? (
           <div className="space-y-2">
+            {posterPhone && (
+              <a
+                href={`tel:${posterPhone}`}
+                className="flex items-center justify-center gap-2 py-2 px-3 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-bold"
+              >
+                <Phone className="w-3.5 h-3.5 text-blue-700" />
+                <span>કોન્ટ્રાક્ટર ફોન: {posterPhone}</span>
+              </a>
+            )}
             {!isCheckedIn ? (
               <Button
                 variant="accent"
@@ -204,7 +217,7 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onOpenDetails }) => {
                 onClick={() => setCheckInModalJob(job)}
                 leftIcon={<Camera className="w-5 h-5" />}
               >
-                {t('jobs.check_in')}
+                Check In
               </Button>
             ) : (
               <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-2">
