@@ -3,7 +3,7 @@ import {
   ShieldCheck, AlertTriangle, Users, Building2, Briefcase, 
   IndianRupee, Check, X, Eye, Phone, Mail, Search,
   Filter, CheckCircle2, XCircle, ArrowLeft, ExternalLink,
-  Clock, AlertOctagon, RefreshCw, QrCode, Gift, UserPlus, Copy
+  Clock, AlertOctagon, RefreshCw, QrCode, Gift, UserPlus, Copy, FlaskConical, PlayCircle
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
@@ -21,6 +21,7 @@ export const AdminDashboardScreen: React.FC = () => {
     dataDeletionRequests,
     syncFromCloud,
     approveJobPayment, 
+    completeJob,
     cancelJobByAdmin, 
     verifyPoster,
     approveWorker,
@@ -28,7 +29,7 @@ export const AdminDashboardScreen: React.FC = () => {
     showToast 
   } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes' | 'deletion_requests'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes' | 'deletion_requests' | 'test_env'>('payments');
   const [isSyncing, setIsSyncing] = useState(false);
 
   const handleManualSync = async () => {
@@ -325,6 +326,18 @@ export const AdminDashboardScreen: React.FC = () => {
           >
             <ShieldCheck className="w-4 h-4 text-amber-500" />
             <span>ડેટા ડિલીટ વિનંતી ({dataDeletionRequests.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('test_env')}
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'test_env'
+                ? 'bg-purple-700 text-white shadow-xs'
+                : 'text-purple-700 bg-purple-50 hover:bg-purple-100'
+            }`}
+          >
+            <FlaskConical className="w-4 h-4" />
+            <span>Test Environment</span>
           </button>
         </div>
 
@@ -839,6 +852,144 @@ export const AdminDashboardScreen: React.FC = () => {
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Tab 6: Live Test Environment */}
+        {activeTab === 'test_env' && (
+          <div className="space-y-4">
+            <div className="bg-purple-50 border-2 border-purple-200 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-heading text-lg font-extrabold text-purple-950 flex items-center gap-2">
+                  <FlaskConical className="w-5 h-5 text-purple-700" />
+                  <span>Admin Test Environment (Live Jobs Lifecycle)</span>
+                </h3>
+                <p className="text-xs text-purple-800 font-medium mt-0.5">
+                  અહીંથી કોઈ પણ લાઇવ જોબ Approve કે Complete કરીને Worker અને Job Poster બંને માટે Rating Popup અને Post-Completion અસર ચકાસો.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="md"
+                  onClick={() => setPortal('worker')}
+                  leftIcon={<PlayCircle className="w-4 h-4 text-emerald-600" />}
+                >
+                  View Worker App
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => setPortal('job_poster')}
+                  leftIcon={<PlayCircle className="w-4 h-4 text-accent" />}
+                >
+                  View Job Poster App
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {jobs.filter((j) => j.status !== 'cancelled').length === 0 ? (
+                <div className="bg-white rounded-3xl p-8 border border-gray-200 text-center text-sm text-secondary font-semibold">
+                  કોઈ લાઇવ જોબ ઉપલબ્ધ નથી.
+                </div>
+              ) : (
+                jobs
+                  .filter((j) => j.status !== 'cancelled')
+                  .map((job) => {
+                    const isApproved = job.paymentStatus === 'paid' && job.adminApproved !== false;
+                    const isCompleted = job.status === 'completed';
+                    const workerRatingsCount = Object.keys(job.workerRatingsToPoster || {}).length;
+                    const posterRatingsCount = Object.keys(job.posterRatingsToWorkers || {}).length;
+
+                    return (
+                      <div
+                        key={job.id}
+                        className="bg-white rounded-3xl p-5 border border-gray-200 shadow-2xs space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-black uppercase bg-gray-100 text-gray-700 px-2 py-0.5 rounded">
+                                {job.id}
+                              </span>
+                              <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                                isCompleted
+                                  ? 'bg-emerald-600 text-white'
+                                  : isApproved
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                {isCompleted ? 'COMPLETED' : isApproved ? 'LIVE / APPROVED' : 'PENDING APPROVAL'}
+                              </span>
+                              {job.attendanceQrCode && (
+                                <span className="text-[10px] font-mono font-black bg-gray-900 text-accent px-2 py-0.5 rounded">
+                                  Code: {job.attendanceQrCode}
+                                </span>
+                              )}
+                            </div>
+                            <h4 className="font-heading text-base font-extrabold text-primary mt-1">
+                              {job.title}
+                            </h4>
+                            <p className="text-xs text-secondary font-semibold">
+                              {job.company} • {job.date} ({job.time}) • Workers: {job.workersAssignedCount}/{job.workersRequired}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                            {!isApproved && !isCompleted && (
+                              <Button
+                                variant="primary"
+                                size="md"
+                                onClick={() => {
+                                  approveJobPayment(job.id);
+                                  showToast(`✓ [TEST] ${job.title} Approved!`, 'success');
+                                }}
+                                leftIcon={<Check className="w-4 h-4 text-accent" />}
+                              >
+                                Approve Job
+                              </Button>
+                            )}
+                            {!isCompleted && (
+                              <Button
+                                variant="success"
+                                size="md"
+                                onClick={() => {
+                                  completeJob(job.id);
+                                  showToast(`✓ [TEST] ${job.title} Marked Completed!`, 'success');
+                                }}
+                                leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                              >
+                                Complete Job
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Post-completion status preview for both Worker & Job Poster */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-gray-100 text-xs">
+                          <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                            <p className="font-extrabold text-emerald-900">👷 Worker Side Effect</p>
+                            <p className="text-emerald-800 mt-0.5">
+                              {isCompleted
+                                ? `✓ Job completed — Rating Popup triggered for assigned workers (${workerRatingsCount} rated contractor). Moves to My Work → પૂર્ણ કામ.`
+                                : 'Pending completion — Once completed, worker sees Contractor Rating Popup & availability unlocks.'}
+                            </p>
+                          </div>
+                          <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200">
+                            <p className="font-extrabold text-blue-900">🏢 Job Poster Side Effect</p>
+                            <p className="text-blue-800 mt-0.5">
+                              {isCompleted
+                                ? `✓ Job completed — End-of-day Worker Batch Rating Popup triggered (${posterRatingsCount} workers rated).`
+                                : 'Pending completion — Once completed, contractor sees Rating Popup for all workers on this job.'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+              )}
+            </div>
           </div>
         )}
 
