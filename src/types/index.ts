@@ -50,6 +50,7 @@ export interface WorkerProfile {
   city: string;
   locationCoords: { lat: number; lng: number };
   skills: string[];
+  workerType?: 'majur' | 'kaarigar';
   experience: ExperienceLevel;
   availability: AvailabilitySlot[];
   dailyWage: number;

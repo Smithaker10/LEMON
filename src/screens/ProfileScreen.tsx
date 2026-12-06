@@ -72,10 +72,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
           <span>{profile.city}</span>
         </div>
 
-        {/* Verification badge */}
-        <div className="mt-3 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-1 rounded-full text-xs font-black">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>{t('profile.verified_worker')} (Digital Labour Chowk ID: {profile.id})</span>
+        {/* Verification badge + Worker Type */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-1 rounded-full text-xs font-black">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <span>{t('profile.verified_worker')} (Digital Labour Chowk ID: {profile.id})</span>
+          </div>
+          {profile.workerType && (
+            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 border border-amber-300 px-3 py-1 rounded-full text-xs font-black">
+              {profile.workerType === 'majur' ? 'મજૂર (Majur)' : 'કારીગર (Kaarigar)'}
+            </span>
+          )}
         </div>
 
         <div className="mt-3 flex justify-center">

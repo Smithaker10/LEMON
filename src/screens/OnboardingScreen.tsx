@@ -2,12 +2,34 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User, Users, ArrowRight, ArrowLeft, CheckCircle2,
-  Share2, Copy, Upload, QrCode, ShieldAlert, Check, CreditCard
+  Share2, Copy, Upload, QrCode, ShieldAlert, Check, CreditCard, HardHat, Wrench
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from '../components/ui/Button';
 import { WorkerProfile } from '../types';
+
+const MAJUR_CATEGORIES = [
+  { id: 'મજૂર - ચણતર (Chantar)', label: 'ચણતર મજૂર (Chantar)' },
+  { id: 'મજૂર - પ્લાસ્ટર (Plaster)', label: 'પ્લાસ્ટર મજૂર (Plaster)' },
+  { id: 'મજૂર - સળિયા (Saliya)', label: 'સળિયા મજૂર (Saliya)' },
+  { id: 'મજૂર - સેન્ટિંગ (Senting)', label: 'સેન્ટિંગ મજૂર (Senting)' },
+  { id: 'મજૂર - ભરાઈ (Bharai)', label: 'ભરાઈ મજૂર (Bharai)' },
+  { id: 'મજૂર - કાસ્ટિંગ (Casting)', label: 'કાસ્ટિંગ મજૂર (Casting)' },
+  { id: 'મજૂર - કલર કામ (Color kaam)', label: 'કલર કામ મજૂર (Color kaam)' },
+  { id: 'મજૂર - આર.સી.સી. (RCC)', label: 'આર.સી.સી. મજૂર (RCC)' },
+  { id: 'OTHER_MAJUR', label: 'અન્ય મજૂર (Other Majur)' }
+];
+
+const KAARIGAR_CATEGORIES = [
+  { id: 'કારીગર - ચણતર (Chantar)', label: 'ચણતર કારીગર (Chantar)' },
+  { id: 'કારીગર - પ્લાસ્ટર (Plaster)', label: 'પ્લાસ્ટર કારીગર (Plaster)' },
+  { id: 'કારીગર - આર.સી.સી. (RCC)', label: 'આર.સી.સી. કારીગર (RCC)' },
+  { id: 'કારીગર - સળિયા (Saliya)', label: 'સળિયા કારીગર (Saliya)' },
+  { id: 'કારીગર - સેન્ટિંગ (Senting)', label: 'સેન્ટિંગ કારીગર (Senting)' },
+  { id: 'કારીગર - કલર (Color)', label: 'કલર કારીગર (Color)' },
+  { id: 'OTHER_KARIGAR', label: 'અન્ય કારીગર (Other Karigar)' }
+];
 
 export const OnboardingScreen: React.FC = () => {
   const {
@@ -21,9 +43,12 @@ export const OnboardingScreen: React.FC = () => {
     showToast
   } = useAppStore();
 
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [fullName, setFullName] = useState(profile.name || '');
   const [aadhaarNumber, setAadhaarNumber] = useState(profile.aadhaarNumber || '');
+  const [workerType, setWorkerType] = useState<'majur' | 'kaarigar' | null>(profile.workerType || null);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(profile.skills || []);
+  const [customCategory, setCustomCategory] = useState('');
 
   // Verification & Activation state
   const [activationMethod, setActivationMethod] = useState<'referral' | 'paid_50'>('referral');
@@ -39,7 +64,7 @@ export const OnboardingScreen: React.FC = () => {
   const [myReferralCode, setMyReferralCode] = useState<string>(existingReferral?.code || '');
 
   useEffect(() => {
-    if (step === 2 && !myReferralCode) {
+    if (step === 3 && !myReferralCode) {
       const code = generateMyReferralCode(fullName.trim() || 'Worker', workerPhone || '0000000000', 'worker');
       setMyReferralCode(code);
     }
@@ -52,7 +77,7 @@ export const OnboardingScreen: React.FC = () => {
     ? currentAccount.workersReferred + currentAccount.contractorsReferred
     : 0;
 
-  const appDownloadUrl = 'https://yatharthkoshti.github.io/Digital Labour Chowk/';
+  const appDownloadUrl = 'https://yatharthkoshti.github.io/LEMON/';
   const upiId = 'koshtiyatharth7777-1@okicici';
   const upiPayload = `upi://pay?pa=${upiId}&pn=Yatharth%20Koshti&am=50&cu=INR&tn=Digital Labour Chowk%20Worker%20Registration%20Fee`;
 
@@ -67,6 +92,29 @@ export const OnboardingScreen: React.FC = () => {
       return;
     }
     setStep(2);
+  };
+
+  const toggleCategory = (catId: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(catId) ? prev.filter((c) => c !== catId) : [...prev, catId]
+    );
+  };
+
+  const handleStep2Next = () => {
+    if (!workerType) {
+      showToast('કૃપા કરીને પસંદ કરો કે તમે મજૂર છો કે કારીગર', 'error');
+      return;
+    }
+    if (selectedCategories.length === 0) {
+      showToast('કૃપા કરીને ઓછામાં ઓછી એક કામની કેટેગરી પસંદ કરો', 'error');
+      return;
+    }
+    const hasOther = selectedCategories.includes('OTHER_MAJUR') || selectedCategories.includes('OTHER_KARIGAR');
+    if (hasOther && customCategory.trim().length < 2) {
+      showToast('કૃપા કરીને અન્ય (Other) કામનું નામ લખો', 'error');
+      return;
+    }
+    setStep(3);
   };
 
   const handleCopyCode = () => {
@@ -107,12 +155,19 @@ export const OnboardingScreen: React.FC = () => {
     const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
     setWorkUnitType('individual');
 
+    const finalSkills = selectedCategories.map((c) => {
+      if (c === 'OTHER_MAJUR') return `મજૂર - ${customCategory.trim()}`;
+      if (c === 'OTHER_KARIGAR') return `કારીગર - ${customCategory.trim()}`;
+      return c;
+    });
+
     const completedProfile: WorkerProfile = {
       ...profile,
       name: fullName.trim() || 'નવો શ્રમિક (Worker)',
       phone: profile.phone || phone,
       aadhaarNumber: cleanAadhaar,
-      skills: profile.skills.length > 0 ? profile.skills : ['general_labour'],
+      workerType: workerType || 'majur',
+      skills: finalSkills.length > 0 ? finalSkills : ['general_labour'],
       dailyWage: profile.dailyWage || 500,
       city: profile.city || 'અમદાવાદ',
       workUnitType: 'individual',
@@ -133,7 +188,7 @@ export const OnboardingScreen: React.FC = () => {
         {/* Header Progress */}
         <div className="p-6 bg-primary text-white">
           <div className="flex gap-2 mb-4">
-            {[1, 2].map((i) => (
+            {[1, 2, 3].map((i) => (
               <div
                 key={i}
                 className={`h-2 flex-1 rounded-full transition-all duration-300 ${
@@ -143,11 +198,17 @@ export const OnboardingScreen: React.FC = () => {
             ))}
           </div>
           <h1 className="text-2xl font-bold font-heading">
-            {step === 1 ? 'તમારી ઓળખ વિગત (Your Details)' : 'પ્રોફાઇલ સક્રિય કરો (Activate Profile)'}
+            {step === 1
+              ? 'તમારી ઓળખ વિગત (Your Details)'
+              : step === 2
+              ? 'તમે મજૂર છો કે કારીગર?'
+              : 'પ્રોફાઇલ સક્રિય કરો (Activate Profile)'}
           </h1>
           <p className="text-xs text-gray-300 mt-1">
             {step === 1
               ? 'તમારું નામ અને આધાર કાર્ડ નંબર દાખલ કરો'
+              : step === 2
+              ? 'તમારો કામનો પ્રકાર અને કેટેગરી પસંદ કરો'
               : '૪ મિત્રોને રેફરલ કોડથી જોડો અથવા ₹૫૦ ચૂકવો'}
           </p>
         </div>
@@ -210,6 +271,114 @@ export const OnboardingScreen: React.FC = () => {
             {step === 2 && (
               <motion.div
                 key="step-2"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-bold uppercase text-gray-600 mb-2">
+                    તમે શું કામ કરો છો? (પસંદ કરો) *
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkerType('majur');
+                        setSelectedCategories([]);
+                        setCustomCategory('');
+                      }}
+                      className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-2 transition-all ${
+                        workerType === 'majur'
+                          ? 'border-primary bg-yellow-50 shadow-sm'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                        workerType === 'majur' ? 'bg-primary text-accent' : 'bg-gray-100 text-gray-600'
+                      }`}>
+                        <HardHat className="w-6 h-6" />
+                      </div>
+                      <span className="font-heading text-lg font-extrabold text-primary">મજૂર</span>
+                      <span className="text-[11px] font-semibold text-gray-500">(Majur / Helper)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkerType('kaarigar');
+                        setSelectedCategories([]);
+                        setCustomCategory('');
+                      }}
+                      className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-2 transition-all ${
+                        workerType === 'kaarigar'
+                          ? 'border-primary bg-yellow-50 shadow-sm'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                        workerType === 'kaarigar' ? 'bg-primary text-accent' : 'bg-gray-100 text-gray-600'
+                      }`}>
+                        <Wrench className="w-6 h-6" />
+                      </div>
+                      <span className="font-heading text-lg font-extrabold text-primary">કારીગર</span>
+                      <span className="text-[11px] font-semibold text-gray-500">(Kaarigar / Mistri)</span>
+                    </button>
+                  </div>
+                </div>
+
+                {workerType && (
+                  <div className="space-y-2.5 pt-1">
+                    <label className="block text-xs font-bold uppercase text-gray-600">
+                      {workerType === 'majur'
+                        ? 'કયા મજૂર છો? (કેટેગરી પસંદ કરો) *'
+                        : 'કયા કારીગર છો? (કેટેગરી પસંદ કરો) *'}
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(workerType === 'majur' ? MAJUR_CATEGORIES : KAARIGAR_CATEGORIES).map((cat) => {
+                        const isSelected = selectedCategories.includes(cat.id);
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => toggleCategory(cat.id)}
+                            className={`p-3 rounded-xl border-2 text-left text-xs font-bold transition-all flex items-center justify-between gap-1.5 ${
+                              isSelected
+                                ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                                : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300'
+                            }`}
+                          >
+                            <span>{cat.label}</span>
+                            {isSelected && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {(selectedCategories.includes('OTHER_MAJUR') ||
+                      selectedCategories.includes('OTHER_KARIGAR')) && (
+                      <div className="pt-1">
+                        <input
+                          type="text"
+                          value={customCategory}
+                          onChange={(e) => setCustomCategory(e.target.value)}
+                          placeholder={
+                            workerType === 'majur'
+                              ? 'અન્ય મજૂરનું કામ લખો...'
+                              : 'અન્ય કારીગરનું કામ લખો...'
+                          }
+                          className="w-full px-4 py-3 rounded-2xl bg-gray-50 border-2 border-primary/50 text-sm font-bold text-primary focus:bg-white outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {step === 3 && (
+              <motion.div
+                key="step-3"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
@@ -393,8 +562,13 @@ export const OnboardingScreen: React.FC = () => {
 
         {/* Footer Navigation Buttons */}
         <div className="p-5 sm:p-6 border-t border-gray-100 flex gap-3">
-          {step === 2 && (
-            <Button variant="secondary" size="md" onClick={() => setStep(1)} className="px-4">
+          {step > 1 && (
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setStep(step === 3 ? 2 : 1)}
+              className="px-4"
+            >
               <ArrowLeft className="w-5 h-5" />
             </Button>
           )}
@@ -402,10 +576,10 @@ export const OnboardingScreen: React.FC = () => {
             variant="primary"
             size="lg"
             className="flex-1"
-            onClick={step === 1 ? handleStep1Next : finishOnboarding}
-            rightIcon={step === 1 ? <ArrowRight className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
+            onClick={step === 1 ? handleStep1Next : step === 2 ? handleStep2Next : finishOnboarding}
+            rightIcon={step < 3 ? <ArrowRight className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
           >
-            {step === 1 ? 'આગળ વધો (Continue)' : 'પ્રોફાઇલ ચકાસણી માટે મોકલો'}
+            {step < 3 ? 'આગળ વધો (Continue)' : 'પ્રોફાઇલ ચકાસણી માટે મોકલો'}
           </Button>
         </div>
       </div>

@@ -15,7 +15,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
   const [copied, setCopied] = useState(false);
   const currentUrl = typeof window !== 'undefined'
     ? window.location.href.split('#')[0]
-    : 'https://yatharthkoshti.github.io/Digital Labour Chowk/';
+    : 'https://yatharthkoshti.github.io/LEMON/';
   const downloadApkUrl = typeof window !== 'undefined'
     ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
     : './lemon.apk';
