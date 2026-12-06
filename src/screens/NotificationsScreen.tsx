@@ -1,12 +1,21 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bell, Briefcase, Calendar, CheckCircle2, AlertTriangle, CheckCheck } from 'lucide-react';
+import { Bell, Briefcase, Calendar, CheckCircle2, AlertTriangle, CheckCheck, Phone, Clock } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { SpeechButton } from '../components/ui/SpeechButton';
 
 export const NotificationsScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { notifications, markNotificationRead, markAllNotificationsRead, jobs, openJobDetails } = useAppStore();
+  const { notifications, markNotificationRead, markAllNotificationsRead, jobs, profile, posters, openJobDetails } = useAppStore();
+
+  const activeJobs = jobs.filter(
+    (j) =>
+      j.status !== 'completed' &&
+      j.status !== 'cancelled' &&
+      j.assignedWorkers.some(
+        (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+      )
+  );
 
   const getIcon = (type: string) => {
     switch (type) {
@@ -56,6 +65,44 @@ export const NotificationsScreen: React.FC = () => {
           </button>
         )}
       </div>
+
+      {/* Active Job Alerts in Notification Panel */}
+      {activeJobs.length > 0 && (
+        <div className="space-y-2.5">
+          {activeJobs.map((job) => {
+            const contractorPhone =
+              job.posterPhone || posters.find((p) => p.id === job.posterId)?.phone || '98250 12345';
+            return (
+              <div
+                key={`active-${job.id}`}
+                onClick={() => openJobDetails(job)}
+                className="bg-emerald-50 border-2 border-emerald-500 rounded-3xl p-4 shadow-soft cursor-pointer space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                    ✓ {t('map_home.active_job_alert', 'સક્રિય કામ (Active Job)')}
+                  </span>
+                  <span className="text-[11px] font-bold text-emerald-900 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5" /> {job.time}
+                  </span>
+                </div>
+                <h4 className="font-heading text-base font-extrabold text-primary">{job.title}</h4>
+                <p className="text-xs font-semibold text-gray-700">{job.description}</p>
+                <div className="flex items-center justify-between pt-1 border-t border-emerald-200 text-xs">
+                  <span className="font-bold text-emerald-900">{job.company} • {job.date}</span>
+                  <a
+                    href={`tel:${contractorPhone.replace(/\s+/g, '')}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px]"
+                  >
+                    <Phone className="w-3 h-3" /> {contractorPhone}
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Notifications List */}
       {notifications.length > 0 ? (

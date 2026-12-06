@@ -35,7 +35,10 @@
     "demo_raj_mistri": "Raj Mistri (Ahmedabad)",
     "demo_tile_karigar": "Tile Karigar (Surat)",
     "demo_labour_leader": "Labour Group Leader (Vadodara)",
-    "terms_note": "By continuing, you agree to Digital Labour Chowk's Terms of Service"
+    "terms_note": "By continuing, you agree to Digital Labour Chowk's Terms of Service",
+    "enter_valid_phone": "Please enter a valid 10-digit phone number",
+    "invalid_admin": "Invalid password",
+    "change_number": "Change Number"
   },
   "language_select": {
     "title": "Choose Your Language",
@@ -281,7 +284,9 @@
     "group_status": "Team / Group Status",
     "individual": "Individual Worker",
     "team_member_count": "Team Members:",
-    "team_total_wage": "Total Daily Group Wage:"
+    "team_total_wage": "Total Daily Group Wage:",
+    "change_live_selfie": "Change Live Selfie",
+    "photo_updated": "✓ Live profile photo updated!"
   },
   "settings": {
     "title": "Settings",
@@ -441,7 +446,8 @@
     "yes": "Yes",
     "no": "No",
     "close": "Close",
-    "back_to_map": "Back to Map"
+    "back_to_map": "Back to Map",
+    "continue": "Continue"
   },
   "map_home": {
     "jobs_nearby": "{{count}} jobs nearby",
@@ -480,8 +486,8 @@
     "quick_actions": "Quick Actions"
   },
   "onboarding_v2": {
-    "step1_title": "How will you work?",
-    "step1_subtitle": "Choose how you want to join Lemon.",
+    "step1_title": "Your Identity Details",
+    "step1_subtitle": "Enter your name and Aadhaar number (optional)",
     "step2_title": "What is your work?",
     "step2_subtitle": "Select all the skills you can do.",
     "step3_title_individual": "Ready to Work!",
@@ -499,7 +505,15 @@
     "type_family": "Family",
     "type_friends": "Friends",
     "member_name": "Name",
-    "per_day": "/day"
+    "per_day": "/day",
+    "full_name_label": "Full Name *",
+    "full_name_placeholder": "e.g. Ramesh Parmar",
+    "aadhaar_optional_label": "Aadhaar Card Number (Optional)",
+    "aadhaar_optional_hint": "Aadhaar number is optional.",
+    "name_error": "Please enter your full name",
+    "aadhaar_error": "Aadhaar number must be 12 digits (or leave blank)",
+    "profile_ready": "✓ Your profile is ready!",
+    "finish_btn": "Complete Profile"
   },
   "create_job_v2": {
     "title": "Create Job",
@@ -578,5 +592,42 @@
     "family": "Family",
     "friends": "Friends",
     "mixed": "Mixed / Any"
+  },
+  "naka": {
+    "title": "Which Naka do you belong to?",
+    "subtitle": "Select your nearest Naka",
+    "select_error": "Please select your Naka",
+    "akhbarnagar": "Akhbarnagar (Kitli Circle)",
+    "paldi": "Paldi",
+    "ghatlodia": "Ghatlodia"
+  },
+  "worker_categories": {
+    "step_title": "Are you a Majur or Kaarigar?",
+    "step_subtitle": "Select your role and work category",
+    "choose_role": "What work do you do? *",
+    "majur_title": "Majur (Helper)",
+    "kaarigar_title": "Kaarigar (Mistri)",
+    "which_majur": "Which Majur? (Select) *",
+    "which_kaarigar": "Which Kaarigar? (Select) *",
+    "select_type_error": "Please select whether you are Majur or Kaarigar",
+    "select_cat_error": "Please select at least one work category",
+    "enter_other_error": "Please enter the Other work name",
+    "other_placeholder": "Type your work category...",
+    "majur_chantar": "Chantar",
+    "majur_plaster": "Plaster",
+    "majur_saliya": "Saliya",
+    "majur_senting": "Senting",
+    "majur_bharai": "Bharai",
+    "majur_casting": "Casting",
+    "majur_color": "Color kaam",
+    "majur_rcc": "RCC",
+    "majur_other": "Other (Majur)",
+    "kaarigar_chantar": "Chantar",
+    "kaarigar_plaster": "Plaster",
+    "kaarigar_rcc": "RCC",
+    "kaarigar_saliya": "Saliya",
+    "kaarigar_senting": "Senting",
+    "kaarigar_color": "Color",
+    "kaarigar_other": "Other (Karigar)"
   }
 }

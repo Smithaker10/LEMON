@@ -48,6 +48,7 @@ export interface WorkerProfile {
   aadhaarNumber?: string; // 12-digit Aadhaar number for worker identity verification
   photoUrl: string; // Worker photo is stored, but NEVER exposed to job posters (only initials/avatar badge)
   city: string;
+  naka?: string;
   locationCoords: { lat: number; lng: number };
   skills: string[];
   workerType?: 'majur' | 'kaarigar';

@@ -35,7 +35,10 @@
     "demo_raj_mistri": "રાજ મિસ્ત્રી (અમદાવાદ)",
     "demo_tile_karigar": "ટાઇલ્સ કારીગર (સુરત)",
     "demo_labour_leader": "લેબર ગ્રુપ લીડર (વડોદરા)",
-    "terms_note": "આગળ વધીને તમે ડિજિટલ લેબર ચોકની સેવાની શરતો સ્વીકારો છો"
+    "terms_note": "આગળ વધીને તમે ડિજિટલ લેબર ચોકની સેવાની શરતો સ્વીકારો છો",
+    "enter_valid_phone": "કૃપા કરીને 10 અંકનો ફોન નંબર દાખલ કરો",
+    "invalid_admin": "અમાન્ય પાસવર્ડ",
+    "change_number": "નંબર બદલો (Change Number)"
   },
   "language_select": {
     "title": "તમારી ભાષા પસંદ કરો",
@@ -281,7 +284,9 @@
     "group_status": "ગ્રુપ / ટીમ વિગત",
     "individual": "વ્યક્તિગત શ્રમિક",
     "team_member_count": "ટીમ સભ્યો:",
-    "team_total_wage": "ટીમનું કુલ વેતન:"
+    "team_total_wage": "ટીમનું કુલ વેતન:",
+    "change_live_selfie": "લાઇવ સેલ્ફી બદલો",
+    "photo_updated": "✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!"
   },
   "settings": {
     "title": "સેટિંગ્સ (Settings)",
@@ -441,7 +446,8 @@
     "yes": "હા",
     "no": "ના",
     "close": "બંધ કરો",
-    "back_to_map": "નકશા પર પાછા"
+    "back_to_map": "નકશા પર પાછા",
+    "continue": "આગળ વધો (Continue)"
   },
   "map_home": {
     "jobs_nearby": "{{count}} નજીકના કામ",
@@ -480,8 +486,8 @@
     "quick_actions": "ઝડપી ક્રિયાઓ"
   },
   "onboarding_v2": {
-    "step1_title": "તમે કેવી રીતે કામ કરશો?",
-    "step1_subtitle": "તમે Digital Labour Chowk માં કેવી રીતે જોડાવા માંગો છો તે પસંદ કરો.",
+    "step1_title": "તમારી ઓળખ વિગત",
+    "step1_subtitle": "તમારું નામ અને આધાર કાર્ડ નંબર (વૈકલ્પિક) દાખલ કરો",
     "step2_title": "તમારું કામ શું છે?",
     "step2_subtitle": "તમે જે બધી સ્કિલ્સ કરી શકો તે પસંદ કરો.",
     "step3_title_individual": "કામ માટે તૈયાર!",
@@ -499,7 +505,15 @@
     "type_family": "કુટુંબ",
     "type_friends": "મિત્રો",
     "member_name": "નામ",
-    "per_day": "/દિવસ"
+    "per_day": "/દિવસ",
+    "full_name_label": "પૂરું નામ *",
+    "full_name_placeholder": "દા.ત. રમેશભાઈ પરમાર",
+    "aadhaar_optional_label": "આધાર કાર્ડ નંબર (વૈકલ્પિક / Optional)",
+    "aadhaar_optional_hint": "આધાર નંબર આપવો ફરજિયાત નથી (Optional).",
+    "name_error": "કૃપા કરીને તમારું પૂરું નામ દાખલ કરો",
+    "aadhaar_error": "આધાર નંબર 12 અંકનો હોવો જોઈએ (અથવા ખાલી રાખો)",
+    "profile_ready": "✓ તમારી પ્રોફાઇલ તૈયાર છે!",
+    "finish_btn": "પ્રોફાઇલ પૂર્ણ કરો"
   },
   "create_job_v2": {
     "title": "કામ બનાવો",
@@ -578,5 +592,42 @@
     "family": "પરિવાર",
     "friends": "મિત્રો",
     "mixed": "કોઈપણ / મિક્સ"
+  },
+  "naka": {
+    "title": "તમે કયા નાકાના છો?",
+    "subtitle": "તમારું નજીકનું નાકું પસંદ કરો",
+    "select_error": "કૃપા કરીને તમારું નાકું પસંદ કરો",
+    "akhbarnagar": "અખબારનગર (કિટલી સર્કલ)",
+    "paldi": "પાલડી",
+    "ghatlodia": "ઘાટલોડિયા"
+  },
+  "worker_categories": {
+    "step_title": "તમે મજૂર છો કે કારીગર?",
+    "step_subtitle": "તમારો કામનો પ્રકાર અને કેટેગરી પસંદ કરો",
+    "choose_role": "તમે શું કામ કરો છો? *",
+    "majur_title": "મજૂર (Majur)",
+    "kaarigar_title": "કારીગર (Kaarigar)",
+    "which_majur": "કયા મજૂર છો? (પસંદ કરો) *",
+    "which_kaarigar": "કયા કારીગર છો? (પસંદ કરો) *",
+    "select_type_error": "કૃપા કરીને પસંદ કરો કે તમે મજૂર છો કે કારીગર",
+    "select_cat_error": "કૃપા કરીને ઓછામાં ઓછી એક કામની કેટેગરી પસંદ કરો",
+    "enter_other_error": "કૃપા કરીને અન્ય (Other) કામનું નામ લખો",
+    "other_placeholder": "કામનું નામ લખો...",
+    "majur_chantar": "ચણતર (Chantar)",
+    "majur_plaster": "પ્લાસ્ટર (Plaster)",
+    "majur_saliya": "સળિયા (Saliya)",
+    "majur_senting": "સેન્ટિંગ (Senting)",
+    "majur_bharai": "ભરાઈ (Bharai)",
+    "majur_casting": "કાસ્ટિંગ (Casting)",
+    "majur_color": "કલર કામ (Color kaam)",
+    "majur_rcc": "આર.સી.સી. (RCC)",
+    "majur_other": "અન્ય મજૂર (Other Majur)",
+    "kaarigar_chantar": "ચણતર (Chantar)",
+    "kaarigar_plaster": "પ્લાસ્ટર (Plaster)",
+    "kaarigar_rcc": "આર.સી.સી. (RCC)",
+    "kaarigar_saliya": "સળિયા (Saliya)",
+    "kaarigar_senting": "સેન્ટિંગ (Senting)",
+    "kaarigar_color": "કલર (Color)",
+    "kaarigar_other": "અન્ય કારીગર (Other Karigar)"
   }
 }

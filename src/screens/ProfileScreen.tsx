@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   User, Phone, MapPin, Award, CheckCircle2, Clock, 
-  IndianRupee, Briefcase, Settings, Edit3, Users, Star, Sparkles
+  IndianRupee, Briefcase, Settings, Edit3, Users, Star, Sparkles, Camera, CalendarCheck
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Avatar } from '../components/ui/Avatar';
 import { SpeechButton } from '../components/ui/SpeechButton';
-import { ReferralProfileSection } from '../components/ui/ReferralProfileSection';
+import { MyWorkScreen } from './MyWorkScreen';
+import { compressImageFile } from '../utils/imageCompress';
 import { SKILLS_CATALOG } from '../data/skillsCatalog';
 
 interface ProfileScreenProps {
@@ -16,7 +17,21 @@ interface ProfileScreenProps {
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) => {
   const { t } = useTranslation();
-  const { profile, phone, language, showToast } = useAppStore();
+  const { profile, phone, updateProfile, showToast } = useAppStore();
+  const [profileSection, setProfileSection] = useState<'info' | 'my_work'>('info');
+  const liveCameraRef = useRef<HTMLInputElement>(null);
+
+  const handleLiveSelfieChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 480, 0.65);
+      updateProfile({ photoUrl: compressed });
+      showToast(t('profile.photo_updated', '✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!'), 'success');
+    } catch {
+      showToast('ફોટો અપડેટ કરવામાં ભૂલ થઈ', 'error');
+    }
+  };
 
   const getSkillObject = (id: string) => {
     return SKILLS_CATALOG.find((s) => s.id === id);
@@ -51,13 +66,29 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
         {/* Yellow Header accent */}
         <div className="absolute top-0 left-0 right-0 h-2 bg-accent" />
 
-        <div className="flex justify-center mb-3">
+        <div className="flex flex-col items-center mb-3 gap-2">
           <Avatar
             src={profile.photoUrl}
             name={profile.name}
             size="xl"
             verified={true}
           />
+          <input
+            ref={liveCameraRef}
+            type="file"
+            accept="image/*"
+            capture="user"
+            className="hidden"
+            onChange={handleLiveSelfieChange}
+          />
+          <button
+            type="button"
+            onClick={() => liveCameraRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-primary transition-colors"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>{t('profile.change_live_selfie', 'લાઇવ સેલ્ફી બદલો (Change Photo)')}</span>
+          </button>
         </div>
 
         <h3 className="text-2xl font-extrabold text-primary tracking-tight">
@@ -90,7 +121,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
         </div>
       </div>
 
-      {/* Key Metrics: Attendance & Completed Jobs */}
+      {/* Profile / My Work Toggle Inside Profile */}
+      <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl">
+        <button
+          type="button"
+          onClick={() => setProfileSection('info')}
+          className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+            profileSection === 'info' ? 'bg-white text-primary shadow-xs' : 'text-gray-600'
+          }`}
+        >
+          <User className="w-4 h-4" />
+          <span>{t('nav.profile', 'પ્રોફાઇલ (Profile)')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setProfileSection('my_work')}
+          className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+            profileSection === 'my_work' ? 'bg-white text-primary shadow-xs' : 'text-gray-600'
+          }`}
+        >
+          <CalendarCheck className="w-4 h-4" />
+          <span>{t('nav.my_work', 'મારું કામ (My Work)')}</span>
+        </button>
+      </div>
+
+      {profileSection === 'my_work' ? (
+        <MyWorkScreen />
+      ) : (
+        <>
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-card rounded-3xl p-4 border border-gray-100 shadow-soft text-center">
           <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto mb-2">
@@ -222,12 +280,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
           </div>
         </div>
       </div>
-      {/* Refer & Earn Section */}
-      <ReferralProfileSection
-        ownerName={profile.name || 'Worker'}
-        ownerPhone={profile.phone || phone}
-        ownerRole="worker"
-      />
+        </>
+      )}
     </div>
   );
 };

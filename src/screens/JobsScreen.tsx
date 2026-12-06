@@ -7,11 +7,25 @@ import { SpeechButton } from '../components/ui/SpeechButton';
 
 export const JobsScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { jobs, openJobDetails } = useAppStore();
+  const { jobs, profile, openJobDetails } = useAppStore();
 
   const [activeFilter, setActiveFilter] = useState<'all' | 'today' | 'high_wage' | 'nearby'>('all');
 
+  const activeJob = jobs.find(
+    (j) =>
+      j.status !== 'completed' &&
+      j.status !== 'cancelled' &&
+      j.assignedWorkers.some(
+        (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+      )
+  );
+
   const filteredJobs = jobs.filter((job) => {
+    // If worker has an active job on the same date/period, hide other new jobs for that date
+    const isMyActiveJob = activeJob?.id === job.id;
+    if (activeJob && !isMyActiveJob && activeJob.date === job.date) {
+      return false;
+    }
     if (activeFilter === 'today') {
       return job.date.includes('આજે') || job.date.includes('Today');
     }

@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Building2, Mail, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check, Briefcase, Users, IndianRupee, CheckCircle2 } from 'lucide-react';
+import { Building2, Mail, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check, Briefcase, Users, IndianRupee, CheckCircle2, Camera } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
-import { ReferralProfileSection } from '../../components/ui/ReferralProfileSection';
 import { Avatar } from '../../components/ui/Avatar';
+import { compressImageFile } from '../../utils/imageCompress';
 
 interface PosterProfileScreenProps {
   onOpenRoleModal: () => void;
@@ -26,6 +26,19 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
   const [city, setCity] = useState(posterProfile.city);
 
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const liveCameraRef = useRef<HTMLInputElement>(null);
+
+  const handleLiveSelfieChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 480, 0.65);
+      updatePosterProfile({ photoUrl: compressed });
+      showToast(t('profile.photo_updated', '✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!'), 'success');
+    } catch {
+      showToast('ફોટો અપડેટ કરવામાં ભૂલ થઈ', 'error');
+    }
+  };
 
   const handleSave = () => {
     updatePosterProfile({ name, companyName, email, city });
@@ -49,12 +62,30 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
         <div className="absolute top-0 left-0 right-0 h-2 bg-accent" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3.5">
-            <Avatar
-              src={posterProfile.photoUrl || ''}
-              name={posterProfile.name || posterProfile.companyName || 'Contractor'}
-              size="lg"
-              verified={true}
-            />
+            <div className="flex flex-col items-center gap-1">
+              <Avatar
+                src={posterProfile.photoUrl || ''}
+                name={posterProfile.name || posterProfile.companyName || 'Contractor'}
+                size="lg"
+                verified={true}
+              />
+              <input
+                ref={liveCameraRef}
+                type="file"
+                accept="image/*"
+                capture="user"
+                className="hidden"
+                onChange={handleLiveSelfieChange}
+              />
+              <button
+                type="button"
+                onClick={() => liveCameraRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[10px] font-bold text-primary"
+              >
+                <Camera className="w-3 h-3" />
+                <span>{t('profile.change_live_selfie', 'સેલ્ફી બદલો')}</span>
+              </button>
+            </div>
             <div>
               <h3 className="text-xl font-extrabold text-primary">
                 {posterProfile.companyName || 'મારી કંપની'}
@@ -196,13 +227,6 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
           ડેશબોર્ડ જુઓ
         </button>
       </div>
-
-      {/* Refer & Earn Section */}
-      <ReferralProfileSection
-        ownerName={posterProfile.name || posterProfile.companyName || 'Contractor'}
-        ownerPhone={posterProfile.phone || phone}
-        ownerRole="job_poster"
-      />
 
       {/* Logout button */}
       <div className="pt-2">

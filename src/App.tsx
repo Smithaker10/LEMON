@@ -17,6 +17,7 @@ import { OnboardingScreen } from './screens/OnboardingScreen';
 import { WorkerMapHome } from './screens/WorkerMapHome';
 import { JobsScreen } from './screens/JobsScreen';
 import { MyWorkScreen } from './screens/MyWorkScreen';
+import { NotificationsScreen } from './screens/NotificationsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 
@@ -347,6 +348,7 @@ export const App: React.FC = () => {
           <>
             {activeTab === 'jobs' && <JobsScreen />}
             {activeTab === 'my_work' && <MyWorkScreen />}
+            {activeTab === 'notifications' && <NotificationsScreen />}
             {activeTab === 'profile' && (
               <ProfileScreen onOpenSettings={() => setIsSettingsOpen(true)} />
             )}

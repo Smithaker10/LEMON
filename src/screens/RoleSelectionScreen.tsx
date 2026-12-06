@@ -12,12 +12,7 @@ export const RoleSelectionScreen: React.FC = () => {
   const {
     setPortal,
     completeRoleSelection,
-    showToast,
-    pendingReferralCode,
-    creditReferralEnrollment,
-    phone,
-    profile,
-    posterProfile
+    showToast
   } = useAppStore();
 
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -27,12 +22,6 @@ export const RoleSelectionScreen: React.FC = () => {
   const [error, setError] = useState(false);
 
   const handleSelectRole = (role: 'worker' | 'job_poster' | 'admin') => {
-    if ((role === 'worker' || role === 'job_poster') && pendingReferralCode) {
-      const displayName = role === 'worker'
-        ? (profile.name || `Worker (${phone})`)
-        : (posterProfile.companyName || posterProfile.name || `Contractor (${phone})`);
-      creditReferralEnrollment(pendingReferralCode, phone, displayName, role);
-    }
     setPortal(role);
     completeRoleSelection();
   };

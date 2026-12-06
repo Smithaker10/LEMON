@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Check, CheckCircle2, Globe, MapPin, Navigation, Sparkles, Clock, Car, Footprints, Volume2, Calendar, Phone
+  Check, CheckCircle2, Globe, MapPin, Navigation, Sparkles, Clock, Car, Footprints, Volume2, Calendar, Phone, Bell
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { OpenStreetMap } from '../components/map/OpenStreetMap';
@@ -17,15 +17,17 @@ export const WorkerMapHome: React.FC = () => {
     jobs,
     posters,
     profile,
+    notifications,
     isAvailableToday,
     toggleAvailability,
     language,
     setLanguage,
-    setPortal,
+    setActiveTab,
     applyForJob,
     showToast,
     openJobDetails,
   } = useAppStore();
+  const unreadNotifs = notifications.filter((n) => !n.read).length;
 
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [sheetSnap, setSheetSnap] = useState<SnapPoint>('peek');
@@ -207,7 +209,7 @@ export const WorkerMapHome: React.FC = () => {
         <OpenStreetMap
           center={mapCenter}
           zoom={13}
-          jobs={dateFilteredJobs}
+          jobs={appliedJobOnSelectedDate ? [appliedJobOnSelectedDate] : dateFilteredJobs}
           selectedJobId={selectedJob?.id}
           onSelectJob={handleSelectJob}
           fullScreen
@@ -232,6 +234,20 @@ export const WorkerMapHome: React.FC = () => {
             </div>
 
             <div className="pointer-events-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('notifications')}
+                className="relative p-2 rounded-2xl bg-white shadow-soft text-primary"
+                aria-label="Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadNotifs > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] bg-lemonRed text-white text-[9px] font-black rounded-full flex items-center justify-center px-1">
+                    {unreadNotifs}
+                  </span>
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={handleToggleAvailability}

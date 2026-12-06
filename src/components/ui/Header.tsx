@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Globe, Download } from 'lucide-react';
+import { Globe, Bell } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { Language } from '../../types';
@@ -16,8 +16,9 @@ export const Header: React.FC<HeaderProps> = ({
   onInstallClick
 }) => {
   const { t } = useTranslation();
-  const { language, setLanguage, isAvailableToday } = useAppStore();
+  const { language, setLanguage, isAvailableToday, notifications, setActiveTab } = useAppStore();
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const unreadCount = notifications.filter(n => !n.read).length;
 
   const languages: { code: Language; label: string; script: string }[] = [
     { code: 'gu', label: 'Gujarati', script: 'ગુજરાતી' },
@@ -35,8 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex items-center justify-between px-4 py-3">
         {/* Digital Labour Chowk Brand */}
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center shadow-soft">
-            <span className="text-xl">🍋</span>
+          <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-soft shrink-0">
+            <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
@@ -58,8 +59,21 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Right Actions: Language Selector */}
+        {/* Right Actions: Notifications & Language Selector */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('notifications')}
+            className="relative p-2 rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-200 text-primary active:scale-95 transition-all"
+            aria-label="Notifications"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] bg-lemonRed text-white text-[9px] font-black rounded-full flex items-center justify-center px-1">
+                {unreadCount}
+              </span>
+            )}
+          </button>
           {/* Quick Language Switcher Dropdown */}
           <div className="relative">
             <button
