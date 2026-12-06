@@ -179,7 +179,7 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onOpenDetails }) => {
 
       {/* Action Buttons: Accept / Decline / Apply / Check-in */}
       <div className="pt-2 border-t border-gray-100">
-        {job.status === 'assigned' ? (
+        {job.status === 'assigned' || myAssignment?.status === 'applied' ? (
           <div className="grid grid-cols-2 gap-3">
             <Button
               variant="danger"

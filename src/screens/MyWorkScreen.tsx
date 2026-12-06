@@ -1,26 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarCheck, CheckCircle2, Clock, XCircle, AlertCircle } from 'lucide-react';
+import { CalendarCheck } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { JobCard } from '../components/jobs/JobCard';
 import { SpeechButton } from '../components/ui/SpeechButton';
+import { formatDateToIso, matchesJobDate } from '../utils/dateUtils';
 
 export const MyWorkScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { jobs, openJobDetails } = useAppStore();
+  const { jobs, profile, openJobDetails } = useAppStore();
 
-  const [activeSubTab, setActiveSubTab] = useState<'today' | 'upcoming' | 'completed' | 'cancelled'>('today');
+  const [activeSubTab, setActiveSubTab] = useState<'today' | 'completed' | 'upcoming' | 'cancelled'>('today');
+  const todayIso = useMemo(() => formatDateToIso(new Date()), []);
+
+  const myJobs = useMemo(() => {
+    return jobs.filter((j) =>
+      j.assignedWorkers.some((w) => w.workerId === profile.id && w.status !== 'declined')
+    );
+  }, [jobs, profile.id]);
 
   const getJobsByTab = () => {
     switch (activeSubTab) {
       case 'today':
-        return jobs.filter((j) => (j.date.includes('આજે') || j.date.includes('Today')) && j.status !== 'declined');
-      case 'upcoming':
-        return jobs.filter((j) => !j.date.includes('આજે') && !j.date.includes('Today') && j.status !== 'declined' && j.status !== 'completed');
+        return myJobs.filter(
+          (j) =>
+            j.status !== 'completed' &&
+            j.status !== 'cancelled' &&
+            matchesJobDate(j, todayIso)
+        );
       case 'completed':
-        return jobs.filter((j) => j.status === 'completed');
+        return myJobs.filter((j) => j.status === 'completed');
+      case 'upcoming':
+        return myJobs.filter(
+          (j) =>
+            j.status !== 'completed' &&
+            j.status !== 'cancelled' &&
+            !matchesJobDate(j, todayIso)
+        );
       case 'cancelled':
-        return jobs.filter((j) => j.status === 'declined' || j.status === 'cancelled');
+        return myJobs.filter((j) => j.status === 'declined' || j.status === 'cancelled');
       default:
         return [];
     }
@@ -30,26 +48,25 @@ export const MyWorkScreen: React.FC = () => {
 
   return (
     <div className="space-y-4 pb-24">
-      {/* Title */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-extrabold text-primary tracking-tight font-heading">
-            {t('my_work.title')}
+            {t('my_work.title', 'મારું કામ (My Work)')}
           </h2>
           <p className="text-xs sm:text-sm font-semibold text-secondary">
-            તમારું દૈનિક અને પૂર્ણ થયેલ કામ
+            આજનું લાઇવ કામ અને પૂર્ણ થયેલ કામની વિગત
           </p>
         </div>
-        <SpeechButton textToSpeak={t('my_work.title')} size="sm" />
+        <SpeechButton textToSpeak={t('my_work.title', 'મારું કામ')} size="sm" />
       </div>
 
       {/* Sub Tabs */}
       <div className="grid grid-cols-4 gap-1.5 p-1 bg-gray-200/70 rounded-2xl">
         {[
-          { id: 'today', labelKey: 'my_work.tab_today' },
-          { id: 'upcoming', labelKey: 'my_work.tab_upcoming' },
-          { id: 'completed', labelKey: 'my_work.tab_completed' },
-          { id: 'cancelled', labelKey: 'my_work.tab_cancelled' }
+          { id: 'today', label: 'આજનું લાઇવ' },
+          { id: 'completed', label: 'પૂર્ણ કામ' },
+          { id: 'upcoming', label: 'આવનાર' },
+          { id: 'cancelled', label: 'રદ' }
         ].map((tab) => {
           const isActive = activeSubTab === tab.id;
           return (
@@ -62,13 +79,12 @@ export const MyWorkScreen: React.FC = () => {
                   : 'text-secondary-dark hover:text-primary'
               }`}
             >
-              {t(tab.labelKey)}
+              {tab.label}
             </button>
           );
         })}
       </div>
 
-      {/* Content Feed */}
       {displayedJobs.length > 0 ? (
         <div className="space-y-4">
           {displayedJobs.map((job) => (
@@ -79,10 +95,10 @@ export const MyWorkScreen: React.FC = () => {
         <div className="p-12 text-center bg-card rounded-4xl border border-dashed border-gray-200 my-6">
           <CalendarCheck className="w-12 h-12 text-gray-300 mx-auto mb-3" />
           <h4 className="text-base font-bold text-gray-700">
-            {t('my_work.no_work_in_tab')}
+            {t('my_work.no_work_in_tab', 'આ વિભાગમાં કોઈ કામ નથી')}
           </h4>
           <p className="text-xs text-secondary mt-1">
-            નવું કામ સ્વીકારવા માટે હોમ સ્ક્રીન પર ફાળવેલ કામ જુઓ.
+            નવું કામ જોવા માટે &quot;કામ (Jobs)&quot; ટેબ જુઓ.
           </p>
         </div>
       )}

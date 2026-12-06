@@ -4,25 +4,30 @@ import {
   MapPin,
   Phone,
   AlertOctagon,
-  CheckCircle2,
   KeyRound,
   Navigation,
-  FileText
+  FileText,
+  Check,
+  Calendar
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Job } from '../types';
 import { JobCard } from '../components/jobs/JobCard';
 import { DisputeModal } from '../components/jobs/DisputeModal';
 import { Button } from '../components/ui/Button';
+import { DateSelectorBar } from '../components/ui/DateSelectorBar';
+import { formatDateToIso, generateDateStrip, matchesJobDate } from '../utils/dateUtils';
 import { doesJobMatchWorker, getPosterPhoneForJob, hasJobTimeConflict } from '../utils/jobMatching';
 
 export const JobsScreen: React.FC = () => {
-  const { jobs, posters, profile, openJobDetails, setCheckInModalJob } = useAppStore();
+  const { jobs, posters, profile, language, openJobDetails, setCheckInModalJob, acceptJob, showToast } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'assigned' | 'available'>('assigned');
   const [disputeJob, setDisputeJob] = useState<Job | null>(null);
+  const todayIso = useMemo(() => formatDateToIso(new Date()), []);
+  const [selectedAvailDate, setSelectedAvailDate] = useState<string>(todayIso);
 
-  // Live assigned jobs for this worker
+  // Live assigned / pending-accept jobs for this worker
   const assignedJobs = useMemo(() => {
     return jobs.filter(
       (j) =>
@@ -34,8 +39,8 @@ export const JobsScreen: React.FC = () => {
     );
   }, [jobs, profile.id]);
 
-  // Available jobs: only matching skills, open slots, and no time conflict with live jobs
-  const availableJobs = useMemo(() => {
+  // All eligible open jobs (matching skill, open slots, no time conflict on that specific date)
+  const allEligibleAvailableJobs = useMemo(() => {
     return jobs.filter((job) => {
       if (job.status === 'completed' || job.status === 'cancelled') return false;
       const isMine = job.assignedWorkers.some(
@@ -43,7 +48,7 @@ export const JobsScreen: React.FC = () => {
       );
       if (isMine) return false;
 
-      // If worker has a live job overlapping this job's date/time, hide it
+      // Per-date/time conflict lock only (tomorrow job does NOT block today, today does NOT block tomorrow)
       if (assignedJobs.some((active) => hasJobTimeConflict(active, job))) {
         return false;
       }
@@ -56,6 +61,19 @@ export const JobsScreen: React.FC = () => {
       return doesJobMatchWorker(job, profile);
     });
   }, [jobs, assignedJobs, profile]);
+
+  const availableJobs = useMemo(() => {
+    return allEligibleAvailableJobs.filter((job) => matchesJobDate(job, selectedAvailDate));
+  }, [allEligibleAvailableJobs, selectedAvailDate]);
+
+  const availCountByDate = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const strip = generateDateStrip(14, language);
+    strip.forEach((d) => {
+      counts[d.dateStr] = allEligibleAvailableJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
+    });
+    return counts;
+  }, [allEligibleAvailableJobs, language]);
 
   return (
     <div className="space-y-4 pb-24">
@@ -100,30 +118,52 @@ export const JobsScreen: React.FC = () => {
           <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
             activeTab === 'available' ? 'bg-accent text-primary' : 'bg-white text-gray-700'
           }`}>
-            {availableJobs.length}
+            {allEligibleAvailableJobs.length}
           </span>
         </button>
       </div>
 
-      {/* TAB 1: Assigned Jobs (Strictly JD, Poster Phone, Location, Raise Dispute, Check In button if not checked in) */}
+      {/* TAB 1: Assigned Jobs */}
       {activeTab === 'assigned' && (
         assignedJobs.length > 0 ? (
           <div className="space-y-4">
             {assignedJobs.map((job) => {
               const myAssignment = job.assignedWorkers.find((w) => w.workerId === profile.id);
+              const isPendingAccept = myAssignment?.status === 'applied';
               const isCheckedIn = myAssignment?.status === 'checked_in';
+              const isLiveToday = !isPendingAccept && matchesJobDate(job, todayIso);
               const posterPhone = getPosterPhoneForJob(job, posters);
               const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${job.mapCoords.lat},${job.mapCoords.lng}`;
 
               return (
                 <div
                   key={job.id}
-                  className="bg-white rounded-3xl p-5 border border-gray-200 shadow-soft space-y-4"
+                  className={`rounded-3xl p-5 border-2 shadow-soft space-y-4 ${
+                    isPendingAccept
+                      ? 'bg-white border-gray-300'
+                      : isLiveToday
+                      ? 'bg-emerald-50 border-emerald-500'
+                      : 'bg-amber-50 border-amber-400'
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-[11px] font-black uppercase text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                        {isCheckedIn ? '✓ હાજરી નોંધાઈ ગઈ (Checked In)' : 'ફાળવેલ કામ (Assigned)'}
+                      <span className={`text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                        isPendingAccept
+                          ? 'bg-gray-100 text-gray-800'
+                          : isCheckedIn
+                          ? 'bg-emerald-600 text-white'
+                          : isLiveToday
+                          ? 'bg-emerald-200 text-emerald-900'
+                          : 'bg-amber-200 text-amber-900'
+                      }`}>
+                        {isPendingAccept
+                          ? 'સ્વીકારવાનું બાકી (Pending Accept)'
+                          : isCheckedIn
+                          ? '✓ હાજરી નોંધાઈ ગઈ (Checked In)'
+                          : isLiveToday
+                          ? 'લાઇવ કામ (Live Today)'
+                          : 'આવનાર કામ (Upcoming)'}
                       </span>
                       <h3 className="text-lg font-extrabold text-primary mt-1.5">
                         {job.title}
@@ -135,7 +175,7 @@ export const JobsScreen: React.FC = () => {
                   </div>
 
                   {/* Job Description (JD) */}
-                  <div className="bg-gray-50 rounded-2xl p-3.5 border border-gray-100 space-y-1">
+                  <div className="bg-white/90 rounded-2xl p-3.5 border border-gray-100 space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-extrabold text-primary">
                       <FileText className="w-3.5 h-3.5" />
                       <span>કામની વિગત (Job Description)</span>
@@ -160,7 +200,7 @@ export const JobsScreen: React.FC = () => {
                   )}
 
                   {/* Location */}
-                  <div className="flex items-start justify-between gap-2 p-3 rounded-2xl bg-gray-50 border border-gray-100 text-xs font-semibold text-gray-700">
+                  <div className="flex items-start justify-between gap-2 p-3 rounded-2xl bg-white/90 border border-gray-100 text-xs font-semibold text-gray-700">
                     <div className="flex items-start gap-2">
                       <MapPin className="w-4 h-4 text-lemonRed shrink-0 mt-0.5" />
                       <span>{job.location}</span>
@@ -176,9 +216,22 @@ export const JobsScreen: React.FC = () => {
                     </a>
                   </div>
 
-                  {/* Actions: Check In (hidden once checked in) & Raise Dispute */}
+                  {/* Actions */}
                   <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                    {!isCheckedIn && (
+                    {isPendingAccept ? (
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        className="flex-1"
+                        onClick={() => {
+                          acceptJob(job.id);
+                          showToast('✓ કામ સ્વીકારી લીધું!', 'success');
+                        }}
+                        leftIcon={<Check className="w-4 h-4 text-accent" />}
+                      >
+                        કામ સ્વીકારો (Accept Job)
+                      </Button>
+                    ) : !isCheckedIn ? (
                       <Button
                         variant="accent"
                         size="lg"
@@ -188,7 +241,7 @@ export const JobsScreen: React.FC = () => {
                       >
                         Check In
                       </Button>
-                    )}
+                    ) : null}
 
                     <Button
                       variant="danger"
@@ -211,41 +264,47 @@ export const JobsScreen: React.FC = () => {
               કોઈ ફાળવેલ કામ નથી (None)
             </h4>
             <p className="text-xs text-secondary mt-1">
-              તમારી કેટેગરી મુજબ નવું કામ પસંદ કરવા &quot;ઉપલબ્ધ કામ&quot; ટેબ જુઓ.
+              નવું કામ શોધવા &quot;ઉપલબ્ધ કામ (Available)&quot; ટેબમાં તારીખ પસંદ કરો.
             </p>
           </div>
         )
       )}
 
-      {/* TAB 2: Available Jobs */}
+      {/* TAB 2: Available Jobs with Calendar */}
       {activeTab === 'available' && (
-        assignedJobs.length > 0 ? (
-          <div className="p-8 text-center bg-amber-50 rounded-3xl border border-amber-200 space-y-2">
-            <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-            <h4 className="text-sm font-extrabold text-primary">
-              તમારું લાઇવ કામ ચાલુ છે (Live Job Active)
-            </h4>
-            <p className="text-xs text-amber-900 font-medium">
-              જ્યાં સુધી તમારું ચાલુ કામ પૂર્ણ ન થાય ત્યાં સુધી સમાન સમયનું બીજું કામ દેખાશે નહીં. &quot;ફાળવેલ કામ&quot; ટેબમાં વિગત જુઓ.
-            </p>
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-2 border border-gray-200 shadow-2xs">
+            <div className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-black uppercase text-secondary">
+              <Calendar className="w-3.5 h-3.5 text-primary" />
+              <span>તારીખ મુજબ કામ જુઓ (Calendar)</span>
+            </div>
+            <DateSelectorBar
+              selectedDate={selectedAvailDate}
+              onSelectDate={setSelectedAvailDate}
+              showAllOption={true}
+              jobCountByDate={availCountByDate}
+              compact={true}
+            />
           </div>
-        ) : availableJobs.length > 0 ? (
-          <div className="space-y-4">
-            {availableJobs.map((job) => (
-              <JobCard key={job.id} job={job} onOpenDetails={openJobDetails} />
-            ))}
-          </div>
-        ) : (
-          <div className="p-12 text-center bg-card rounded-4xl border border-dashed border-gray-200 my-4">
-            <Briefcase className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <h4 className="text-base font-bold text-gray-700">
-              કોઈ ઉપલબ્ધ કામ મળ્યું નથી (None)
-            </h4>
-            <p className="text-xs text-secondary mt-1">
-              તમારી કેટેગરી મુજબ નવું કામ આવતા જ અહીં દેખાશે.
-            </p>
-          </div>
-        )
+
+          {availableJobs.length > 0 ? (
+            <div className="space-y-4">
+              {availableJobs.map((job) => (
+                <JobCard key={job.id} job={job} onOpenDetails={openJobDetails} />
+              ))}
+            </div>
+          ) : (
+            <div className="p-12 text-center bg-card rounded-4xl border border-dashed border-gray-200 my-4">
+              <Briefcase className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+              <h4 className="text-base font-bold text-gray-700">
+                આ તારીખે કોઈ ઉપલબ્ધ કામ નથી (None)
+              </h4>
+              <p className="text-xs text-secondary mt-1">
+                આવતીકાલ અથવા અન્ય તારીખ પસંદ કરીને કામ જુઓ.
+              </p>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Dispute Modal */}

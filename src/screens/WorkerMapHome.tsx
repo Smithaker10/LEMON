@@ -25,6 +25,7 @@ export const WorkerMapHome: React.FC = () => {
     setLanguage,
     setActiveTab,
     applyForJob,
+    acceptJob,
     showToast,
     openJobDetails,
   } = useAppStore();
@@ -39,9 +40,9 @@ export const WorkerMapHome: React.FC = () => {
     profile.locationCoords.lng,
   ]);
 
-  // Date selection state: default to 'today' (ISO string of current day)
+  // Date selection state: default to 'all' or today; dashboard shows worker's applied/assigned jobs
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [selectedDate, setSelectedDate] = useState<string>('all');
 
   const languages: { code: Language; label: string }[] = [
     { code: 'gu', label: 'ગુજરાતી' },
@@ -49,56 +50,38 @@ export const WorkerMapHome: React.FC = () => {
     { code: 'en', label: 'EN' },
   ];
 
-  // Filter jobs by selected date, skill match, and active status (synced with JobsScreen)
-  const dateFilteredJobs = useMemo(() => {
-    return jobs.filter((job) => {
-      const isMine = job.assignedWorkers.some(
-        (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
-      );
-      if (job.status === 'completed' || job.status === 'cancelled') {
-        return false;
-      }
-      if (!isMine) {
-        const filledCount = job.assignedWorkers.filter((w) =>
-          ['applied', 'accepted', 'checked_in'].includes(w.status)
-        ).length;
-        if (filledCount >= (job.workersRequired || 1)) return false;
-        if (!doesJobMatchWorker(job, profile)) return false;
-      }
-      return matchesJobDate(job, selectedDate);
-    });
-  }, [jobs, selectedDate, profile]);
+  // Dashboard shows ONLY jobs the worker has applied to / been auto-assigned to
+  const myAppliedJobs = useMemo(() => {
+    return jobs.filter(
+      (job) =>
+        job.status !== 'completed' &&
+        job.status !== 'cancelled' &&
+        job.assignedWorkers.some(
+          (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+        )
+    );
+  }, [jobs, profile.id]);
 
-  // Count jobs per date for badges (using exact same matching logic)
+  // Filter worker's dashboard jobs by selected date
+  const dateFilteredJobs = useMemo(() => {
+    return myAppliedJobs.filter((job) => matchesJobDate(job, selectedDate));
+  }, [myAppliedJobs, selectedDate]);
+
+  // Count jobs per date for badges on dashboard
   const jobCountByDate = useMemo(() => {
     const counts: Record<string, number> = {};
     const strip = generateDateStrip(14, language);
-    const eligibleJobs = jobs.filter((job) => {
-      if (job.status === 'completed' || job.status === 'cancelled') return false;
-      const isMine = job.assignedWorkers.some(
-        (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
-      );
-      if (isMine) return true;
-      const filledCount = job.assignedWorkers.filter((w) =>
-        ['applied', 'accepted', 'checked_in'].includes(w.status)
-      ).length;
-      return filledCount < (job.workersRequired || 1) && doesJobMatchWorker(job, profile);
-    });
-
     strip.forEach((d) => {
-      counts[d.dateStr] = eligibleJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
+      counts[d.dateStr] = myAppliedJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
     });
     return counts;
-  }, [jobs, language, profile]);
+  }, [myAppliedJobs, language]);
 
   const wages = dateFilteredJobs.map((j) => j.dailyWage);
   const minWage = wages.length ? Math.min(...wages) : 0;
   const maxWage = wages.length ? Math.max(...wages) : 0;
 
-  const myWork = useMemo(
-    () => dateFilteredJobs.filter((j) => j.assignedWorkers.some((w) => w.workerId === profile.id)),
-    [dateFilteredJobs, profile.id]
-  );
+  const myWork = dateFilteredJobs;
 
   const activeJob = useMemo(
     () =>
@@ -106,24 +89,15 @@ export const WorkerMapHome: React.FC = () => {
         (j) =>
           j.status !== 'completed' &&
           j.status !== 'cancelled' &&
+          matchesJobDate(j, todayIso) &&
           j.assignedWorkers.some(
-            (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+            (w) => w.workerId === profile.id && ['accepted', 'checked_in'].includes(w.status)
           )
       ),
-    [jobs, profile.id]
+    [jobs, profile.id, todayIso]
   );
 
-  // If the worker already applied/accepted a job on the selected day, only show that job (hide new jobs)
-  const appliedJobOnSelectedDate = useMemo(() => {
-    if (selectedDate === 'all') return null;
-    return (
-      dateFilteredJobs.find((j) =>
-        j.assignedWorkers.some(
-          (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
-        )
-      ) || null
-    );
-  }, [dateFilteredJobs, selectedDate, profile.id]);
+  const appliedJobOnSelectedDate = null;
 
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
@@ -419,20 +393,44 @@ export const WorkerMapHome: React.FC = () => {
             </div>
           )}
 
+          {/* Color Legend for Applied/Assigned Dashboard Jobs */}
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-gray-50 rounded-xl border border-gray-100 text-[10px] font-bold">
+            <span className="flex items-center gap-1 text-emerald-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+              લાઇવ (Live)
+            </span>
+            <span className="flex items-center gap-1 text-amber-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
+              આવનાર (Upcoming)
+            </span>
+            <span className="flex items-center gap-1 text-gray-700">
+              <span className="w-2.5 h-2.5 rounded-full bg-white border-2 border-gray-400 inline-block" />
+              સ્વીકારવાનું બાકી (Accept)
+            </span>
+          </div>
+
           <div className="space-y-2">
             {listJobs.length === 0 ? (
               <div className="py-8 text-center text-secondary text-sm">
                 <Calendar className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                <p className="font-bold text-primary">{t('map_home.no_jobs')}</p>
+                <p className="font-bold text-primary">કોઈ અરજી કરેલ કામ નથી</p>
                 <p className="text-xs text-gray-400 mt-1">
-                  આ તારીખે કોઈ જોબ મળેલ નથી. ઉપરથી બીજી તારીખ અથવા 'બધું' પસંદ કરો.
+                  નવા કામ માટે નીચે &quot;કામ (Jobs)&quot; ટેબમાં ઉપલબ્ધ કામ જુઓ.
                 </p>
               </div>
             ) : (
               listJobs.map((job) => {
                 const isSelected = selectedJob?.id === job.id;
-                const isAssignedToMe = job.assignedWorkers.some((w) => w.workerId === profile.id);
-                const hasActiveBlock = Boolean(activeJob && !isAssignedToMe);
+                const myAssignment = job.assignedWorkers.find((w) => w.workerId === profile.id);
+                const isPendingAccept = myAssignment?.status === 'applied';
+                const isLiveToday = !isPendingAccept && matchesJobDate(job, todayIso);
+                const cardColorClass = isPendingAccept
+                  ? 'border-2 border-gray-300 bg-white shadow-soft'
+                  : isLiveToday
+                  ? 'border-2 border-emerald-500 bg-emerald-50 shadow-soft'
+                  : 'border-2 border-amber-400 bg-amber-50 shadow-soft';
+                const isAssignedToMe = Boolean(myAssignment);
+                const hasActiveBlock = false;
                 const contractorPhone =
                   job.posterPhone ||
                   posters.find((p) => p.id === job.posterId)?.phone ||
@@ -442,12 +440,8 @@ export const WorkerMapHome: React.FC = () => {
                   <div
                     key={job.id}
                     onClick={() => handleSelectJob(job)}
-                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                      isAssignedToMe
-                        ? 'border-2 border-emerald-500 bg-emerald-50 shadow-soft'
-                        : isSelected
-                        ? 'border-primary bg-yellow-50/50 shadow-soft'
-                        : 'border-gray-100 bg-white shadow-2xs hover:border-gray-200'
+                    className={`p-3.5 rounded-2xl transition-all cursor-pointer ${cardColorClass} ${
+                      isSelected ? 'ring-2 ring-primary/30' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -526,10 +520,24 @@ export const WorkerMapHome: React.FC = () => {
                         {t('jobs.view_details')}
                       </button>
 
-                      {isAssignedToMe ? (
-                        <span className="text-xs font-bold text-primary flex items-center gap-1 bg-accent/40 px-2.5 py-1 rounded-xl">
+                      {isPendingAccept ? (
+                        <Button
+                          variant="primary"
+                          size="md"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            acceptJob(job.id);
+                            showToast(t('jobs.accepted_success', '✓ કામ સ્વીકારી લીધું!'), 'success');
+                          }}
+                        >
+                          સ્વીકારો (Accept)
+                        </Button>
+                      ) : isAssignedToMe ? (
+                        <span className={`text-xs font-bold flex items-center gap-1 px-2.5 py-1 rounded-xl ${
+                          isLiveToday ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-primary'
+                        }`}>
                           <Check className="w-3.5 h-3.5" />
-                          {t('jobs.assigned_badge')}
+                          {isLiveToday ? 'લાઇવ (Live)' : 'આવનાર (Upcoming)'}
                         </span>
                       ) : (
                         <Button

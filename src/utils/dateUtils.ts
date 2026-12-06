@@ -77,28 +77,32 @@ export function matchesJobDate(job: { date: string; targetDate?: string }, selec
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowIso = formatDateToIso(tomorrow);
 
+  const dateLower = (job.date || '').toLowerCase();
+  const isTodayText = dateLower.includes('આજે') || dateLower.includes('today') || dateLower.includes('आज');
+  const isTomorrowText = dateLower.includes('આવતીકાલે') || dateLower.includes('tomorrow') || dateLower.includes('कल');
+
   // Normalize targetDate if present (supports 'YYYY-MM-DD' or ISO timestamps)
   if (job.targetDate) {
     const normalizedTarget = String(job.targetDate).trim().slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(normalizedTarget)) {
+      // Legacy sample data had hardcoded '2026-11-18' with relative text 'આજે (Today)' / 'આવતીકાલે'
+      if (normalizedTarget === '2026-11-18') {
+        if (isTodayText) return selectedDateIso === todayIso;
+        if (isTomorrowText) return selectedDateIso === tomorrowIso;
+      }
       return normalizedTarget === selectedDateIso;
     }
   }
 
-  // Fallback heuristic based on display date string
-  const dateLower = (job.date || '').toLowerCase();
-  const isTodayJob = dateLower.includes('આજે') || dateLower.includes('today') || dateLower.includes('आज');
-  const isTomorrowJob = dateLower.includes('આવતીકાલે') || dateLower.includes('tomorrow') || dateLower.includes('कल');
-
-  if (selectedDateIso === todayIso && isTodayJob) {
+  if (isTodayText && selectedDateIso === todayIso) {
     return true;
   }
 
-  if (selectedDateIso === tomorrowIso && isTomorrowJob) {
+  if (isTomorrowText && selectedDateIso === tomorrowIso) {
     return true;
   }
 
-  // Match explicit YYYY-MM-DD or DD/MM/YYYY or 'D MMM' (e.g. '6 Dec')
+  // Match explicit YYYY-MM-DD or DD/MM/YYYY or 'D MMM' (e.g. '6 Dec', '7 Dec')
   if ((job.date || '').includes(selectedDateIso)) return true;
 
   const parsedSel = new Date(`${selectedDateIso}T00:00:00`);
@@ -106,8 +110,9 @@ export function matchesJobDate(job: { date: string; targetDate?: string }, selec
     const dayNum = String(parsedSel.getDate());
     const monthShort = EN_MONTHS[parsedSel.getMonth()].toLowerCase();
     const ddmmyyyy = `${String(parsedSel.getDate()).padStart(2, '0')}/${String(parsedSel.getMonth() + 1).padStart(2, '0')}/${parsedSel.getFullYear()}`;
-    if ((job.date || '').includes(ddmmyyyy)) return true;
-    if (dateLower.includes(monthShort) && dateLower.includes(dayNum)) return true;
+    const ddmmyyyyDash = ddmmyyyy.replace(/\//g, '-');
+    if ((job.date || '').includes(ddmmyyyy) || (job.date || '').includes(ddmmyyyyDash)) return true;
+    if (dateLower.includes(monthShort) && new RegExp(`\\b${dayNum}\\b`).test(dateLower)) return true;
   }
 
   return false;

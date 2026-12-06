@@ -82,15 +82,15 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
             </div>
           </div>
 
-          {/* Release Notes */}
-          <div className="my-4 p-3.5 bg-gray-50 rounded-2xl border border-gray-100 text-xs text-gray-700 space-y-2 max-h-36 overflow-y-auto">
-            <p className="font-bold text-primary flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>નવા ફેરફારો (What's New):</span>
+          {/* Restart Notice (No release description shown) */}
+          <div className="my-4 p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-900 space-y-1 text-center">
+            <p className="font-extrabold text-primary flex items-center justify-center gap-1.5">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>અપડેટ કર્યા પછી એપ ફરીથી શરૂ કરો</span>
             </p>
-            <div className="whitespace-pre-line text-[11px] font-medium leading-relaxed text-gray-600">
-              {updateInfo.releaseNotesGu || updateInfo.releaseNotes}
-            </div>
+            <p className="text-[11px] font-semibold text-amber-800">
+              Please restart the application after updating.
+            </p>
           </div>
 
           {/* Action Buttons */}

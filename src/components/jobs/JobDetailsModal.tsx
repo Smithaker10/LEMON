@@ -354,7 +354,7 @@ export const JobDetailsModal: React.FC<JobDetailsModalProps> = ({ job, onClose }
 
             {/* Sticky Bottom Actions */}
             <div className="p-4 border-t border-gray-100 bg-white/95 backdrop-blur-xs pb-safe shrink-0 mt-auto">
-              {job.status === 'assigned' ? (
+              {job.status === 'assigned' || myAssignment?.status === 'applied' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <Button
                     variant="danger"

@@ -88,15 +88,21 @@ export function doesJobMatchWorker(job: Job, worker: WorkerProfile): boolean {
 }
 
 function normalizeJobDayKey(job: { date?: string; targetDate?: string }): string {
-  if (job.targetDate) {
-    return job.targetDate.slice(0, 10);
-  }
   const todayIso = formatDateToIso(new Date());
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowIso = formatDateToIso(tomorrow);
 
   const dLower = (job.date || '').toLowerCase();
+  if (job.targetDate) {
+    const norm = String(job.targetDate).trim().slice(0, 10);
+    if (norm === '2026-11-18') {
+      if (dLower.includes('આજે') || dLower.includes('today') || dLower.includes('आज')) return todayIso;
+      if (dLower.includes('આવતીકાલે') || dLower.includes('tomorrow') || dLower.includes('कल')) return tomorrowIso;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(norm)) return norm;
+  }
+
   if (dLower.includes('આજે') || dLower.includes('today') || dLower.includes('आज')) return todayIso;
   if (dLower.includes('આવતીકાલે') || dLower.includes('tomorrow') || dLower.includes('कल')) return tomorrowIso;
   return (job.date || '').trim();
@@ -129,7 +135,7 @@ function parseTimeRangeMinutes(timeStr?: string): [number, number] | null {
 export function hasJobTimeConflict(jobA: Job, jobB: Job): boolean {
   const dayA = normalizeJobDayKey(jobA);
   const dayB = normalizeJobDayKey(jobB);
-  if (dayA && dayB && dayA !== dayB) return false;
+  if (!dayA || !dayB || dayA !== dayB) return false;
 
   const rangeA = parseTimeRangeMinutes(jobA.time);
   const rangeB = parseTimeRangeMinutes(jobB.time);

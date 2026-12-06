@@ -520,24 +520,28 @@ export const useAppStore = create<AppState>()(
           return false;
         }
 
-        // 4. Auto-assign immediately (FCFS, no manual contractor review)
+        // 4. Auto-assign as 'applied' (pending worker Accept — do NOT count as accepted until worker clicks Accept)
         const newAssignment: JobAssignment = {
           workerId: currentWorker.id,
           workerName: currentWorker.name,
           skills: currentWorker.skills,
           phone: currentWorker.phone,
           photoUrl: currentWorker.photoUrl,
-          status: 'accepted',
+          status: 'applied',
           appliedAt: 'હમણાં જ (Just now)'
         };
 
+        const acceptedCount = targetJob.assignedWorkers.filter((w) =>
+          ['accepted', 'checked_in'].includes(w.status)
+        ).length;
+
         const updatedJob: Job = {
           ...targetJob,
-          workersAssignedCount: filledCount + 1,
+          workersAssignedCount: acceptedCount,
           assignedWorkers: [...targetJob.assignedWorkers, newAssignment],
           timeline: [
             ...targetJob.timeline,
-            { timestamp: 'હમણાં જ', event: `${currentWorker.name} ને કામ ફાળવવામાં આવ્યું (Auto-Assigned)` }
+            { timestamp: 'હમણાં જ', event: `${currentWorker.name} ને કામ ફાળવવામાં આવ્યું (Accept બાકી)` }
           ]
         };
 
@@ -574,17 +578,22 @@ export const useAppStore = create<AppState>()(
                   workerId: state.profile.id,
                   workerName: state.profile.name,
                   skills: state.profile.skills,
+                  phone: state.profile.phone,
+                  photoUrl: state.profile.photoUrl,
                   status: 'accepted'
                 });
               }
+              const acceptedCount = updatedAssignments.filter(
+                (w) => w.status === 'accepted' || w.status === 'checked_in'
+              ).length;
               return {
                 ...job,
-                status: 'accepted' as const,
-                workersAssignedCount: Math.min(job.workersRequired, job.workersAssignedCount + 1),
+                status: acceptedCount >= (job.workersRequired || 1) ? ('accepted' as const) : job.status,
+                workersAssignedCount: acceptedCount,
                 assignedWorkers: updatedAssignments,
                 timeline: [
                   ...job.timeline,
-                  { timestamp: 'હમણાં જ', event: `${state.profile.name} એ કામ સ્વીકાર્યું` }
+                  { timestamp: 'હમણાં જ', event: `${state.profile.name} એ કામ સ્વીકાર્યું (Accepted)` }
                 ]
               };
             }
