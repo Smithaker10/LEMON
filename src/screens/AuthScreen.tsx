@@ -1,36 +1,39 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Phone, ArrowRight, ShieldCheck, CheckCircle2, RotateCcw, Camera, X, RefreshCw } from 'lucide-react';
+import { Phone, ArrowRight, ShieldCheck, CheckCircle2, Camera, RefreshCw, MapPin, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../store/useAppStore';
 import { compressImageFile } from '../utils/imageCompress';
-import { verifyAdminLogin } from '../services/cloudSync';
-import { normalizePhone10 } from '../utils/syncMerge';
-import appLogo from '../assets/app-logo.jpg';
+import { verifyAdminLogin, findExistingUserByPhone } from '../services/cloudSync';
 
-type AuthStep = 'phone' | 'otp' | 'photo';
+type AuthStep = 'phone' | 'naka' | 'photo';
+
+const NAKAS = [
+  { id: 'akhbarnagar', labelKey: 'naka.akhbarnagar', fallback: 'Akhbarnagar (Kitli Circle)' },
+  { id: 'paldi', labelKey: 'naka.paldi', fallback: 'Paldi' },
+  { id: 'ghatlodia', labelKey: 'naka.ghatlodia', fallback: 'Ghatlodia' }
+];
 
 export const AuthScreen: React.FC = () => {
   const { t } = useTranslation();
   const {
     login,
     showToast,
-    setPendingAuthPhoto,
+    updateProfile,
+    updatePosterProfile,
     verifyOtp,
-    referralAccounts,
-    setPendingReferralCode,
     enterAdminViaCode,
-    syncFromCloud,
-    profile,
-    posterProfile,
-    isOnboarded,
-    isPosterOnboarded,
+    restoreFoundProfile,
+    workers,
+    posters
   } = useAppStore();
 
   const [step, setStep] = useState<AuthStep>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [otpCode, setOtpCode] = useState('');
+  const [selectedNaka, setSelectedNaka] = useState<string>('');
+  const [adminMode, setAdminMode] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   // Camera state
@@ -42,87 +45,78 @@ export const AuthScreen: React.FC = () => {
   const streamRef = useRef<MediaStream | null>(null);
   const nativeCameraRef = useRef<HTMLInputElement>(null);
 
-  // ── REFERRAL / ACCESS CODE FLOW ──────────────────────────────────────────
+  // ── NAKA & ADMIN ACCESS FLOW ─────────────────────────────────────────────
 
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const cleanPhone = normalizePhone10(phoneNumber);
+    const cleanPhone = phoneNumber.trim().replace(/\D/g, '');
     if (cleanPhone.length < 10) {
-      showToast('કૃપા કરીને 10 અંકનો ફોન નંબર દાખલ કરો', 'error');
+      showToast(t('auth.enter_valid_phone', 'કૃપા કરીને 10 અંકનો ફોન નંબર દાખલ કરો'), 'error');
       return;
     }
 
     setIsLoading(true);
-    await syncFromCloud();
+    try {
+      // Check if an existing profile already exists for this phone number (local or cloud)
+      const localWorker = workers.find(
+        (w) => String(w.phone || '').replace(/\D/g, '') === cleanPhone && w.name
+      );
+      if (localWorker) {
+        restoreFoundProfile('worker', localWorker);
+        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
+        return;
+      }
+      const localPoster = posters.find(
+        (p) => String(p.phone || '').replace(/\D/g, '') === cleanPhone && p.name
+      );
+      if (localPoster) {
+        restoreFoundProfile('job_poster', localPoster);
+        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
+        return;
+      }
+
+      const cloudMatch = await findExistingUserByPhone(cleanPhone);
+      if (cloudMatch) {
+        restoreFoundProfile(cloudMatch.type, cloudMatch.record);
+        showToast('✓ પ્રોફાઇલ મળી! (Profile Found)', 'success');
+        return;
+      }
+    } finally {
+      setIsLoading(false);
+    }
+
     login(cleanPhone);
-    setIsLoading(false);
-
-    const restored = useAppStore.getState();
-    const hasExisting =
-      (restored.isOnboarded && Boolean(restored.profile.name?.trim())) ||
-      (restored.isPosterOnboarded &&
-        Boolean(restored.posterProfile.companyName?.trim() || restored.posterProfile.name?.trim()));
-
-    setStep('otp');
-    showToast(
-      hasExisting
-        ? '✓ તમારું જૂનું ખાતું મળ્યું! લોગિન કોડ દાખલ કરો (અથવા 123456 વાપરો)'
-        : 'હવે રેફરલ કોડ દાખલ કરો (અથવા 123456 વાપરો)',
-      hasExisting ? 'success' : 'info'
-    );
+    setAdminMode(false);
+    setAdminPassword('');
+    setStep('naka');
   };
 
-  const handleVerifyOtp = async (e?: React.FormEvent) => {
+  const handleConfirmNaka = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const cleanPhone = phoneNumber.trim().replace(/\D/g, '');
-    const cleanCode = otpCode.trim().toUpperCase();
 
-    if (cleanCode.length < 4) {
-      showToast('કૃપા કરીને માન્ય રેફરલ કોડ દાખલ કરો (અથવા 123456)', 'error');
-      return;
-    }
-
-    // 1. Server-side Admin portal verification via AWS API Gateway + DynamoDB
-    setIsLoading(true);
-    const isAdmin = await verifyAdminLogin(cleanPhone, cleanCode);
-    setIsLoading(false);
-    if (isAdmin) {
-      enterAdminViaCode(cleanPhone);
-      showToast('✓ Admin Access Granted!', 'success');
-      return;
-    }
-
-    // 2. Default universal referral code
-    if (cleanCode === '123456') {
-      setPendingReferralCode(null);
-      setCapturedPhoto(null);
-      showToast('✓ કોડ માન્ય! હવે લાઇવ ફોટો લો', 'success');
-      setStep('photo');
-      return;
-    }
-
-    // 3. Unique user-generated or admin-assigned referral code (sync from cloud if not cached yet)
-    let matchedReferral = referralAccounts.find(
-      (r) => r.code.toUpperCase() === cleanCode
-    );
-
-    if (!matchedReferral) {
+    if (adminMode) {
       setIsLoading(true);
-      await syncFromCloud();
+      const isAdmin = await verifyAdminLogin(cleanPhone, adminPassword);
       setIsLoading(false);
-      matchedReferral = useAppStore
-        .getState()
-        .referralAccounts.find((r) => r.code.toUpperCase() === cleanCode);
+      if (isAdmin) {
+        enterAdminViaCode(cleanPhone);
+        showToast('✓ Admin Access Granted!', 'success');
+      } else {
+        showToast(t('auth.invalid_admin', 'અમાન્ય પાસવર્ડ'), 'error');
+      }
+      return;
     }
 
-    if (matchedReferral) {
-      setPendingReferralCode(matchedReferral.code);
-      setCapturedPhoto(null);
-      showToast(`✓ રેફરલ કોડ (${matchedReferral.code}) માન્ય! હવે લાઇવ ફોટો લો`, 'success');
-      setStep('photo');
-    } else {
-      showToast('અમાન્ય રેફરલ કોડ. માન્ય કોડ અથવા 123456 દાખલ કરો.', 'error');
+    if (!selectedNaka) {
+      showToast(t('naka.select_error', 'કૃપા કરીને તમારું નાકું પસંદ કરો'), 'error');
+      return;
     }
+
+    updateProfile({ naka: selectedNaka, city: selectedNaka });
+    updatePosterProfile({ city: selectedNaka });
+    setCapturedPhoto(null);
+    setStep('photo');
   };
 
   // ── CAMERA FLOW ───────────────────────────────────────────────────────────
@@ -207,21 +201,6 @@ export const AuthScreen: React.FC = () => {
     startCamera();
   }, [startCamera]);
 
-  const hasRestoredAccount =
-    (isOnboarded && Boolean(profile.name?.trim())) ||
-    (isPosterOnboarded && Boolean(posterProfile.companyName?.trim() || posterProfile.name?.trim()));
-
-  const restoredDisplayName =
-    profile.name?.trim() || posterProfile.companyName?.trim() || posterProfile.name?.trim() || '';
-  const restoredPhoto = profile.photoUrl || posterProfile.photoUrl || '';
-
-  const handleContinueRestoredAccount = () => {
-    stopCamera();
-    setPendingAuthPhoto(null);
-    verifyOtp('authenticated');
-    showToast(`✓ સ્વાગત છે ${restoredDisplayName}! તમારી બધી વિગતો લોડ થઈ ગઈ છે.`, 'success');
-  };
-
   const handleFinishWithPhoto = async () => {
     if (!capturedPhoto) {
       showToast('કૃપા કરીને પહેલા લાઇવ સેલ્ફી ફોટો લો', 'error');
@@ -229,7 +208,9 @@ export const AuthScreen: React.FC = () => {
     }
     setIsLoading(true);
     try {
-      setPendingAuthPhoto(capturedPhoto);
+      updateProfile({ photoUrl: capturedPhoto });
+      updatePosterProfile({ photoUrl: capturedPhoto });
+      // Mark as authenticated — App.tsx will route to onboarding/home
       verifyOtp('authenticated');
       showToast('✓ લાઇવ પ્રોફાઇલ ફોટો સાચવ્યો!', 'success');
     } finally {
@@ -253,7 +234,7 @@ export const AuthScreen: React.FC = () => {
           animate={{ scale: 1, opacity: 1 }}
           className="inline-flex items-center justify-center w-24 h-24 rounded-3xl overflow-hidden shadow-soft-lg mb-3"
         >
-          <img src={appLogo} alt="Digital Labour Naka" className="w-full h-full object-cover" />
+          <img src="./logo.jpg" alt="Digital Labour Chowk" className="w-full h-full object-cover" />
         </motion.div>
         <h1 className="font-heading text-4xl text-primary tracking-wider">{t('app.name')}</h1>
         <p className="text-lg font-bold text-primary mt-1">{t('app.tagline')}</p>
@@ -314,63 +295,99 @@ export const AuthScreen: React.FC = () => {
             </motion.form>
           )}
 
-          {/* ── STEP 2: Referral Code / Access Code ── */}
-          {step === 'otp' && (
+          {/* ── STEP 2: Naka Selection (or Admin Login) ── */}
+          {step === 'naka' && (
             <motion.form
-              key="otp"
+              key="naka"
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              onSubmit={handleVerifyOtp}
-              className="space-y-6"
+              onSubmit={handleConfirmNaka}
+              className="space-y-5"
             >
-              <div>
-                <h2 className="text-2xl font-extrabold text-primary">રેફરલ કોડ દાખલ કરો</h2>
-                <p className="text-sm font-semibold text-secondary mt-1">
-                  <span className="font-extrabold text-primary">+91 {phoneNumber}</span> — એપમાં પ્રવેશવા માટે તમારો રેફરલ કોડ દાખલ કરો
-                </p>
-              </div>
+              {!adminMode ? (
+                <>
+                  <div>
+                    <h2 className="text-2xl font-extrabold text-primary">
+                      {t('naka.title', 'તમે કયા નાકાના છો?')}
+                    </h2>
+                    <p className="text-sm font-semibold text-secondary mt-1">
+                      <span className="font-extrabold text-primary">+91 {phoneNumber}</span> — {t('naka.subtitle', 'તમારું નજીકનું નાકું પસંદ કરો')}
+                    </p>
+                  </div>
 
-              <div className="space-y-2">
-                <input
-                  type="text"
-                  maxLength={12}
-                  value={otpCode}
-                  onChange={e => setOtpCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                  placeholder="123456"
-                  className="w-full text-center py-4 rounded-2xl bg-gray-50 border-2 border-primary text-3xl font-heading tracking-[0.25em] text-primary focus:bg-white focus:outline-none uppercase"
-                  autoFocus
-                />
-                <div className="flex items-center justify-between text-xs text-gray-600 pt-1 bg-amber-50/70 px-3 py-2 rounded-xl border border-amber-200">
-                  <span>રેફરલ કોડ ના હોય તો:</span>
-                  <button
-                    type="button"
-                    onClick={() => setOtpCode('123456')}
-                    className="font-extrabold text-primary underline hover:text-accent-dark"
-                  >
-                    123456 વાપરો (Default Code)
-                  </button>
+                  <div className="space-y-2.5">
+                    {NAKAS.map((naka) => {
+                      const label = t(naka.labelKey, naka.fallback);
+                      const isSelected = selectedNaka === naka.fallback;
+                      return (
+                        <button
+                          key={naka.id}
+                          type="button"
+                          onClick={() => setSelectedNaka(naka.fallback)}
+                          className={`w-full p-4 rounded-2xl border-2 text-left font-bold flex items-center justify-between transition-all ${
+                            isSelected
+                              ? 'border-primary bg-yellow-50 text-primary shadow-sm'
+                              : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <MapPin className={`w-5 h-5 ${isSelected ? 'text-primary' : 'text-gray-400'}`} />
+                            <span className="text-base">{label}</span>
+                          </div>
+                          {isSelected && <CheckCircle2 className="w-5 h-5 text-emerald-600" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-xl font-extrabold text-primary flex items-center gap-2">
+                      <Lock className="w-5 h-5" />
+                      <span>Admin Verification</span>
+                    </h2>
+                    <p className="text-xs font-semibold text-secondary mt-1">
+                      +91 {phoneNumber}
+                    </p>
+                  </div>
+                  <input
+                    type="password"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="Enter Password"
+                    className="w-full px-4 py-4 rounded-2xl bg-gray-50 border-2 border-primary text-lg font-bold text-primary focus:bg-white focus:outline-none"
+                    autoFocus
+                  />
                 </div>
-              </div>
+              )}
 
               <Button
                 variant="primary" size="xl" type="submit"
                 isLoading={isLoading}
-                rightIcon={<CheckCircle2 className="w-6 h-6 text-accent" />}
+                rightIcon={<ArrowRight className="w-6 h-6 text-accent" />}
               >
-                એપમાં પ્રવેશ કરો (Enter App)
+                {adminMode ? 'Login' : t('common.continue', 'આગળ વધો (Continue)')}
               </Button>
 
               <div className="flex items-center justify-between pt-2">
                 <button type="button" onClick={() => setStep('phone')}
                   className="text-xs font-bold text-secondary hover:text-primary underline">
-                  નંબર બદલો (Change Number)
+                  {t('auth.change_number', 'નંબર બદલો (Change Number)')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminMode(!adminMode)}
+                  className="text-[11px] font-bold text-gray-400 hover:text-primary underline"
+                >
+                  {adminMode ? 'Back to Naka' : 'Admin?'}
                 </button>
               </div>
             </motion.form>
           )}
 
-          {/* ── STEP 3: Restored Account Preview OR Live Photo ── */}
+          {/* ── STEP 3: Live Photo ── */}
           {step === 'photo' && (
             <motion.div
               key="photo"
@@ -379,51 +396,10 @@ export const AuthScreen: React.FC = () => {
               exit={{ opacity: 0 }}
               className="space-y-5"
             >
-              {hasRestoredAccount && !cameraActive && !capturedPhoto && (
-                <div className="p-4 rounded-3xl bg-emerald-50 border-2 border-emerald-300 space-y-3">
-                  <div className="flex items-center gap-3">
-                    {restoredPhoto ? (
-                      <img
-                        src={restoredPhoto}
-                        alt={restoredDisplayName}
-                        className="w-14 h-14 rounded-2xl object-cover border-2 border-white shadow"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white font-heading text-xl flex items-center justify-center shrink-0">
-                        {restoredDisplayName.charAt(0)}
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full inline-block">
-                        ✓ Account Restored From Cloud
-                      </span>
-                      <h3 className="text-base font-extrabold text-primary truncate mt-1">
-                        {restoredDisplayName}
-                      </h3>
-                      <p className="text-xs font-semibold text-emerald-800 truncate">
-                        +91 {phoneNumber} • {(profile.city || posterProfile.city || 'Gujarat')}
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    onClick={handleContinueRestoredAccount}
-                    rightIcon={<CheckCircle2 className="w-5 h-5 text-accent" />}
-                  >
-                    જૂના ખાતાથી સીધા આગળ વધો (Continue)
-                  </Button>
-                </div>
-              )}
-
               <div>
-                <h2 className="text-2xl font-extrabold text-primary">
-                  {hasRestoredAccount ? '📸 અથવા નવો ફોટો અપડેટ કરો' : '📸 તમારો ફોટો લો'}
-                </h2>
+                <h2 className="text-2xl font-extrabold text-primary">📸 તમારો ફોટો લો</h2>
                 <p className="text-sm font-semibold text-secondary mt-1">
-                  {hasRestoredAccount
-                    ? 'તમારો જૂનો ફોટો અને વિગતો સુરક્ષિત છે; ઇચ્છો તો જ નવો સેલ્ફી લો.'
-                    : 'એક સ્પષ્ટ સેલ્ફી લો — ID ચકાસણી માટે જરૂરી છે'}
+                  એક સ્પષ્ટ સેલ્ફી લો — ID ચકાસણી માટે જરૂરી છે
                 </p>
               </div>
 

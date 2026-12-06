@@ -184,13 +184,18 @@ async function deploy() {
   const endpoint = api.ApiEndpoint || `https://${api.ApiId}.execute-api.${region}.amazonaws.com`;
   console.log(`\n🎉 LIVE API GATEWAY ENDPOINT: ${endpoint}`);
 
-  // Write src/config/api.ts
+  // Write src/config/api.ts preserving CLOUD_API_URL and adding LAMBDA_API_URL
+  const apiPath = path.resolve('src/config/api.ts');
+  let existingApi = '';
+  try { existingApi = fs.readFileSync(apiPath, 'utf8'); } catch {}
+  const cloudMatch = existingApi.match(/export const CLOUD_API_URL\s*=\s*['"][^'"]+['"];?/);
+  const cloudLine = cloudMatch ? cloudMatch[0] : `export const CLOUD_API_URL = '${endpoint}';`;
   fs.writeFileSync(
-    path.resolve('src/config/api.ts'),
-    `export const CLOUD_API_URL = '${endpoint}';\n`,
+    apiPath,
+    `${cloudLine}\nexport const LAMBDA_API_URL = '${endpoint}';\n`,
     'utf8'
   );
-  console.log('✓ Saved CLOUD_API_URL to src/config/api.ts');
+  console.log('✓ Saved LAMBDA_API_URL to src/config/api.ts');
 }
 
 deploy().catch(err => {

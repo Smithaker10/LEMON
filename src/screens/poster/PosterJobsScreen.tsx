@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Briefcase, Calendar, Clock, MapPin, Users, Copy, 
-  Trash2, XCircle, Eye, AlertCircle, CheckCircle2, ChevronRight, QrCode 
+  Trash2, XCircle, Eye, AlertCircle, CheckCircle2, ChevronRight, QrCode, MessageSquare 
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
@@ -9,8 +9,10 @@ import { Job, JobStatus } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
-import { formatDateToIso, matchesJobDate } from '../../utils/dateUtils';
+import { formatDateToIso, generateDateStrip, matchesJobDate } from '../../utils/dateUtils';
+import { isJobOwnedByPoster, isJobChatExpired } from '../../utils/jobMatching';
 import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
+import { GroupChatModal } from '../../components/jobs/GroupChatModal';
 
 interface PosterJobsScreenProps {
   onViewJobDetail: (job: Job) => void;
@@ -18,35 +20,35 @@ interface PosterJobsScreenProps {
 
 export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDetail }) => {
   const { t } = useTranslation();
-  const { jobs, duplicateJob, cancelJob, deleteJob, showToast } = useAppStore();
+  const { jobs, posterProfile, phone, language, duplicateJob, cancelJob, deleteJob, showToast } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'all' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending_payment'>('all');
   const [selectedDate, setSelectedDate] = useState<string>('all');
   const [selectedJobForDelete, setSelectedJobForDelete] = useState<Job | null>(null);
   const [selectedJobForCancel, setSelectedJobForCancel] = useState<Job | null>(null);
   const [selectedJobForQr, setSelectedJobForQr] = useState<Job | null>(null);
+  const [selectedJobForChat, setSelectedJobForChat] = useState<Job | null>(null);
 
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
 
-  // Job counts for date badges
+  const myJobs = useMemo(
+    () => jobs.filter((job) => isJobOwnedByPoster(job, posterProfile, phone)),
+    [jobs, posterProfile, phone]
+  );
+
+  // Job counts for date badges (strictly this poster's jobs)
   const jobCountByDate = useMemo(() => {
     const counts: Record<string, number> = {};
-    jobs.forEach((job) => {
-      if (job.targetDate) {
-        counts[job.targetDate] = (counts[job.targetDate] || 0) + 1;
-      } else {
-        const dLower = (job.date || '').toLowerCase();
-        if (dLower.includes('આજે') || dLower.includes('today')) {
-          counts[todayIso] = (counts[todayIso] || 0) + 1;
-        }
-      }
+    const strip = generateDateStrip(14, language);
+    strip.forEach((d) => {
+      counts[d.dateStr] = myJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
     });
     return counts;
-  }, [jobs, todayIso]);
+  }, [myJobs, language]);
 
   // Filter jobs by both status tab AND selected date
   const filteredJobs = useMemo(() => {
-    return jobs.filter((job) => {
+    return myJobs.filter((job) => {
       // 1. Date filter
       if (selectedDate !== 'all') {
         if (!matchesJobDate(job, selectedDate)) return false;
@@ -60,7 +62,7 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
       if (activeTab === 'pending_payment') return job.paymentStatus === 'pending' || job.paymentStatus === 'pending_verification';
       return true;
     });
-  }, [jobs, selectedDate, activeTab, todayIso]);
+  }, [myJobs, selectedDate, activeTab, todayIso]);
 
   const handleDuplicate = (job: Job) => {
     duplicateJob(job.id);
@@ -228,11 +230,11 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
                   {/* Progress track */}
                   <div className="h-2 w-full bg-gray-200 rounded-full overflow-hidden flex">
                     <div
-                      style={{ width: `${(acceptedWorkersCount / Math.max(1, job.workersRequired)) * 100}%` }}
+                      style={{ width: `${(acceptedWorkersCount / job.workersRequired) * 100}%` }}
                       className="bg-emerald-500 h-full"
                     />
                     <div
-                      style={{ width: `${(pendingWorkersCount / Math.max(1, job.workersRequired)) * 100}%` }}
+                      style={{ width: `${(pendingWorkersCount / job.workersRequired) * 100}%` }}
                       className="bg-amber-400 h-full"
                     />
                   </div>
@@ -285,14 +287,29 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {job.attendanceQrCode && (
+                      <span className="px-2.5 py-1 rounded-xl bg-gray-900 text-accent font-mono text-xs font-black tracking-widest">
+                        Code: {job.attendanceQrCode}
+                      </span>
+                    )}
+                    {!isJobChatExpired(job) && (
+                      <Button
+                        variant="outline"
+                        size="md"
+                        onClick={() => setSelectedJobForChat(job)}
+                        leftIcon={<MessageSquare className="w-3.5 h-3.5 text-primary" />}
+                      >
+                        ચેટ
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="md"
                       onClick={() => setSelectedJobForQr(job)}
                       leftIcon={<QrCode className="w-3.5 h-3.5 text-primary" />}
                     >
-                      હાજરી QR
+                      હાજરી કોડ
                     </Button>
                     <Button
                       variant="primary"
@@ -369,6 +386,13 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
         job={selectedJobForQr}
         isOpen={Boolean(selectedJobForQr)}
         onClose={() => setSelectedJobForQr(null)}
+      />
+
+      {/* Group Chat Modal */}
+      <GroupChatModal
+        job={selectedJobForChat}
+        isOpen={Boolean(selectedJobForChat)}
+        onClose={() => setSelectedJobForChat(null)}
       />
     </div>
   );

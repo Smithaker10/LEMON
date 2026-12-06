@@ -26,14 +26,15 @@ export const JobAttendanceQrModal: React.FC<JobAttendanceQrModalProps> = ({
 
   if (!isOpen || !job) return null;
 
+  const attendanceCode = job.attendanceQrCode || '482910';
+
   // The secret QR attendance code payload for this specific job
   const attendancePayload = JSON.stringify({
-    lemon_attendance_token: job.attendanceQrCode || `LEMON-ATTEND-${job.id}`,
+    lemon_attendance_token: attendanceCode,
     jobId: job.id,
     jobTitle: job.title,
     company: job.company,
-    date: job.date,
-    secretHash: `SEC-${job.id.slice(-4)}-${Date.now().toString(36)}`,
+    date: job.date
   });
 
   const handleCopyCode = () => {
@@ -46,12 +47,12 @@ export const JobAttendanceQrModal: React.FC<JobAttendanceQrModalProps> = ({
 
   const handleShare = async () => {
     const token = job.attendanceQrCode || `LEMON-ATTEND-${job.id}`;
-    const shareText = `Digital Labour Naka સાઇટ હાજરી QR Token:\nજોબ: ${job.title}\nકંપની: ${job.company}\nતારીખ: ${job.date}\nToken: ${token}\n(માત્ર જ્યારે શ્રમિક સાઇટ પર હાજર હોય ત્યારે જ સ્કેન કરાવો!)`;
+    const shareText = `Digital Labour Chowk સાઇટ હાજરી QR Token:\nજોબ: ${job.title}\nકંપની: ${job.company}\nતારીખ: ${job.date}\nToken: ${token}\n(માત્ર જ્યારે શ્રમિક સાઇટ પર હાજર હોય ત્યારે જ સ્કેન કરાવો!)`;
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Digital Labour Naka Attendance QR - ${job.title}`,
+          title: `Digital Labour Chowk Attendance QR - ${job.title}`,
           text: shareText,
         });
         showToast('સફળતાપૂર્વક શેર કર્યું!', 'success');
@@ -117,6 +118,19 @@ export const JobAttendanceQrModal: React.FC<JobAttendanceQrModalProps> = ({
                   આ QR કોડ <strong>માત્ર ત્યારે જ શ્રમિકને બતાવો/શેર કરો જ્યારે શ્રમિક સાઇટ પર શારીરિક રીતે હાજર હોય</strong>. અગાઉથી અથવા દૂર બેઠેલા શ્રમિક સાથે QR શેર કરશો નહીં. આ QR સ્કેન થતા જ શ્રમિકની હાજરી કાયદેસર નોંધાઈ જશે!
                 </p>
               </div>
+            </div>
+
+            {/* 6-Digit Site Attendance Code Card */}
+            <div className="bg-gray-900 text-white rounded-3xl p-4 text-center space-y-1.5 shadow-md">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400 block">
+                ૬ અંકનો હાજરી કોડ (6-Digit Attendance Code)
+              </span>
+              <div className="font-heading text-4xl font-black tracking-[0.35em] text-accent">
+                {attendanceCode}
+              </div>
+              <p className="text-[11px] text-gray-300 font-medium">
+                સાઇટ પર હાજર શ્રમિકોને આ ૬ અંકનો કોડ આપો જેથી તેઓ હાજરી નોંધી શકે.
+              </p>
             </div>
 
             {/* QR Code Canvas Card */}

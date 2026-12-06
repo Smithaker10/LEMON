@@ -1,13 +1,4 @@
 import { CLOUD_API_URL } from '../config/api';
-import {
-  SyncableRecord,
-  mergeJobRecords,
-  mergeReferralRecords,
-  mergeWorkerRecords,
-  mergePosterRecords,
-  mergeDisputeRecords,
-  mergeDeletionRecords,
-} from '../utils/syncMerge';
 
 export type CloudCollection =
   | 'jobs'
@@ -23,7 +14,10 @@ async function fetchWithTimeout(url: string, options?: RequestInit): Promise<Res
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
   } finally {
     clearTimeout(timer);
   }
@@ -59,34 +53,28 @@ export async function verifyAdminLogin(phone: string, password: string): Promise
 export async function saveRecordToCloud<T extends { id: string }>(
   collection: CloudCollection,
   record: T
-): Promise<{ ok: boolean; error?: string }> {
-  if (!record?.id) return { ok: false, error: 'Missing record id' };
+): Promise<boolean> {
+  if (!record?.id) return false;
   try {
     const res = await fetchWithTimeout(`${CLOUD_API_URL}/${collection}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(record)
     });
-    if (!res.ok) {
-      return { ok: false, error: `HTTP ${res.status}` };
-    }
-    return { ok: true };
+    return res.ok;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.warn(`[CloudSync] Failed to save ${collection}/${record.id}:`, msg);
-    return { ok: false, error: msg };
+    console.warn(`[CloudSync] Failed to save ${collection}/${record.id}:`, err);
+    return false;
   }
 }
 
 /**
- * Fetches all records for a collection from DynamoDB via API Gateway.
+ * Fetches records for a collection from DynamoDB via API Gateway (with 8s timeout).
  */
-export async function fetchCollectionFromCloud<T>(
-  collection: CloudCollection
-): Promise<{ ok: boolean; items: T[]; error?: string }> {
+export async function fetchCollectionFromCloud<T>(collection: CloudCollection): Promise<T[]> {
   try {
     const res = await fetchWithTimeout(`${CLOUD_API_URL}/${collection}`);
-    if (!res.ok) return { ok: false, items: [], error: `HTTP ${res.status}` };
+    if (!res.ok) return [];
     const data = await res.json();
     const rawItems = Array.isArray(data?.Items) ? data.Items : [];
     const parsed: T[] = [];
@@ -99,93 +87,90 @@ export async function fetchCollectionFromCloud<T>(
         }
       }
     }
-    return { ok: true, items: parsed };
+    return parsed;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.warn(`[CloudSync] Failed to fetch ${collection}:`, msg);
-    return { ok: false, items: [], error: msg };
+    console.warn(`[CloudSync] Failed to fetch ${collection}:`, err);
+    return [];
   }
+}
+
+function isActiveOrRecentJob(job: any): boolean {
+  if (!job || !job.id) return false;
+  if (job.status === 'upcoming' || job.status === 'assigned' || job.status === 'accepted') {
+    return true;
+  }
+  // Keep recently completed jobs (last 48 hours) so rating popups work across devices
+  if (job.status === 'completed') {
+    const refStr = job.completedAt || job.targetDate;
+    if (!refStr) return true;
+    const ms = Date.parse(refStr);
+    if (Number.isNaN(ms)) return true;
+    return Date.now() - ms <= 48 * 60 * 60 * 1000;
+  }
+  return false;
 }
 
 /**
- * Read-before-write concurrent save:
- * Fetches latest cloud state for the collection, merges with the local record
- * using conflict-free rules, then persists the merged record.
+ * Lightweight sync for regular Workers & Contractors (fetches active/recent jobs & posters only)
+ * so 100,000+ users stay fast and lightweight.
  */
-export async function saveRecordWithMerge<T extends SyncableRecord>(
-  collection: CloudCollection,
-  localRecord: T
-): Promise<{ ok: boolean; mergedRecord: T; error?: string }> {
-  let recordToWrite = localRecord;
-
-  try {
-    const latest = await fetchCollectionFromCloud<T>(collection);
-    if (latest.ok) {
-      const remoteRecord = latest.items.find((item) => item.id === localRecord.id);
-      if (remoteRecord) {
-        if (collection === 'jobs') {
-          recordToWrite = mergeJobRecords(localRecord as any, remoteRecord as any) as unknown as T;
-        } else if (collection === 'referrals') {
-          recordToWrite = mergeReferralRecords(localRecord as any, remoteRecord as any) as unknown as T;
-        } else if (collection === 'workers') {
-          recordToWrite = mergeWorkerRecords(localRecord as any, remoteRecord as any) as unknown as T;
-        } else if (collection === 'posters') {
-          recordToWrite = mergePosterRecords(localRecord as any, remoteRecord as any) as unknown as T;
-        } else if (collection === 'disputes') {
-          recordToWrite = mergeDisputeRecords(localRecord as any, remoteRecord as any) as unknown as T;
-        } else if (collection === 'deletion-requests') {
-          recordToWrite = mergeDeletionRecords(localRecord as any, remoteRecord as any) as unknown as T;
-        }
-      }
-    }
-  } catch {
-    // Fallback to direct save
-  }
-
-  const res = await saveRecordToCloud(collection, recordToWrite);
-  return {
-    ok: res.ok,
-    mergedRecord: recordToWrite,
-    error: res.error,
-  };
+export async function syncJobsAndPostersFromCloud() {
+  const [allJobs, posters] = await Promise.all([
+    fetchCollectionFromCloud<any>('jobs'),
+    fetchCollectionFromCloud<any>('posters')
+  ]);
+  const jobs = allJobs.filter(isActiveOrRecentJob);
+  return { jobs, posters };
 }
 
+/**
+ * Looks up an existing Worker or Contractor profile by phone number in DynamoDB.
+ */
+export async function findExistingUserByPhone(phone: string): Promise<{
+  type: 'worker' | 'job_poster';
+  record: any;
+} | null> {
+  const cleanPhone = phone.replace(/\D/g, '');
+  if (!cleanPhone) return null;
+
+  try {
+    const [workers, posters] = await Promise.all([
+      fetchCollectionFromCloud<any>('workers'),
+      fetchCollectionFromCloud<any>('posters')
+    ]);
+    const matchedWorker = workers.find(
+      (w) => String(w.phone || '').replace(/\D/g, '') === cleanPhone && w.name
+    );
+    if (matchedWorker) return { type: 'worker', record: matchedWorker };
+
+    const matchedPoster = posters.find(
+      (p) => String(p.phone || '').replace(/\D/g, '') === cleanPhone && p.name
+    );
+    if (matchedPoster) return { type: 'job_poster', record: matchedPoster };
+  } catch (err) {
+    console.warn('[CloudSync] findExistingUserByPhone failed:', err);
+  }
+  return null;
+}
+
+/**
+ * Full Admin sync across all DynamoDB collections.
+ */
 export async function syncAllFromCloud() {
-  const [jobsRes, workersRes, postersRes, referralsRes, disputesRes, deletionsRes] =
+  const [jobs, workers, posters, disputes, dataDeletionRequests] =
     await Promise.all([
       fetchCollectionFromCloud<any>('jobs'),
       fetchCollectionFromCloud<any>('workers'),
       fetchCollectionFromCloud<any>('posters'),
-      fetchCollectionFromCloud<any>('referrals'),
       fetchCollectionFromCloud<any>('disputes'),
       fetchCollectionFromCloud<any>('deletion-requests')
     ]);
 
-  const anyOk =
-    jobsRes.ok ||
-    workersRes.ok ||
-    postersRes.ok ||
-    referralsRes.ok ||
-    disputesRes.ok ||
-    deletionsRes.ok;
-
-  const firstError =
-    jobsRes.error ||
-    workersRes.error ||
-    postersRes.error ||
-    referralsRes.error ||
-    disputesRes.error ||
-    deletionsRes.error;
-
   return {
-    ok: anyOk,
-    error: anyOk ? undefined : firstError || 'Cloud unreachable',
-    syncedAt: new Date().toISOString(),
-    jobs: jobsRes.items,
-    workers: workersRes.items,
-    posters: postersRes.items,
-    referralAccounts: referralsRes.items,
-    disputes: disputesRes.items,
-    dataDeletionRequests: deletionsRes.items
+    jobs,
+    workers,
+    posters,
+    disputes,
+    dataDeletionRequests
   };
 }

@@ -1,14 +1,19 @@
 import React from 'react';
-import { Briefcase, Map, CalendarCheck, User } from 'lucide-react';
+import { Briefcase, CalendarCheck, Map, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { NavigationTab } from '../../types';
 
 export const BottomNavigation: React.FC = () => {
   const { t } = useTranslation();
-  const { activeTab, setActiveTab, jobs } = useAppStore();
+  const { activeTab, setActiveTab, jobs, profile } = useAppStore();
 
-  const assignedCount = jobs.filter(j => j.status === 'assigned').length;
+  const assignedCount = jobs.filter(
+    (j) =>
+      j.status !== 'completed' &&
+      j.status !== 'cancelled' &&
+      j.assignedWorkers.some((w) => w.workerId === profile.id && ['applied', 'accepted'].includes(w.status))
+  ).length;
 
   const tabs: { id: NavigationTab; labelKey: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: 'home', labelKey: 'nav.home', icon: Map },

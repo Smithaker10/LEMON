@@ -5,7 +5,6 @@ import {
   Clock, QrCode, Users, Briefcase, Sparkles, IndianRupee
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
-import { compressImageFile } from '../../utils/imageCompress';
 
 interface ReferralProfileSectionProps {
   ownerName: string;
@@ -34,9 +33,7 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
     (r) => cleanPhone.length > 0 && r.ownerPhone.replace(/\D/g, '') === cleanPhone
   );
 
-  const appDownloadUrl = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:'
-    ? `${window.location.origin}${window.location.pathname}#download`
-    : 'https://smithaker10.github.io/LEMON/#download';
+  const appDownloadUrl = 'https://smithaker10.github.io/LEMON/';
 
   const handleGenerate = () => {
     const code = generateMyReferralCode(ownerName, ownerPhone, ownerRole);
@@ -53,11 +50,11 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
 
   const handleShare = async () => {
     if (!myAccount) return;
-    const text = `Digital Labour Naka એપ ડાઉનલોડ કરો: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myAccount.code}`;
+    const text = `Digital Labour Chowk એપ ડાઉનલોડ કરો: ${appDownloadUrl}\nજોડાતી વખતે મારો રેફરલ કોડ દાખલ કરો: ${myAccount.code}`;
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Digital Labour Naka App - Join with my Referral Code',
+          title: 'Digital Labour Chowk App - Join with my Referral Code',
           text,
           url: appDownloadUrl
         });
@@ -71,17 +68,17 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
     }
   };
 
-  const handleScannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleScannerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !myAccount) return;
 
-    try {
-      const compressed = await compressImageFile(file, 480, 0.65);
-      uploadReferralUpiScanner(myAccount.code, compressed);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      uploadReferralUpiScanner(myAccount.code, result);
       showToast('✓ UPI સ્કેનર સ્ક્રીનશોટ અપલોડ થયો! ચકાસણી પછી ૧ મહિનામાં ઉપાડ પ્રોસેસ થશે.', 'success');
-    } catch {
-      showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ', 'error');
-    }
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -127,7 +124,7 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
       {!myAccount ? (
         <div className="bg-amber-50/70 rounded-3xl p-4 border border-amber-200 text-center space-y-3">
           <p className="text-xs font-semibold text-gray-700 leading-relaxed">
-            તમારો યુનિક રેફરલ કોડ બનાવો અને લોકોને Digital Labour Naka એપમાં જોડો.
+            તમારો યુનિક રેફરલ કોડ બનાવો અને લોકોને Digital Labour Chowk એપમાં જોડો.
             <br />
             <strong className="text-primary">મજૂર જોડાય તો ₹૨૦</strong> અને{' '}
             <strong className="text-primary">કોન્ટ્રાક્ટર જોડાય તો ₹૧૦૦</strong> મેળવો!
@@ -226,33 +223,6 @@ export const ReferralProfileSection: React.FC<ReferralProfileSectionProps> = ({
               </span>
             </div>
           </div>
-
-          {/* Enrolled Members List */}
-          {myAccount.enrollments && myAccount.enrollments.length > 0 && (
-            <div className="bg-gray-50 rounded-2xl p-3 border border-gray-200 space-y-2">
-              <p className="text-[11px] font-black uppercase text-secondary tracking-wider">
-                તમારા કોડથી જોડાયેલા લોકો ({myAccount.enrollments.length})
-              </p>
-              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                {myAccount.enrollments.map((enr) => (
-                  <div
-                    key={enr.id}
-                    className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-gray-100 text-xs"
-                  >
-                    <div>
-                      <p className="font-bold text-primary">{enr.name}</p>
-                      <p className="text-[10px] text-secondary">
-                        +91 {enr.phone} • {enr.role === 'worker' ? 'શ્રમિક' : 'કોન્ટ્રાક્ટર'}
-                      </p>
-                    </div>
-                    <span className="font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
-                      +₹{enr.rewardAmount}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Payout Verification & UPI Scanner Upload */}
           <div

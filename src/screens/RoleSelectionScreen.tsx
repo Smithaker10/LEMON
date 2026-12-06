@@ -6,62 +6,28 @@ import { useAppStore } from '../store/useAppStore';
 import { Dialog } from '../components/ui/Dialog';
 import { Button } from '../components/ui/Button';
 import { verifyAdminLogin } from '../services/cloudSync';
-import appLogo from '../assets/app-logo.jpg';
 
 export const RoleSelectionScreen: React.FC = () => {
   const { t } = useTranslation();
   const {
     setPortal,
     completeRoleSelection,
-    showToast,
-    pendingReferralCode,
-    creditReferralEnrollment,
-    phone,
-    profile,
-    posterProfile,
-    isOnboarded,
-    isPosterOnboarded,
-    pendingAuthPhoto,
-    setPendingAuthPhoto,
-    updateProfile,
-    updatePosterProfile,
+    showToast
   } = useAppStore();
 
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState(false);
 
   const handleSelectRole = (role: 'worker' | 'job_poster' | 'admin') => {
-    if (role === 'worker' && pendingAuthPhoto && isOnboarded && profile.id !== 'worker-empty') {
-      updateProfile({ photoUrl: pendingAuthPhoto });
-      setPendingAuthPhoto(null);
-    } else if (
-      role === 'job_poster' &&
-      pendingAuthPhoto &&
-      isPosterOnboarded &&
-      posterProfile.id !== 'poster-empty'
-    ) {
-      updatePosterProfile({ photoUrl: pendingAuthPhoto });
-      setPendingAuthPhoto(null);
-    }
-
-    if ((role === 'worker' || role === 'job_poster') && pendingReferralCode) {
-      const displayName = role === 'worker'
-        ? (profile.name || `Worker (${phone})`)
-        : (posterProfile.companyName || posterProfile.name || `Contractor (${phone})`);
-      creditReferralEnrollment(pendingReferralCode, phone, displayName, role);
-    }
     setPortal(role);
     completeRoleSelection();
   };
 
   const handleAdminLogin = async () => {
-    setIsLoggingIn(true);
     const ok = await verifyAdminLogin(username, password);
-    setIsLoggingIn(false);
     if (ok) {
       setAdminModalOpen(false);
       showToast('✓ Admin access granted!', 'success');
@@ -80,7 +46,7 @@ export const RoleSelectionScreen: React.FC = () => {
         className="text-center mb-6"
       >
         <div className="w-16 h-16 rounded-3xl overflow-hidden shadow-soft mx-auto mb-3 border border-gray-100">
-          <img src={appLogo} alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
+          <img src="./logo.jpg" alt="Digital Labour Chowk Logo" className="w-full h-full object-cover" />
         </div>
         <h1 className="text-2xl md:text-3xl font-heading font-bold text-primary mb-1">
           {t('role_selection.title')}
@@ -110,11 +76,6 @@ export const RoleSelectionScreen: React.FC = () => {
           <span className="mt-4 px-3 py-1 rounded-full bg-emerald-200 text-emerald-800 text-xs font-bold uppercase">
             મજૂર / મિસ્ત્રી (Labourer / Mistri)
           </span>
-          {isOnboarded && profile.name && (
-            <span className="mt-2 px-3 py-1 rounded-full bg-white border border-emerald-400 text-emerald-900 text-[11px] font-black">
-              ✓ ખાતું ઉપલબ્ધ: {profile.name}
-            </span>
-          )}
         </motion.button>
 
         {/* Job Poster Card - Red */}
@@ -136,11 +97,6 @@ export const RoleSelectionScreen: React.FC = () => {
           <span className="mt-4 px-3 py-1 rounded-full bg-red-200 text-red-800 text-xs font-bold uppercase">
             ઠેકેદાર / શેઠ (Employer)
           </span>
-          {isPosterOnboarded && (posterProfile.companyName || posterProfile.name) && (
-            <span className="mt-2 px-3 py-1 rounded-full bg-white border border-red-400 text-red-900 text-[11px] font-black">
-              ✓ ખાતું ઉપલબ્ધ: {posterProfile.companyName || posterProfile.name}
-            </span>
-          )}
         </motion.button>
       </div>
 
@@ -183,26 +139,23 @@ export const RoleSelectionScreen: React.FC = () => {
         title="Admin Login (એડમિન)"
         confirmText="Login"
         cancelText="રદ કરો"
-        isLoading={isLoggingIn}
         onConfirm={handleAdminLogin}
       >
         <div className="space-y-4">
           <p className="text-xs text-gray-600">
-            એડમિન Control Center ખોલવા માટે એડમિન ફોન નંબર અને પાસવર્ડ દાખલ કરો:
+            એડમિન Control Center ખોલવા માટે credentials દાખલ કરો:
           </p>
 
-          {/* Admin Phone */}
+          {/* Username */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wide">Admin Phone Number</label>
+            <label className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wide">Username</label>
             <div className="relative">
               <User className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
               <input
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
+                type="text"
                 value={username}
-                onChange={e => { setUsername(e.target.value.replace(/\D/g, '')); setError(false); }}
-                placeholder="10-digit admin phone"
+                onChange={e => { setUsername(e.target.value); setError(false); }}
+                placeholder="username"
                 className={`w-full pl-10 pr-4 py-3 bg-gray-50 border-2 rounded-2xl text-sm font-semibold text-primary outline-none ${error ? 'border-red-500' : 'border-gray-200 focus:border-primary'}`}
               />
             </div>

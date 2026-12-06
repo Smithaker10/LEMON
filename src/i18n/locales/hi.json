@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Digital Labour Naka",
-    "tagline": "डिजिटल लेबर नाका",
+    "name": "Digital Labour Chowk",
+    "tagline": "डिजिटल लेबर चौक",
     "subtagline": "मजदूरों और काम देने वालों के लिए आधुनिक मंच"
   },
   "portal": {
@@ -35,7 +35,10 @@
     "demo_raj_mistri": "राज मिस्त्री (अहमदाबाद)",
     "demo_tile_karigar": "टाइल्स कारीगर (सूरत)",
     "demo_labour_leader": "लेबर ग्रुप लीडर (वडोदरा)",
-    "terms_note": "आगे बढ़कर आप डिजिटल लेबर नाका की सेवा शर्तों को स्वीकार करते हैं"
+    "terms_note": "आगे बढ़कर आप डिजिटल लेबर चौक की सेवा शर्तों को स्वीकार करते हैं",
+    "enter_valid_phone": "कृपया 10 अंकों का फ़ोन नंबर दर्ज करें",
+    "invalid_admin": "गलत पासवर्ड",
+    "change_number": "नंबर बदलें (Change Number)"
   },
   "language_select": {
     "title": "अपनी भाषा चुनें",
@@ -281,7 +284,9 @@
     "group_status": "ग्रुप / टीम विवरण",
     "individual": "व्यक्तिगत श्रमिक",
     "team_member_count": "टीम सदस्य:",
-    "team_total_wage": "टीम की कुल मजदूरी:"
+    "team_total_wage": "टीम की कुल मजदूरी:",
+    "change_live_selfie": "लाइव सेल्फी बदलें",
+    "photo_updated": "✓ लाइव प्रोफ़ाइल फ़ोटो अपडेट हो गया!"
   },
   "settings": {
     "title": "सेटिंग्स (Settings)",
@@ -289,11 +294,11 @@
     "notifications": "सूचना सेटिंग्स",
     "audio_assistant": "आवाज सहायक (ऑडियो वाचन)",
     "audio_desc": "काम का विवरण बोलकर सुनाएं",
-    "install_app": "फ़ोन में Digital Labour Naka ऐप इंस्टॉल करें",
+    "install_app": "फ़ोन में Digital Labour Chowk ऐप इंस्टॉल करें",
     "install_desc": "होम स्क्रीन पर जोड़ें - बिना इंटरनेट के भी तेज चलेगा",
     "privacy": "गोपनीयता और सुरक्षा",
     "terms": "नियम एवं शर्तें",
-    "about": "डिजिटल लेबर नाका के बारे में",
+    "about": "डिजिटल लेबर चौक के बारे में",
     "version": "संस्करण 2.0.0 (Unified PWA)",
     "logout": "लॉगआउट करें",
     "confirm_logout": "क्या आप सचमुच बाहर निकलना चाहते हैं?",
@@ -302,7 +307,7 @@
   },
   "poster_role_select": {
     "modal_title": "आपका सबसे अच्छा विवरण क्या है?",
-    "modal_subtitle": "आपकी आवश्यकता अनुसार डिजिटल लेबर नाका डैशबोर्ड तैयार होगा",
+    "modal_subtitle": "आपकी आवश्यकता अनुसार डिजिटल लेबर चौक डैशबोर्ड तैयार होगा",
     "staffing_agency": "स्टाफिंग एजेंसी (Staffing Agency)",
     "staffing_agency_desc": "बड़ी संख्या में कारीगर और लेबर सप्लाई करने वाली एजेंसियां/ठेकेदार",
     "business": "व्यवसाय / बिल्डर (Business)",
@@ -359,7 +364,7 @@
     "instructions_label": "साइट निर्देश (अल्पविराम से अलग करें)",
     "fee_preview_title": "बजट और प्लेटफॉर्म शुल्क गणना",
     "worker_payout_total": "श्रमिकों को देय राशि:",
-    "platform_fee_label": "डिजिटल लेबर नाका सेवा शुल्क (10%):",
+    "platform_fee_label": "डिजिटल लेबर चौक सेवा शुल्क (10%):",
     "platform_fee_note": "10% प्लेटफॉर्म शुल्क - सत्यापन और 24x7 सहायता के लिए",
     "worker_guarantee_note": "श्रमिक को बिना किसी कटौती के पूरे ₹{{wage}} मिलेंगे।",
     "total_cost_label": "कुल देय राशि:",
@@ -441,7 +446,8 @@
     "yes": "हाँ",
     "no": "नहीं",
     "close": "बंद करें",
-    "back_to_map": "मैप पर वापस"
+    "back_to_map": "मैप पर वापस",
+    "continue": "आगे बढ़ें (Continue)"
   },
   "map_home": {
     "jobs_nearby": "{{count}} पास की नौकरियाँ",
@@ -480,8 +486,13 @@
     "quick_actions": "तेज़ कार्रवाई"
   },
   "onboarding_v2": {
-    "step1_title": "आप कैसे काम करेंगे?",
-    "step1_subtitle": "चुनें कि आप Digital Labour Naka से कैसे जुड़ना चाहते हैं.",
+    "gender_label": "लिंग (Gender) *",
+    "gender_male": "पुरुष (Male)",
+    "gender_female": "महिला (Female)",
+    "gender_other": "अन्य (Other)",
+    "gender_error": "कृपया अपना लिंग (Gender) चुनें",
+    "step1_title": "आपकी पहचान विवरण",
+    "step1_subtitle": "अपना नाम और आधार नंबर (वैकल्पिक) दर्ज करें",
     "step2_title": "आपका काम क्या है?",
     "step2_subtitle": "अपनी सभी स्किल्स चुनें.",
     "step3_title_individual": "काम के लिए तैयार!",
@@ -499,7 +510,15 @@
     "type_family": "परिवार",
     "type_friends": "दोस्त",
     "member_name": "नाम",
-    "per_day": "/दिन"
+    "per_day": "/दिन",
+    "full_name_label": "पूरा नाम *",
+    "full_name_placeholder": "जैसे रमेश परमार",
+    "aadhaar_optional_label": "आधार कार्ड नंबर (वैकल्पिक / Optional)",
+    "aadhaar_optional_hint": "आधार नंबर देना अनिवार्य नहीं है (Optional)।",
+    "name_error": "कृपया अपना पूरा नाम दर्ज करें",
+    "aadhaar_error": "आधार नंबर 12 अंकों का होना चाहिए (या खाली छोड़ें)",
+    "profile_ready": "✓ आपकी प्रोफ़ाइल तैयार है!",
+    "finish_btn": "प्रोफ़ाइल पूरा करें"
   },
   "create_job_v2": {
     "title": "काम बनाएं",
@@ -558,7 +577,7 @@
     "success": "विवाद की सफलतापूर्वक रिपोर्ट की गई"
   },
   "role_selection": {
-    "title": "आप डिजिटल लेबर नाका का उपयोग कैसे करेंगे?",
+    "title": "आप डिजिटल लेबर चौक का उपयोग कैसे करेंगे?",
     "worker_title": "मैं कामगार हूं",
     "worker_desc": "अपने पास काम खोजें",
     "poster_title": "मैं जॉब पोस्टर हूं",
@@ -578,5 +597,42 @@
     "family": "परिवार",
     "friends": "दोस्त",
     "mixed": "कोई भी / मिक्स"
+  },
+  "naka": {
+    "title": "आप किस नाके से हैं?",
+    "subtitle": "अपना नज़दीकी नाका चुनें",
+    "select_error": "कृपया अपना नाका चुनें",
+    "akhbarnagar": "अखबारनगर (किटली सर्कल)",
+    "paldi": "पालडी",
+    "ghatlodia": "घाटलोडिया"
+  },
+  "worker_categories": {
+    "step_title": "क्या आप मजदूर हैं या कारीगर?",
+    "step_subtitle": "अपना काम और श्रेणी चुनें",
+    "choose_role": "आप क्या काम करते हैं? *",
+    "majur_title": "मजदूर (Majur)",
+    "kaarigar_title": "कारीगर (Kaarigar)",
+    "which_majur": "कौन-से मजदूर हैं? (चुनें) *",
+    "which_kaarigar": "कौन-से कारीगर हैं? (चुनें) *",
+    "select_type_error": "कृपया चुनें कि आप मजदूर हैं या कारीगर",
+    "select_cat_error": "कृपया कम से कम एक काम की श्रेणी चुनें",
+    "enter_other_error": "कृपया अन्य (Other) काम का नाम लिखें",
+    "other_placeholder": "काम का नाम लिखें...",
+    "majur_chantar": "चनतर (Chantar)",
+    "majur_plaster": "प्लास्टर (Plaster)",
+    "majur_saliya": "सरिया (Saliya)",
+    "majur_senting": "सेंटिंग (Senting)",
+    "majur_bharai": "भराई (Bharai)",
+    "majur_casting": "कास्टिंग (Casting)",
+    "majur_color": "कलर काम (Color kaam)",
+    "majur_rcc": "आर.सी.सी. (RCC)",
+    "majur_other": "अन्य मजदूर (Other Majur)",
+    "kaarigar_chantar": "चनतर (Chantar)",
+    "kaarigar_plaster": "प्लास्टर (Plaster)",
+    "kaarigar_rcc": "आर.सी.सी. (RCC)",
+    "kaarigar_saliya": "सरिया (Saliya)",
+    "kaarigar_senting": "सेंटिंग (Senting)",
+    "kaarigar_color": "कलर (Color)",
+    "kaarigar_other": "अन्य कारीगर (Other Karigar)"
   }
 }

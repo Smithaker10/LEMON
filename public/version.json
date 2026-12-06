@@ -1,12 +1,12 @@
 {
-  "version": "1.1.0",
-  "buildNumber": 2,
+  "version": "1.8.0",
+  "buildNumber": 9,
   "mandatory": false,
-  "title": "Digital Labour Naka v1.1.0 Available",
-  "titleGu": "Digital Labour Naka નવું વર્ઝન 1.1.0 ઉપલબ્ધ છે!",
-  "releaseNotes": "• Live AWS DynamoDB sync across Worker, Contractor & Admin\n• Editable Worker & Contractor profiles (Gender, Age, Category, Experience)\n• Needed Person Job Card details & live Worker/Contractor Star Ratings\n• My Work & Work History in Profiles + ID Verification & Referrals",
-  "releaseNotesGu": "• બધી સ્ક્રીન અને એડમિન માટે લાઇવ AWS DynamoDB સિંક\n• શ્રમિક અને કોન્ટ્રાક્ટર પ્રોફાઇલમાં જાતિ, ઉંમર, કેટેગરી અને અનુભવ સુધારો\n• જરૂરી વ્યક્તિ જોબ કાર્ડ, સ્ટાર રેટિંગ અને પ્રોફાઇલમાં My Work ઇતિહાસ\n• સંપૂર્ણ ID વેરિફિકેશન અને રેફરલ સિસ્ટમ",
-  "apkUrl": "https://smithaker10.github.io/LEMON/lemon.apk",
+  "title": "Digital Labour Naka Update Available",
+  "titleGu": "ડિજિટલ લેબર નાકા નવું વર્ઝન ઉપલબ્ધ છે!",
+  "releaseNotes": "• Digital Labour Naka official logo & branding\n• Restart app after updating",
+  "releaseNotesGu": "• ડિજિટલ લેબર નાકા નવો લોગો અને બ્રાન્ડિંગ\n• અપડેટ કર્યા પછી એપ ફરીથી શરૂ કરો",
+  "apkUrl": "https://smithaker10.github.io/LEMON/Digital-Labour-Naka.apk",
   "websiteUrl": "https://smithaker10.github.io/LEMON/",
-  "updatedAt": "2026-12-05"
+  "updatedAt": "2026-12-06"
 }

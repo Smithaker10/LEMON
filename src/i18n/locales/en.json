@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Digital Labour Naka",
-    "tagline": "The Digital Labour Naka",
+    "name": "Digital Labour Chowk",
+    "tagline": "The Digital Labour Chowk",
     "subtagline": "Direct job opportunities for skilled workers and employers"
   },
   "portal": {
@@ -35,7 +35,10 @@
     "demo_raj_mistri": "Raj Mistri (Ahmedabad)",
     "demo_tile_karigar": "Tile Karigar (Surat)",
     "demo_labour_leader": "Labour Group Leader (Vadodara)",
-    "terms_note": "By continuing, you agree to Digital Labour Naka's Terms of Service"
+    "terms_note": "By continuing, you agree to Digital Labour Chowk's Terms of Service",
+    "enter_valid_phone": "Please enter a valid 10-digit phone number",
+    "invalid_admin": "Invalid password",
+    "change_number": "Change Number"
   },
   "language_select": {
     "title": "Choose Your Language",
@@ -268,7 +271,7 @@
   "profile": {
     "title": "My Profile",
     "edit_profile": "Edit Profile",
-    "verified_worker": "Verified Digital Labour Naka Worker",
+    "verified_worker": "Verified Digital Labour Chowk Worker",
     "phone": "Phone Number",
     "city": "City",
     "skills": "Your Skills",
@@ -281,7 +284,9 @@
     "group_status": "Team / Group Status",
     "individual": "Individual Worker",
     "team_member_count": "Team Members:",
-    "team_total_wage": "Total Daily Group Wage:"
+    "team_total_wage": "Total Daily Group Wage:",
+    "change_live_selfie": "Change Live Selfie",
+    "photo_updated": "✓ Live profile photo updated!"
   },
   "settings": {
     "title": "Settings",
@@ -289,11 +294,11 @@
     "notifications": "Notifications & Alerts",
     "audio_assistant": "Voice Assistant (Audio Reader)",
     "audio_desc": "Read aloud job details in regional language",
-    "install_app": "Install Digital Labour Naka on Phone",
+    "install_app": "Install Digital Labour Chowk on Phone",
     "install_desc": "Add to Home Screen - fast, works offline",
     "privacy": "Privacy & Safety",
     "terms": "Terms of Service",
-    "about": "About Digital Labour Naka",
+    "about": "About Digital Labour Chowk",
     "version": "Version 2.0.0 (Unified PWA)",
     "logout": "Log Out",
     "confirm_logout": "Are you sure you want to log out?",
@@ -302,7 +307,7 @@
   },
   "poster_role_select": {
     "modal_title": "What best describes you?",
-    "modal_subtitle": "Select your profile to customize your Digital Labour Naka dashboard",
+    "modal_subtitle": "Select your profile to customize your Digital Labour Chowk dashboard",
     "staffing_agency": "Staffing Agency",
     "staffing_agency_desc": "Labour contractors and manpower staffing agencies managing multiple workers",
     "business": "Business / Builder",
@@ -359,7 +364,7 @@
     "instructions_label": "Site Instructions (Comma separated)",
     "fee_preview_title": "Budget & Platform Fee Preview",
     "worker_payout_total": "Worker Payout Total:",
-    "platform_fee_label": "Digital Labour Naka Service Fee (10%):",
+    "platform_fee_label": "Digital Labour Chowk Service Fee (10%):",
     "platform_fee_note": "10% Platform Fee - Verified workers, insurance, and 24x7 support",
     "worker_guarantee_note": "Worker receives the full ₹{{wage}} without any hidden deductions.",
     "total_cost_label": "Total Amount Payable:",
@@ -441,7 +446,8 @@
     "yes": "Yes",
     "no": "No",
     "close": "Close",
-    "back_to_map": "Back to Map"
+    "back_to_map": "Back to Map",
+    "continue": "Continue"
   },
   "map_home": {
     "jobs_nearby": "{{count}} jobs nearby",
@@ -480,8 +486,13 @@
     "quick_actions": "Quick Actions"
   },
   "onboarding_v2": {
-    "step1_title": "How will you work?",
-    "step1_subtitle": "Choose how you want to join Lemon.",
+    "gender_label": "Gender *",
+    "gender_male": "Male",
+    "gender_female": "Female",
+    "gender_other": "Other",
+    "gender_error": "Please select your gender",
+    "step1_title": "Your Identity Details",
+    "step1_subtitle": "Enter your name and Aadhaar number (optional)",
     "step2_title": "What is your work?",
     "step2_subtitle": "Select all the skills you can do.",
     "step3_title_individual": "Ready to Work!",
@@ -499,7 +510,15 @@
     "type_family": "Family",
     "type_friends": "Friends",
     "member_name": "Name",
-    "per_day": "/day"
+    "per_day": "/day",
+    "full_name_label": "Full Name *",
+    "full_name_placeholder": "e.g. Ramesh Parmar",
+    "aadhaar_optional_label": "Aadhaar Card Number (Optional)",
+    "aadhaar_optional_hint": "Aadhaar number is optional.",
+    "name_error": "Please enter your full name",
+    "aadhaar_error": "Aadhaar number must be 12 digits (or leave blank)",
+    "profile_ready": "✓ Your profile is ready!",
+    "finish_btn": "Complete Profile"
   },
   "create_job_v2": {
     "title": "Create Job",
@@ -558,7 +577,7 @@
     "success": "Dispute reported successfully"
   },
   "role_selection": {
-    "title": "How will you use Digital Labour Naka?",
+    "title": "How will you use Digital Labour Chowk?",
     "worker_title": "I'm a Worker",
     "worker_desc": "Find jobs near me",
     "poster_title": "I'm a Job Poster",
@@ -578,5 +597,42 @@
     "family": "Family",
     "friends": "Friends",
     "mixed": "Mixed / Any"
+  },
+  "naka": {
+    "title": "Which Naka do you belong to?",
+    "subtitle": "Select your nearest Naka",
+    "select_error": "Please select your Naka",
+    "akhbarnagar": "Akhbarnagar (Kitli Circle)",
+    "paldi": "Paldi",
+    "ghatlodia": "Ghatlodia"
+  },
+  "worker_categories": {
+    "step_title": "Are you a Majur or Kaarigar?",
+    "step_subtitle": "Select your role and work category",
+    "choose_role": "What work do you do? *",
+    "majur_title": "Majur (Helper)",
+    "kaarigar_title": "Kaarigar (Mistri)",
+    "which_majur": "Which Majur? (Select) *",
+    "which_kaarigar": "Which Kaarigar? (Select) *",
+    "select_type_error": "Please select whether you are Majur or Kaarigar",
+    "select_cat_error": "Please select at least one work category",
+    "enter_other_error": "Please enter the Other work name",
+    "other_placeholder": "Type your work category...",
+    "majur_chantar": "Chantar",
+    "majur_plaster": "Plaster",
+    "majur_saliya": "Saliya",
+    "majur_senting": "Senting",
+    "majur_bharai": "Bharai",
+    "majur_casting": "Casting",
+    "majur_color": "Color kaam",
+    "majur_rcc": "RCC",
+    "majur_other": "Other (Majur)",
+    "kaarigar_chantar": "Chantar",
+    "kaarigar_plaster": "Plaster",
+    "kaarigar_rcc": "RCC",
+    "kaarigar_saliya": "Saliya",
+    "kaarigar_senting": "Senting",
+    "kaarigar_color": "Color",
+    "kaarigar_other": "Other (Karigar)"
   }
 }

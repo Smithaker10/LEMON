@@ -27,3 +27,5 @@ LEMON-main/
 .env
 .env.local
 .env.*.local
+
+.env.aws

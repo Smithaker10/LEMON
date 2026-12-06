@@ -10,6 +10,7 @@ interface DateSelectorBarProps {
   className?: string;
   jobCountByDate?: Record<string, number>;
   compact?: boolean;
+  minOffsetDays?: number;
 }
 
 export const DateSelectorBar: React.FC<DateSelectorBarProps> = ({
@@ -19,13 +20,15 @@ export const DateSelectorBar: React.FC<DateSelectorBarProps> = ({
   className = '',
   jobCountByDate = {},
   compact = false,
+  minOffsetDays = 0,
 }) => {
   const { i18n, t } = useTranslation();
   const currentLang = i18n.language || 'gu';
 
   const dateItems = useMemo(() => {
-    return generateDateStrip(14, currentLang);
-  }, [currentLang]);
+    const strip = generateDateStrip(14, currentLang);
+    return minOffsetDays > 0 ? strip.slice(minOffsetDays) : strip;
+  }, [currentLang, minOffsetDays]);
 
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
 

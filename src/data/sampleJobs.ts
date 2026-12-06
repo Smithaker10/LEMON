@@ -1,16 +1,9 @@
 import { Job, NotificationItem } from '../types';
-import { formatDateToIso } from '../utils/dateUtils';
-
-const todayDate = new Date();
-const tomorrowDate = new Date();
-tomorrowDate.setDate(todayDate.getDate() + 1);
-const TODAY_ISO = formatDateToIso(todayDate);
-const TOMORROW_ISO = formatDateToIso(tomorrowDate);
 
 export const INITIAL_JOBS: Job[] = [
   {
     id: 'job-101',
-    targetDate: TODAY_ISO,
+    targetDate: '2026-11-18',
     title: 'રાજ મિસ્ત્રી અને પ્લાસ્ટર કામ (Raj Mistri Construction)',
     company: 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર (Shivalay Infra)',
     posterId: 'poster-01',
@@ -24,9 +17,6 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: false,
     requestedUnitTypes: ['any'],
     workersRequired: 2,
-    preferredGender: 'male',
-    requiredExperience: '3-5',
-    workerRoles: [{ role: 'Raj Mistri (રાજ મિસ્ત્રી)', count: 2, dailyWage: 1200 }],
     workersAssignedCount: 1,
     status: 'assigned',
     paymentStatus: 'paid',
@@ -50,7 +40,7 @@ export const INITIAL_JOBS: Job[] = [
     },
     assignedWorkers: [
       {
-        workerId: 'worker-101',
+        workerId: 'worker-001',
         workerName: 'રમેશભાઈ પરમાર (Ramesh P.)',
         skills: ['raj_mistri'],
         status: 'accepted'
@@ -64,7 +54,7 @@ export const INITIAL_JOBS: Job[] = [
   },
   {
     id: 'job-102',
-    targetDate: TODAY_ISO,
+    targetDate: '2026-11-18',
     title: 'ઇટાલિયન માર્બલ & ટાઇલ્સ ફિટિંગ (Tiles Karigar)',
     company: 'પટેલ એન્ડ સન્સ કન્સ્ટ્રક્શન (Patel & Sons)',
     posterId: 'poster-02',
@@ -78,9 +68,6 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: true,
     requestedUnitTypes: ['any'],
     workersRequired: 2,
-    preferredGender: 'any',
-    requiredExperience: '1-3',
-    workerRoles: [{ role: 'Tiles Karigar (ટાઇલ્સ)', count: 2, dailyWage: 1400 }],
     workersAssignedCount: 1,
     status: 'assigned',
     paymentStatus: 'pending_verification',
@@ -94,7 +81,7 @@ export const INITIAL_JOBS: Job[] = [
     instructions: [
       'લેવલ પાઇપ અને ટાઇલ સ્પેસર પોતાની સાથે રાખવા.',
       'કામમાં ફિનિશિંગ ઉત્તમ હોવું જરૂરી છે.',
-      'સાઇટ પહોંચીને Digital Labour Naka ઍપમાં સેલ્ફી ચેક-ઇન કરવું.'
+      'સાઇટ પહોંચીને Digital Labour Chowk ઍપમાં સેલ્ફી ચેક-ઇન કરવું.'
     ],
     mapCoords: {
       lat: 23.0805,
@@ -118,7 +105,7 @@ export const INITIAL_JOBS: Job[] = [
   },
   {
     id: 'job-103',
-    targetDate: TOMORROW_ISO,
+    targetDate: '2026-11-19',
     title: 'સામાન્ય કન્સ્ટ્રક્શન મજૂરી અને સાઇટ હેલ્પ (General Labour)',
     company: 'અમદાવાદ મેટ્રો ફેઝ-૨ પ્રોજેક્ટ',
     posterId: 'poster-01',
@@ -132,10 +119,7 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: true,
     requestedUnitTypes: ['any'],
     workersRequired: 4,
-    preferredGender: 'any',
-    requiredExperience: '0-1',
-    workerRoles: [{ role: 'General Labour (મજૂર)', count: 4, dailyWage: 800 }],
-    workersAssignedCount: 0,
+    workersAssignedCount: 2,
     status: 'upcoming',
     paymentStatus: 'paid',
     platformPostingFee: 80,
@@ -163,7 +147,7 @@ export const INITIAL_JOBS: Job[] = [
   },
   {
     id: 'job-104',
-    targetDate: TOMORROW_ISO,
+    targetDate: '2026-11-19',
     title: 'ઘર કલરકામ અને પુટ્ટી વર્ક (Painter)',
     company: 'શ્રીજી હોમ ડેકોર (Shreeji Decor)',
     posterId: 'poster-03',
@@ -177,10 +161,7 @@ export const INITIAL_JOBS: Job[] = [
     transportProvided: false,
     requestedUnitTypes: ['any'],
     workersRequired: 1,
-    preferredGender: 'any',
-    requiredExperience: '1-3',
-    workerRoles: [{ role: 'Painter (પેઇન્ટર)', count: 1, dailyWage: 1100 }],
-    workersAssignedCount: 0,
+    workersAssignedCount: 1,
     status: 'upcoming',
     paymentStatus: 'paid',
     platformPostingFee: 20,

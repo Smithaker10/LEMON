@@ -10,7 +10,8 @@ import { Button } from '../../components/ui/Button';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
 import { Job, WorkerProfile } from '../../types';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
-import { formatDateToIso, matchesJobDate } from '../../utils/dateUtils';
+import { formatDateToIso, generateDateStrip, matchesJobDate } from '../../utils/dateUtils';
+import { isJobOwnedByPoster } from '../../utils/jobMatching';
 
 export const PosterMapHome: React.FC = () => {
   const { t } = useTranslation();
@@ -19,6 +20,8 @@ export const PosterMapHome: React.FC = () => {
     workers,
     jobs,
     posterProfile,
+    phone,
+    language,
     assignWorkerToJob,
     toggleShortlistWorker,
     setPosterTab,
@@ -38,31 +41,30 @@ export const PosterMapHome: React.FC = () => {
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
 
+  const myJobs = useMemo(
+    () => jobs.filter((job) => isJobOwnedByPoster(job, posterProfile, phone)),
+    [jobs, posterProfile, phone]
+  );
+
   // Filter jobs by selected date
   const dateFilteredJobs = useMemo(() => {
-    return jobs.filter((job) => matchesJobDate(job, selectedDate));
-  }, [jobs, selectedDate]);
+    return myJobs.filter((job) => matchesJobDate(job, selectedDate));
+  }, [myJobs, selectedDate]);
 
   // Count jobs per date for badges
   const jobCountByDate = useMemo(() => {
     const counts: Record<string, number> = {};
-    jobs.forEach((job) => {
-      if (job.targetDate) {
-        counts[job.targetDate] = (counts[job.targetDate] || 0) + 1;
-      } else {
-        const dLower = (job.date || '').toLowerCase();
-        if (dLower.includes('આજે') || dLower.includes('today')) {
-          counts[todayIso] = (counts[todayIso] || 0) + 1;
-        }
-      }
+    const strip = generateDateStrip(14, language);
+    strip.forEach((d) => {
+      counts[d.dateStr] = myJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
     });
     return counts;
-  }, [jobs, todayIso]);
+  }, [myJobs, language]);
 
-  const todaysJobs = jobs.filter((j) => matchesJobDate(j, todayIso));
-  const upcomingJobs = jobs.filter((j) => !matchesJobDate(j, todayIso));
-  const pendingPaymentJobs = jobs.filter((j) => j.paymentStatus === 'pending' || j.paymentStatus === 'pending_verification');
-  const totalAssignedWorkers = jobs.reduce((acc, j) => acc + j.workersAssignedCount, 0);
+  const todaysJobs = myJobs.filter((j) => matchesJobDate(j, todayIso));
+  const upcomingJobs = myJobs.filter((j) => !matchesJobDate(j, todayIso));
+  const pendingPaymentJobs = myJobs.filter((j) => j.paymentStatus === 'pending' || j.paymentStatus === 'pending_verification');
+  const totalAssignedWorkers = myJobs.reduce((acc, j) => acc + j.workersAssignedCount, 0);
 
   const handleSelectWorker = (worker: WorkerProfile) => {
     setSelectedWorker(worker);
@@ -83,12 +85,8 @@ export const PosterMapHome: React.FC = () => {
   const handleAssign = (workerId: string) => {
     const target = selectedJob || dateFilteredJobs[0] || jobs[0];
     if (!target) return;
-    const ok = assignWorkerToJob(target.id, workerId);
-    if (ok) {
-      showToast(t('map_home_poster.assign_worker'), 'success');
-    } else {
-      showToast('આ શ્રમિક પહેલેથી ફાળવેલ છે અથવા જોબ પૂર્ણ/રદ છે.', 'error');
-    }
+    assignWorkerToJob(target.id, workerId);
+    showToast(t('map_home_poster.assign_worker'), 'success');
   };
 
   const handleLocate = () => {
@@ -132,8 +130,8 @@ export const PosterMapHome: React.FC = () => {
               onClick={openMenu}
               className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-soft px-3 py-2 flex items-center gap-2"
             >
-              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
-                <span className="text-lg">🍋</span>
+              <div className="w-9 h-9 rounded-xl overflow-hidden shadow-2xs shrink-0">
+                <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
               </div>
               <div className="text-left">
                 <p className="font-heading text-lg leading-none text-primary">Digital Labour Naka</p>

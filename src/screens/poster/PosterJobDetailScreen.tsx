@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { 
   ArrowLeft, MapPin, Calendar, Clock, Users, IndianRupee, 
-  CheckCircle2, Clock3, AlertCircle, ShieldCheck, FileText, Phone, MessageSquare, QrCode, Star
+  CheckCircle2, Clock3, AlertCircle, ShieldCheck, FileText, Phone, MessageSquare, QrCode
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Job } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Dialog } from '../../components/ui/Dialog';
 import { OpenStreetMap } from '../../components/map/OpenStreetMap';
 import { useAppStore } from '../../store/useAppStore';
 import { GroupChatModal } from '../../components/jobs/GroupChatModal';
 import { JobAttendanceQrModal } from '../../components/poster/JobAttendanceQrModal';
+import { isJobChatExpired } from '../../utils/jobMatching';
 
 interface PosterJobDetailScreenProps {
   job: Job;
@@ -18,17 +18,13 @@ interface PosterJobDetailScreenProps {
 }
 
 export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
-  job: initialJob,
+  job,
   onBack
 }) => {
   const { t } = useTranslation();
-  const { workers, jobs, rateWorker, showToast } = useAppStore();
-  const job = jobs.find((j) => j.id === initialJob.id) || initialJob;
+  const { workers } = useAppStore();
   const [chatOpen, setChatOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-  const [ratingTarget, setRatingTarget] = useState<{ workerId: string; workerName: string } | null>(null);
-  const [stars, setStars] = useState(5);
-  const [comment, setComment] = useState('');
 
   return (
     <div className="space-y-5 pb-20">
@@ -94,6 +90,21 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
                 બાકી (Pending)
               </span>
             )}
+          </div>
+        </div>
+
+        {/* 6-Digit Attendance Code Display for Job Poster */}
+        <div className="bg-gray-900 text-white rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+              ૬ અંકનો હાજરી કોડ (Attendance Code)
+            </span>
+            <p className="text-[11px] text-gray-300 mt-0.5">
+              શ્રમિક સાઇટ પર આવે ત્યારે આ કોડ આપો
+            </p>
+          </div>
+          <div className="font-heading text-3xl font-black tracking-[0.25em] text-accent bg-white/10 px-4 py-2 rounded-xl">
+            {job.attendanceQrCode || '------'}
           </div>
         </div>
 
@@ -188,9 +199,14 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
                       )}
                     </div>
                     <div>
-                      <h5 className="text-sm font-bold text-primary">
-                        {worker.name}
-                      </h5>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h5 className="text-sm font-bold text-primary">
+                          {worker.name}
+                        </h5>
+                        <span className="text-[10px] font-black bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded-md">
+                          ⭐ {(matchedWorker?.rating ?? 5.0).toFixed(1)}
+                        </span>
+                      </div>
                       <p className="text-xs text-secondary flex items-center gap-1 mt-0.5">
                         <Phone className="w-3 h-3" /> {worker.phone}
                       </p>
@@ -200,7 +216,7 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
                     </div>
                   </div>
 
-                <div className="text-right space-y-1">
+                <div className="text-right">
                   {w.status === 'checked_in' ? (
                     <span className="inline-flex items-center gap-1 text-xs font-extrabold text-purple-900 bg-purple-100 px-2.5 py-1 rounded-full border border-purple-200">
                       <CheckCircle2 className="w-3.5 h-3.5" /> સેલ્ફી હાજર
@@ -219,17 +235,6 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
                       {w.checkedInAt}
                     </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRatingTarget({ workerId: w.workerId, workerName: w.workerName });
-                      setStars(5);
-                      setComment('');
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-black text-amber-900 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-xl mt-1"
-                  >
-                    <Star className="w-3 h-3 fill-amber-500 text-amber-600" /> Rate Worker
-                  </button>
                 </div>
               </div>
             );
@@ -252,7 +257,7 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
             હાજરી QR કોડ (Show Attendance QR)
           </Button>
 
-          {job.assignedWorkers.length > 0 && (
+          {!isJobChatExpired(job) && (
             <Button
               variant="secondary"
               size="lg"
@@ -260,7 +265,7 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
               onClick={() => setChatOpen(true)}
               leftIcon={<MessageSquare className="w-5 h-5 text-primary" />}
             >
-              ગ્રુપ ચેટ ({job.assignedWorkers.length + 1})
+              ગ્રુપ ચેટ અને વોઇસ નોટ ({job.assignedWorkers.length + 1})
             </Button>
           )}
         </div>
@@ -297,45 +302,6 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
         isOpen={qrOpen}
         onClose={() => setQrOpen(false)}
       />
-
-      {/* Rate Worker Dialog */}
-      <Dialog
-        isOpen={Boolean(ratingTarget)}
-        onClose={() => setRatingTarget(null)}
-        title={`શ્રમિકને રેટિંગ આપો — ${ratingTarget?.workerName || ''}`}
-        confirmText="રેટિંગ સાચવો"
-        cancelText="રદ કરો"
-        onConfirm={() => {
-          if (!ratingTarget) return;
-          rateWorker(ratingTarget.workerId, job.id, stars, comment);
-          showToast(`✓ ${ratingTarget.workerName} માટે ${stars}★ રેટિંગ સાચવાયું!`, 'success');
-          setRatingTarget(null);
-        }}
-      >
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStars(s)}
-                className={`p-2 rounded-xl border ${
-                  stars >= s ? 'bg-amber-100 border-amber-400 text-amber-600' : 'bg-gray-50 border-gray-200 text-gray-400'
-                }`}
-              >
-                <Star className={`w-6 h-6 ${stars >= s ? 'fill-amber-500' : ''}`} />
-              </button>
-            ))}
-          </div>
-          <textarea
-            rows={2}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="કામની ગુણવત્તા અને સમયસરતા વિશે લખો (Optional)..."
-            className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-primary outline-none"
-          />
-        </div>
-      </Dialog>
     </div>
   );
 };

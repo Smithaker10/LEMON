@@ -74,7 +74,7 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
 
     markersLayerRef.current.clearLayers();
 
-    // Custom Job Marker (Digital Labour Naka Yellow Theme)
+    // Custom Job Marker (Digital Labour Chowk Yellow Theme)
     jobs.forEach((job) => {
       const isSelected = selectedJobId === job.id;
       const jobIcon = L.divIcon({

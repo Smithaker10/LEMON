@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { CURRENT_APP_VERSION } from '../services/appUpdateService';
-import appLogo from '../assets/app-logo.jpg';
 
 interface DownloadLandingPageProps {
   onBackToApp?: () => void;
@@ -18,8 +17,8 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
     ? window.location.href.split('#')[0]
     : 'https://smithaker10.github.io/LEMON/';
   const downloadApkUrl = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')
-    ? new URL('lemon.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
-    : 'https://smithaker10.github.io/LEMON/lemon.apk';
+    ? new URL('Digital-Labour-Naka.apk', window.location.href.split('#')[0].split('?')[0].replace(/\/?$/, '/')).href
+    : 'https://smithaker10.github.io/LEMON/Digital-Labour-Naka.apk';
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(currentUrl);
@@ -32,7 +31,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
       try {
         await navigator.share({
           title: 'Digital Labour Naka App - Download Android App',
-          text: 'Digital Labour Naka એપ ડાઉનલોડ કરો - ડિજિટલ મજૂર નાકા અને કોન્ટ્રાક્ટર નેટવર્ક:\n',
+          text: 'Digital Labour Naka એપ ડાઉનલોડ કરો - ડિજિટલ લેબર નાકા અને કોન્ટ્રાક્ટર નેટવર્ક:\n',
           url: currentUrl
         });
       } catch (e) {
@@ -51,7 +50,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
         <header className="flex items-center justify-between pt-2">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg shrink-0">
-              <img src={appLogo} alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
+              <img src="./logo.jpg" alt="Digital Labour Naka Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="font-heading text-xl font-black tracking-tight text-white flex items-center gap-2">
@@ -93,7 +92,7 @@ export const DownloadLandingPage: React.FC<DownloadLandingPageProps> = ({ onBack
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <a
               href={downloadApkUrl}
-              download="lemon.apk"
+              download="Digital Labour Naka.apk"
               className="flex-1 py-4 px-6 rounded-2xl bg-accent hover:bg-accent-dark text-primary font-heading font-black text-base flex items-center justify-center gap-2.5 shadow-xl active:scale-95 transition-all text-center"
             >
               <Download className="w-5 h-5" />

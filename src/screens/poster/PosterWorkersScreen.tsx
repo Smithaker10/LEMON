@@ -6,6 +6,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { WorkerProfile } from '../../types';
+import { getWorkerBusySummary } from '../../utils/jobMatching';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 
@@ -27,13 +28,9 @@ export const PosterWorkersScreen: React.FC = () => {
 
   const handleAssignToJob = (jobId: string) => {
     if (assigningWorker) {
-      const ok = assignWorkerToJob(jobId, assigningWorker.id);
-      if (ok) {
-        showToast(`${assigningWorker.name} ને કામ ફાળવવામાં આવ્યું!`, 'success');
-        setAssigningWorker(null);
-      } else {
-        showToast('આ શ્રમિક પહેલેથી જ ફાળવેલ છે અથવા જોબમાં જગ્યા પૂરી થઈ ગઈ છે.', 'error');
-      }
+      assignWorkerToJob(jobId, assigningWorker.id);
+      showToast(`${assigningWorker.name} ને કામ ફાળવવામાં આવ્યું!`, 'success');
+      setAssigningWorker(null);
     }
   };
 
@@ -86,7 +83,9 @@ export const PosterWorkersScreen: React.FC = () => {
 
       {/* Worker Cards Grid (Strictly NO phone numbers, NO profile photos) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredWorkers.map((worker) => (
+        {filteredWorkers.map((worker) => {
+          const busy = getWorkerBusySummary(worker.id, jobs);
+          return (
           <div
             key={worker.id}
             className="bg-card rounded-3xl p-5 border border-gray-200 shadow-soft flex flex-col justify-between select-none hover:shadow-soft-lg transition-all"
@@ -109,24 +108,9 @@ export const PosterWorkersScreen: React.FC = () => {
                     <span className="inline-block text-[10px] font-black uppercase bg-gray-100 text-primary px-2 py-0.5 rounded-md border border-gray-200 mt-0.5">
                       ID: {worker.id}
                     </span>
-                    <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                      {worker.gender && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-900 border border-blue-200">
-                          {worker.gender === 'female' ? 'મહિલા' : worker.gender === 'other' ? 'અન્ય' : 'પુરુષ'}
-                        </span>
-                      )}
-                      {worker.age && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-primary border border-gray-200">
-                          {worker.age} વર્ષ
-                        </span>
-                      )}
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
-                        અનુભવ: {worker.experience || '1-3'} yrs
-                      </span>
-                    </div>
                     <span className="text-[11px] font-semibold text-secondary flex items-center gap-1 mt-0.5">
                       <MapPin className="w-3 h-3 text-lemonRed" />
-                      <span>{worker.city.split(' ')[0]}</span>
+                      <span>{worker.city.split(' ')[0]} (૨.૪ કિમી દૂર)</span>
                     </span>
                   </div>
                 </div>
@@ -143,6 +127,21 @@ export const PosterWorkersScreen: React.FC = () => {
                 >
                   <Bookmark className="w-4 h-4" />
                 </button>
+              </div>
+
+              {/* Availability Status Badge (Shows live/scheduled busy window) */}
+              <div className="mb-3">
+                {busy.busyLabel ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-red-50 text-red-800 border border-red-200">
+                    <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+                    <span>{busy.busyLabel} (Unavailable)</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                    <span>ઉપલબ્ધ (Available)</span>
+                  </span>
+                )}
               </div>
 
               {/* Skills Chips */}
@@ -195,7 +194,8 @@ export const PosterWorkersScreen: React.FC = () => {
               </Button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Assign to Job Dialog */}
@@ -251,9 +251,6 @@ export const PosterWorkersScreen: React.FC = () => {
             </div>
 
             <div className="p-3 bg-gray-50 rounded-2xl text-xs space-y-1">
-              <div><b>જાતિ / ઉંમર:</b> {viewingWorker.gender === 'female' ? 'મહિલા' : viewingWorker.gender === 'other' ? 'અન્ય' : 'પુરુષ'} • {viewingWorker.age ? `${viewingWorker.age} વર્ષ` : 'N/A'}</div>
-              <div><b>કેટેગરી અને અનુભવ:</b> {viewingWorker.primaryCategory || 'general_labour'} • {viewingWorker.experience} વર્ષ</div>
-              <div><b>રેટિંગ:</b> ⭐ {(viewingWorker.rating || 5.0).toFixed(1)} ({viewingWorker.ratingCount || viewingWorker.ratingsReceived?.length || 0} reviews)</div>
               <div><b>હાજરી ટકાવારી:</b> {viewingWorker.attendanceRate}%</div>
               <div><b>પૂરા થયેલ કામ:</b> {viewingWorker.completedJobsCount} પ્રોજેક્ટ્સ</div>
               <div><b>ઉપલબ્ધ સમય:</b> {viewingWorker.availability.join(', ')}</div>
@@ -261,7 +258,7 @@ export const PosterWorkersScreen: React.FC = () => {
             </div>
 
             <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-900 font-semibold">
-              🔒 શ્રમિકના અંગત ફોન નંબર અને ફોટો Digital Labour Naka સેફ્ટી પોલિસી હેઠળ સુરક્ષિત રાખવામાં આવે છે.
+              🔒 શ્રમિકના અંગત ફોન નંબર અને ફોટો Digital Labour Chowk સેફ્ટી પોલિસી હેઠળ સુરક્ષિત રાખવામાં આવે છે.
             </div>
 
             <Button

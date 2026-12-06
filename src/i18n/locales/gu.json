@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Digital Labour Naka",
-    "tagline": "ડિજિટલ મજૂર નાકા",
+    "name": "Digital Labour Chowk",
+    "tagline": "ડિજિટલ મજૂર ચોક",
     "subtagline": "શ્રમિકો અને કામ ફાળવનારાઓ માટે આધુનિક પ્લેટફોર્મ"
   },
   "portal": {
@@ -35,7 +35,10 @@
     "demo_raj_mistri": "રાજ મિસ્ત્રી (અમદાવાદ)",
     "demo_tile_karigar": "ટાઇલ્સ કારીગર (સુરત)",
     "demo_labour_leader": "લેબર ગ્રુપ લીડર (વડોદરા)",
-    "terms_note": "આગળ વધીને તમે ડિજિટલ લેબર નાકાની સેવાની શરતો સ્વીકારો છો"
+    "terms_note": "આગળ વધીને તમે ડિજિટલ લેબર ચોકની સેવાની શરતો સ્વીકારો છો",
+    "enter_valid_phone": "કૃપા કરીને 10 અંકનો ફોન નંબર દાખલ કરો",
+    "invalid_admin": "અમાન્ય પાસવર્ડ",
+    "change_number": "નંબર બદલો (Change Number)"
   },
   "language_select": {
     "title": "તમારી ભાષા પસંદ કરો",
@@ -281,7 +284,9 @@
     "group_status": "ગ્રુપ / ટીમ વિગત",
     "individual": "વ્યક્તિગત શ્રમિક",
     "team_member_count": "ટીમ સભ્યો:",
-    "team_total_wage": "ટીમનું કુલ વેતન:"
+    "team_total_wage": "ટીમનું કુલ વેતન:",
+    "change_live_selfie": "લાઇવ સેલ્ફી બદલો",
+    "photo_updated": "✓ લાઇવ પ્રોફાઇલ ફોટો અપડેટ થયો!"
   },
   "settings": {
     "title": "સેટિંગ્સ (Settings)",
@@ -289,11 +294,11 @@
     "notifications": "સૂચના સેટિંગ્સ",
     "audio_assistant": "અવાજ સહાયક (ઓડિયો વાચન)",
     "audio_desc": "કામની વિગતો ગુજરાતીમાં બોલીને સંભળાવો",
-    "install_app": "ફોનમાં Digital Labour Naka ઍપ ઇન્સ્ટોલ કરો",
+    "install_app": "ફોનમાં Digital Labour Chowk ઍપ ઇન્સ્ટોલ કરો",
     "install_desc": "હોમ સ્ક્રીન પર ઉમેરો - નેટ વગર પણ ઝડપી ચાલશે",
     "privacy": "ગોપનીયતા અને સુરક્ષા",
     "terms": "નિયમો અને શરતો",
-    "about": "ડિજિટલ લેબર નાકા વિશે",
+    "about": "ડિજિટલ લેબર ચોક વિશે",
     "version": "સંસ્કરણ ૨.૦.૦ (Unified PWA)",
     "logout": "લોગઆઉટ કરો",
     "confirm_logout": "શું તમે ખરેખર બહાર નીકળવા માંગો છો?",
@@ -302,7 +307,7 @@
   },
   "poster_role_select": {
     "modal_title": "તમારું શ્રેષ્ઠ વર્ણન શું છે?",
-    "modal_subtitle": "તમારી જરૂરિયાત અનુસાર ડિજિટલ લેબર નાકા ડેશબોર્ડ સેટ થશે",
+    "modal_subtitle": "તમારી જરૂરિયાત અનુસાર ડિજિટલ લેબર ચોક ડેશબોર્ડ સેટ થશે",
     "staffing_agency": "સ્ટાફિંગ એજન્સી (Staffing Agency)",
     "staffing_agency_desc": "મોટા પાયે કારીગરો અને લેબર સપ્લાય કરતી કંપનીઓ / કોન્ટ્રાક્ટર્સ",
     "business": "બિઝનેસ / બિલ્ડર (Business)",
@@ -359,7 +364,7 @@
     "instructions_label": "સાઇટ સૂચનાઓ (અલ્પવિરામથી અલગ કરો)",
     "fee_preview_title": "બજેટ અને પ્લેટફોર્મ ફી ગણતરી",
     "worker_payout_total": "શ્રમિકોને મળવાપાત્ર રકમ:",
-    "platform_fee_label": "ડિજિટલ લેબર નાકા સર્વિસ ફી (૧૦%):",
+    "platform_fee_label": "ડિજિટલ લેબર ચોક સર્વિસ ફી (૧૦%):",
     "platform_fee_note": "૧૦% પ્લેટફોર્મ ફી - કારીગર ચકાસણી અને સપોર્ટ માટે",
     "worker_guarantee_note": "શ્રમિકને તેના વેતનમાંથી કોઈ કપાત વગર પૂરા ₹{{wage}} મળશે.",
     "total_cost_label": "કુલ ચુકવણી પાત્ર રકમ:",
@@ -441,7 +446,8 @@
     "yes": "હા",
     "no": "ના",
     "close": "બંધ કરો",
-    "back_to_map": "નકશા પર પાછા"
+    "back_to_map": "નકશા પર પાછા",
+    "continue": "આગળ વધો (Continue)"
   },
   "map_home": {
     "jobs_nearby": "{{count}} નજીકના કામ",
@@ -480,8 +486,13 @@
     "quick_actions": "ઝડપી ક્રિયાઓ"
   },
   "onboarding_v2": {
-    "step1_title": "તમે કેવી રીતે કામ કરશો?",
-    "step1_subtitle": "તમે Digital Labour Naka માં કેવી રીતે જોડાવા માંગો છો તે પસંદ કરો.",
+    "gender_label": "લિંગ (Gender) *",
+    "gender_male": "પુરુષ (Male)",
+    "gender_female": "સ્ત્રી (Female)",
+    "gender_other": "અન્ય (Other)",
+    "gender_error": "કૃપા કરીને તમારું લિંગ (Gender) પસંદ કરો",
+    "step1_title": "તમારી ઓળખ વિગત",
+    "step1_subtitle": "તમારું નામ અને આધાર કાર્ડ નંબર (વૈકલ્પિક) દાખલ કરો",
     "step2_title": "તમારું કામ શું છે?",
     "step2_subtitle": "તમે જે બધી સ્કિલ્સ કરી શકો તે પસંદ કરો.",
     "step3_title_individual": "કામ માટે તૈયાર!",
@@ -499,7 +510,15 @@
     "type_family": "કુટુંબ",
     "type_friends": "મિત્રો",
     "member_name": "નામ",
-    "per_day": "/દિવસ"
+    "per_day": "/દિવસ",
+    "full_name_label": "પૂરું નામ *",
+    "full_name_placeholder": "દા.ત. રમેશભાઈ પરમાર",
+    "aadhaar_optional_label": "આધાર કાર્ડ નંબર (વૈકલ્પિક / Optional)",
+    "aadhaar_optional_hint": "આધાર નંબર આપવો ફરજિયાત નથી (Optional).",
+    "name_error": "કૃપા કરીને તમારું પૂરું નામ દાખલ કરો",
+    "aadhaar_error": "આધાર નંબર 12 અંકનો હોવો જોઈએ (અથવા ખાલી રાખો)",
+    "profile_ready": "✓ તમારી પ્રોફાઇલ તૈયાર છે!",
+    "finish_btn": "પ્રોફાઇલ પૂર્ણ કરો"
   },
   "create_job_v2": {
     "title": "કામ બનાવો",
@@ -558,7 +577,7 @@
     "success": "વિવાદની સફળતાપૂર્વક જાણ કરવામાં આવી"
   },
   "role_selection": {
-    "title": "તમે ડિજિટલ લેબર નાકાનો ઉપયોગ કેવી રીતે કરશો?",
+    "title": "તમે ડિજિટલ લેબર ચોકનો ઉપયોગ કેવી રીતે કરશો?",
     "worker_title": "હું કામદાર છું",
     "worker_desc": "મારી આસપાસ કામ શોધો",
     "poster_title": "હું જોબ પોસ્ટર છું",
@@ -578,5 +597,42 @@
     "family": "પરિવાર",
     "friends": "મિત્રો",
     "mixed": "કોઈપણ / મિક્સ"
+  },
+  "naka": {
+    "title": "તમે કયા નાકાના છો?",
+    "subtitle": "તમારું નજીકનું નાકું પસંદ કરો",
+    "select_error": "કૃપા કરીને તમારું નાકું પસંદ કરો",
+    "akhbarnagar": "અખબારનગર (કિટલી સર્કલ)",
+    "paldi": "પાલડી",
+    "ghatlodia": "ઘાટલોડિયા"
+  },
+  "worker_categories": {
+    "step_title": "તમે મજૂર છો કે કારીગર?",
+    "step_subtitle": "તમારો કામનો પ્રકાર અને કેટેગરી પસંદ કરો",
+    "choose_role": "તમે શું કામ કરો છો? *",
+    "majur_title": "મજૂર (Majur)",
+    "kaarigar_title": "કારીગર (Kaarigar)",
+    "which_majur": "કયા મજૂર છો? (પસંદ કરો) *",
+    "which_kaarigar": "કયા કારીગર છો? (પસંદ કરો) *",
+    "select_type_error": "કૃપા કરીને પસંદ કરો કે તમે મજૂર છો કે કારીગર",
+    "select_cat_error": "કૃપા કરીને ઓછામાં ઓછી એક કામની કેટેગરી પસંદ કરો",
+    "enter_other_error": "કૃપા કરીને અન્ય (Other) કામનું નામ લખો",
+    "other_placeholder": "કામનું નામ લખો...",
+    "majur_chantar": "ચણતર (Chantar)",
+    "majur_plaster": "પ્લાસ્ટર (Plaster)",
+    "majur_saliya": "સળિયા (Saliya)",
+    "majur_senting": "સેન્ટિંગ (Senting)",
+    "majur_bharai": "ભરાઈ (Bharai)",
+    "majur_casting": "કાસ્ટિંગ (Casting)",
+    "majur_color": "કલર કામ (Color kaam)",
+    "majur_rcc": "આર.સી.સી. (RCC)",
+    "majur_other": "અન્ય મજૂર (Other Majur)",
+    "kaarigar_chantar": "ચણતર (Chantar)",
+    "kaarigar_plaster": "પ્લાસ્ટર (Plaster)",
+    "kaarigar_rcc": "આર.સી.સી. (RCC)",
+    "kaarigar_saliya": "સળિયા (Saliya)",
+    "kaarigar_senting": "સેન્ટિંગ (Senting)",
+    "kaarigar_color": "કલર (Color)",
+    "kaarigar_other": "અન્ય કારીગર (Other Karigar)"
   }
 }

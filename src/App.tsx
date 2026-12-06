@@ -17,6 +17,7 @@ import { OnboardingScreen } from './screens/OnboardingScreen';
 import { WorkerMapHome } from './screens/WorkerMapHome';
 import { JobsScreen } from './screens/JobsScreen';
 import { MyWorkScreen } from './screens/MyWorkScreen';
+import { NotificationsScreen } from './screens/NotificationsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 
@@ -34,7 +35,14 @@ import { PosterOnboardingScreen } from './screens/poster/PosterOnboardingScreen'
 import { AdminDashboardScreen } from './screens/admin/AdminDashboardScreen';
 import { DownloadLandingPage } from './screens/DownloadLandingPage';
 import { AppUpdateModal } from './components/ui/AppUpdateModal';
-import { fetchLatestVersion, isNewerVersion, RemoteVersionInfo, CURRENT_APP_VERSION } from './services/appUpdateService';
+import { RatingPopupModal } from './components/ui/RatingPopupModal';
+import {
+  fetchLatestVersion,
+  isNewerVersion,
+  RemoteVersionInfo,
+  CURRENT_APP_VERSION,
+  CURRENT_BUILD_NUMBER
+} from './services/appUpdateService';
 
 export const App: React.FC = () => {
   const { 
@@ -47,14 +55,14 @@ export const App: React.FC = () => {
     setActiveTab,
     posterTab,
     setPosterTab,
-    jobs,
     selectedJobForDetails, 
     closeJobDetails,
     checkInModalJob,
     setCheckInModalJob,
     hasSelectedPosterRole,
     hasSelectedRole,
-    syncFromCloud
+    syncFromCloud,
+    syncPublicFromCloud
   } = useAppStore();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -81,39 +89,50 @@ export const App: React.FC = () => {
     };
     window.addEventListener('hashchange', handleHash);
 
-    // Automatic version check against remote version.json
-    fetchLatestVersion().then((info) => {
-      if (info && isNewerVersion(info.version, CURRENT_APP_VERSION)) {
-        setUpdateInfo(info);
-        setShowUpdateModal(true);
-      }
-    });
-
-    // Cloud Sync with AWS DynamoDB on launch, every 15s, and on tab focus/visibility
-    syncFromCloud();
-    const syncTimer = setInterval(() => {
-      syncFromCloud();
-    }, 15000);
-
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        syncFromCloud();
-      }
+    // Automatic version check against remote version.json (on launch + every 60s)
+    const checkForUpdates = () => {
+      fetchLatestVersion().then((info) => {
+        if (info && isNewerVersion(info.version, CURRENT_APP_VERSION, info.buildNumber, CURRENT_BUILD_NUMBER)) {
+          setUpdateInfo(info);
+          setShowUpdateModal(true);
+        }
+      });
     };
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    checkForUpdates();
+    const updateTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        checkForUpdates();
+      }
+    }, 60000);
+
+    // Low-latency live updates (every 5s while visible) + full admin sync
+    if (currentPortal === 'admin') {
+      syncFromCloud();
+    } else {
+      syncPublicFromCloud();
+    }
+
+    const liveInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        if (currentPortal === 'admin') syncFromCloud();
+        else syncPublicFromCloud();
+      }
+    }, 5000);
 
     return () => {
       window.removeEventListener('hashchange', handleHash);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      clearInterval(syncTimer);
+      clearInterval(liveInterval);
+      clearInterval(updateTimer);
     };
-  }, [isGitHubPages, syncFromCloud]);
+  }, [isGitHubPages, currentPortal, syncFromCloud, syncPublicFromCloud]);
 
   // Android hardware back button & browser popstate navigation handler
   React.useEffect(() => {
     (window as any).__lemonHandleBack = () => {
+      if ((window as any).__lemonCloseSubModal) {
+        (window as any).__lemonCloseSubModal();
+        return true;
+      }
       if (showUpdateModal) {
         setShowUpdateModal(false);
         return true;
@@ -194,6 +213,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <AuthScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -209,6 +229,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <LanguageSelectScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -225,6 +246,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <RoleSelectionScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -239,6 +261,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <OnboardingScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -254,6 +277,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-gray-100 text-primary">
         <AdminDashboardScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -269,6 +293,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <PosterOnboardingScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -280,15 +305,11 @@ export const App: React.FC = () => {
 
   // 4. JOB POSTER APPLICATION PORTAL
   if (currentPortal === 'job_poster') {
-    const liveSelectedPosterJob = selectedPosterJob
-      ? jobs.find((j) => j.id === selectedPosterJob.id) || selectedPosterJob
-      : null;
-
     return (
-      <PosterLayout forceOverlay={!!liveSelectedPosterJob}>
-        {liveSelectedPosterJob ? (
+      <PosterLayout forceOverlay={!!selectedPosterJob}>
+        {selectedPosterJob ? (
           <PosterJobDetailScreen
-            job={liveSelectedPosterJob}
+            job={selectedPosterJob}
             onBack={() => setSelectedPosterJob(null)}
           />
         ) : (
@@ -314,6 +335,7 @@ export const App: React.FC = () => {
 
         {/* Global Toast */}
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -340,6 +362,7 @@ export const App: React.FC = () => {
           onClose={() => setCheckInModalJob(null)}
         />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -362,6 +385,7 @@ export const App: React.FC = () => {
           <>
             {activeTab === 'jobs' && <JobsScreen />}
             {activeTab === 'my_work' && <MyWorkScreen />}
+            {activeTab === 'notifications' && <NotificationsScreen />}
             {activeTab === 'profile' && (
               <ProfileScreen onOpenSettings={() => setIsSettingsOpen(true)} />
             )}
@@ -386,6 +410,7 @@ export const App: React.FC = () => {
 
       {/* Global Toast */}
       <Toast />
+      <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}

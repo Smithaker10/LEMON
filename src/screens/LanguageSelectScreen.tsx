@@ -24,7 +24,7 @@ export const LanguageSelectScreen: React.FC = () => {
       nativeName: 'ગુજરાતી',
       englishName: 'Gujarati',
       tagline: 'મુખ્ય ભાષા (Default)',
-      samplePhrase: 'ડિજિટલ લેબર નાકા પર તમારું સ્વાગત છે',
+      samplePhrase: 'ડિજિટલ લેબર ચોક પર તમારું સ્વાગત છે',
       badge: 'મૂળ પસંદગી'
     },
     {
@@ -32,7 +32,7 @@ export const LanguageSelectScreen: React.FC = () => {
       nativeName: 'हिन्दी',
       englishName: 'Hindi',
       tagline: 'सरल और आसान हिन्दी',
-      samplePhrase: 'डिजिटल लेबर नाका में आपका स्वागत है',
+      samplePhrase: 'डिजिटल लेबर चौक में आपका स्वागत है',
       badge: 'राष्ट्रीय भाषा'
     },
     {
@@ -40,7 +40,7 @@ export const LanguageSelectScreen: React.FC = () => {
       nativeName: 'English',
       englishName: 'English',
       tagline: 'Simple Everyday English',
-      samplePhrase: 'Welcome to Digital Labour Naka Worker App',
+      samplePhrase: 'Welcome to Digital Labour Chowk Worker App',
       badge: 'Universal'
     }
   ];

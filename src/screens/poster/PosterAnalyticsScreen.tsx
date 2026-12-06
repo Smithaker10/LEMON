@@ -2,13 +2,15 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, TrendingUp, Users, CheckCircle2, IndianRupee, PieChart, ShieldCheck } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
+import { isJobOwnedByPoster } from '../../utils/jobMatching';
 
 export const PosterAnalyticsScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { posterProfile, jobs } = useAppStore();
+  const { posterProfile, phone, jobs } = useAppStore();
 
-  const totalSpent = jobs.reduce((sum, j) => sum + (j.totalJobCost || 0), 0);
-  const totalWorkersHired = jobs.reduce((sum, j) => sum + j.workersAssignedCount, 0);
+  const myJobs = jobs.filter((j) => isJobOwnedByPoster(j, posterProfile, phone));
+  const totalSpent = myJobs.reduce((sum, j) => sum + (j.totalJobCost || 0), 0);
+  const totalWorkersHired = myJobs.reduce((sum, j) => sum + j.workersAssignedCount, 0);
 
   const categoryStats = [
     { name: 'બાંધકામ (Construction)', percent: 55, color: 'bg-primary' },

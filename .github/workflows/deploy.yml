@@ -51,6 +51,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           cd ..
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Digital-Labour-Naka.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/lemon.apk
           touch dist/.nojekyll
           cp dist/index.html dist/404.html

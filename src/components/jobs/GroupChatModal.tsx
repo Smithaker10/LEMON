@@ -9,6 +9,7 @@ import { Job, ChatMessage } from '../../types';
 import { Button } from '../ui/Button';
 import { useAppStore } from '../../store/useAppStore';
 import { uploadMediaToS3 } from '../../utils/s3Upload';
+import { isJobChatExpired } from '../../utils/jobMatching';
 
 interface GroupChatModalProps {
   job: Job | null;
@@ -16,10 +17,9 @@ interface GroupChatModalProps {
   onClose: () => void;
 }
 
-export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job: initialJob, isOpen, onClose }) => {
+export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job, isOpen, onClose }) => {
   const { t } = useTranslation();
-  const { profile, posterProfile, currentPortal, chatMessages, jobs, sendChatMessage, showToast } = useAppStore();
-  const job = initialJob ? (jobs.find(j => j.id === initialJob.id) || initialJob) : null;
+  const { profile, posterProfile, currentPortal, chatMessages, sendChatMessage, showToast } = useAppStore();
   
   const [activeTab, setActiveTab] = useState<'chat' | 'members'>('chat');
   const [textInput, setTextInput] = useState('');
@@ -33,35 +33,33 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job: initialJob,
   const timerRef = useRef<any>(null);
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
 
-  if (!job) return null;
+  const chatId = job ? (job.groupChatId || `chat-${job.id}`) : '';
+  const chatExpired = isJobChatExpired(job);
+  const jobMessages = job && !chatExpired
+    ? chatMessages.filter(m => (m.chatId ? m.chatId === chatId : m.jobId === job.id))
+    : [];
+
+  // Auto scroll to bottom of chat (Hook always runs unconditionally)
+  useEffect(() => {
+    if (activeTab === 'chat' && isOpen && job) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [jobMessages.length, activeTab, isOpen, job?.id]);
+
+  if (!job || !isOpen) return null;
 
   const currentUserName = currentPortal === 'job_poster' ? (posterProfile.name || 'Job Poster') : profile.name;
   const currentUserPhone = currentPortal === 'job_poster' ? (posterProfile.phone || 'Poster Contact') : profile.phone;
   const currentUserId = currentPortal === 'job_poster' ? posterProfile.id : profile.id;
-
-  // Filter & merge messages for this job (both job-embedded cloud messages and local cache)
-  const jobMessages = React.useMemo(() => {
-    const map = new Map<string, ChatMessage>();
-    for (const m of job.chatMessages || []) map.set(m.id, m);
-    for (const m of chatMessages) {
-      if (m.jobId === job.id) map.set(m.id, m);
-    }
-    return Array.from(map.values()).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-  }, [job.id, job.chatMessages, chatMessages]);
-
-  // Auto scroll to bottom of chat
-  useEffect(() => {
-    if (activeTab === 'chat' && isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [jobMessages.length, activeTab, isOpen]);
 
   // Handle Text Send
   const handleSendText = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!textInput.trim()) return;
 
+    if (chatExpired) return;
     sendChatMessage({
+      chatId,
       jobId: job.id,
       senderId: currentUserId,
       senderName: currentUserName,
@@ -88,6 +86,7 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job: initialJob,
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         const s3Url = await uploadMediaToS3(audioBlob, 'chats');
         sendChatMessage({
+          chatId,
           jobId: job.id,
           senderId: currentUserId,
           senderName: currentUserName,
@@ -148,7 +147,7 @@ export const GroupChatModal: React.FC<GroupChatModalProps> = ({ job: initialJob,
     {
       id: job.posterId,
       name: `${job.company} (${job.posterType === 'individual' ? 'માલિક' : 'કોન્ટ્રાક્ટર'})`,
-      phone: job.posterPhone || posterProfile.phone || '98250 12345',
+      phone: posterProfile.phone || '98250 12345',
       role: 'Job Poster / સાઇટ ઇન્ચાર્જ'
     },
     ...job.assignedWorkers.map((w, index) => ({

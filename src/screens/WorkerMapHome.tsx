@@ -1,16 +1,17 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Check, CheckCircle2, Globe, MapPin, Navigation, Sparkles, Clock, Car, Footprints, Volume2, Calendar, Phone
+  Check, CheckCircle2, Globe, MapPin, Navigation, Sparkles, Clock, Car, Footprints, Volume2, Calendar, Phone, Bell
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { OpenStreetMap } from '../components/map/OpenStreetMap';
 import { BottomSheet, SheetTabs, SnapPoint } from '../components/ui/BottomSheet';
 import { Button } from '../components/ui/Button';
 import { DateSelectorBar } from '../components/ui/DateSelectorBar';
+import { AvailabilityCalendarModal } from '../components/worker/AvailabilityCalendarModal';
 import { Job, Language } from '../types';
-import { formatDateToIso, matchesJobDate } from '../utils/dateUtils';
-import appLogo from '../assets/app-logo.jpg';
+import { formatDateToIso, generateDateStrip, matchesJobDate } from '../utils/dateUtils';
+import { doesJobMatchWorker, getWorkerBusySummary } from '../utils/jobMatching';
 
 export const WorkerMapHome: React.FC = () => {
   const { t } = useTranslation();
@@ -18,29 +19,32 @@ export const WorkerMapHome: React.FC = () => {
     jobs,
     posters,
     profile,
-    referralAccounts,
+    notifications,
     isAvailableToday,
     toggleAvailability,
     language,
     setLanguage,
-    setPortal,
+    setActiveTab,
     applyForJob,
+    acceptJob,
     showToast,
     openJobDetails,
   } = useAppStore();
+  const unreadNotifs = notifications.filter((n) => !n.read).length;
 
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [sheetSnap, setSheetSnap] = useState<SnapPoint>('peek');
   const [sheetTab, setSheetTab] = useState('nearby');
   const [langOpen, setLangOpen] = useState(false);
+  const [availabilityModalOpen, setAvailabilityModalOpen] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>([
     profile.locationCoords.lat,
     profile.locationCoords.lng,
   ]);
 
-  // Date selection state: default to 'today' (ISO string of current day)
+  // Date selection state: default to 'all' or today; dashboard shows worker's applied/assigned jobs
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [selectedDate, setSelectedDate] = useState<string>('all');
 
   const languages: { code: Language; label: string }[] = [
     { code: 'gu', label: 'ગુજરાતી' },
@@ -48,48 +52,38 @@ export const WorkerMapHome: React.FC = () => {
     { code: 'en', label: 'EN' },
   ];
 
-  const cleanWorkerPhone = (profile.phone || '').replace(/\D/g, '');
-  const liveReferralAccount = referralAccounts.find(
-    (r) => cleanWorkerPhone.length > 0 && r.ownerPhone.replace(/\D/g, '') === cleanWorkerPhone
-  );
-  const liveReferralCount = liveReferralAccount
-    ? liveReferralAccount.workersReferred + liveReferralAccount.contractorsReferred
-    : profile.referralCount || 0;
-
-  // Filter active jobs by selected date (exclude cancelled / rejected jobs from open discovery)
-  const dateFilteredJobs = useMemo(() => {
+  // Dashboard shows ONLY jobs the worker has applied to / been auto-assigned to
+  const myAppliedJobs = useMemo(() => {
     return jobs.filter(
       (job) =>
+        job.status !== 'completed' &&
         job.status !== 'cancelled' &&
-        job.paymentStatus !== 'rejected' &&
-        matchesJobDate(job, selectedDate)
+        job.assignedWorkers.some(
+          (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+        )
     );
-  }, [jobs, selectedDate]);
+  }, [jobs, profile.id]);
 
-  // Count jobs per date for badges
+  // Filter worker's dashboard jobs by selected date
+  const dateFilteredJobs = useMemo(() => {
+    return myAppliedJobs.filter((job) => matchesJobDate(job, selectedDate));
+  }, [myAppliedJobs, selectedDate]);
+
+  // Count jobs per date for badges on dashboard
   const jobCountByDate = useMemo(() => {
     const counts: Record<string, number> = {};
-    jobs.forEach((job) => {
-      if (job.targetDate) {
-        counts[job.targetDate] = (counts[job.targetDate] || 0) + 1;
-      } else {
-        const dLower = (job.date || '').toLowerCase();
-        if (dLower.includes('આજે') || dLower.includes('today')) {
-          counts[todayIso] = (counts[todayIso] || 0) + 1;
-        }
-      }
+    const strip = generateDateStrip(14, language);
+    strip.forEach((d) => {
+      counts[d.dateStr] = myAppliedJobs.filter((job) => matchesJobDate(job, d.dateStr)).length;
     });
     return counts;
-  }, [jobs, todayIso]);
+  }, [myAppliedJobs, language]);
 
   const wages = dateFilteredJobs.map((j) => j.dailyWage);
   const minWage = wages.length ? Math.min(...wages) : 0;
   const maxWage = wages.length ? Math.max(...wages) : 0;
 
-  const myWork = useMemo(
-    () => dateFilteredJobs.filter((j) => j.assignedWorkers.some((w) => w.workerId === profile.id)),
-    [dateFilteredJobs, profile.id]
-  );
+  const myWork = dateFilteredJobs;
 
   const activeJob = useMemo(
     () =>
@@ -97,24 +91,15 @@ export const WorkerMapHome: React.FC = () => {
         (j) =>
           j.status !== 'completed' &&
           j.status !== 'cancelled' &&
+          matchesJobDate(j, todayIso) &&
           j.assignedWorkers.some(
-            (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
+            (w) => w.workerId === profile.id && ['accepted', 'checked_in'].includes(w.status)
           )
       ),
-    [jobs, profile.id]
+    [jobs, profile.id, todayIso]
   );
 
-  // If the worker already applied/accepted a job on the selected day, only show that job (hide new jobs)
-  const appliedJobOnSelectedDate = useMemo(() => {
-    if (selectedDate === 'all') return null;
-    return (
-      dateFilteredJobs.find((j) =>
-        j.assignedWorkers.some(
-          (w) => w.workerId === profile.id && ['applied', 'accepted', 'checked_in'].includes(w.status)
-        )
-      ) || null
-    );
-  }, [dateFilteredJobs, selectedDate, profile.id]);
+  const appliedJobOnSelectedDate = null;
 
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
@@ -151,12 +136,10 @@ export const WorkerMapHome: React.FC = () => {
     setSheetTab('nearby');
   };
 
-  const handleApply = (jobId: string) => {
-    const ok = applyForJob(jobId);
+  const handleApply = async (jobId: string) => {
+    const ok = await applyForJob(jobId);
     if (ok) {
       showToast(t('map_home.apply_success'), 'success');
-    } else {
-      showToast('અરજી થઈ શકી નથી — જગ્યા ભરાઈ ગઈ છે અથવા પહેલેથી અરજી કરેલ છે.', 'error');
     }
   };
 
@@ -165,13 +148,21 @@ export const WorkerMapHome: React.FC = () => {
     setMapCenter([profile.locationCoords.lat, profile.locationCoords.lng]);
   };
 
+  const busySummary = useMemo(
+    () => getWorkerBusySummary(profile.id, jobs),
+    [profile.id, jobs]
+  );
+  const effectiveAvailable = isAvailableToday && !busySummary.hasLiveToday;
+
   const handleToggleAvailability = () => {
-    toggleAvailability();
-    const next = !isAvailableToday;
-    showToast(
-      next ? t('home.status_available') : t('home.status_unavailable'),
-      next ? 'success' : 'info'
-    );
+    if (busySummary.hasLiveToday) {
+      showToast(
+        'તમારું લાઇવ કામ ચાલુ છે! જ્યાં સુધી તમે આ કામ પૂર્ણ ન કરો ત્યાં સુધી તમે ઉપલબ્ધ થઈ શકશો નહીં અને બીજું કામ લઈ શકશો નહીં.',
+        'error'
+      );
+      return;
+    }
+    setAvailabilityModalOpen(true);
   };
 
   const listJobs =
@@ -226,7 +217,7 @@ export const WorkerMapHome: React.FC = () => {
         <OpenStreetMap
           center={mapCenter}
           zoom={13}
-          jobs={dateFilteredJobs}
+          jobs={appliedJobOnSelectedDate ? [appliedJobOnSelectedDate] : dateFilteredJobs}
           selectedJobId={selectedJob?.id}
           onSelectJob={handleSelectJob}
           fullScreen
@@ -240,7 +231,7 @@ export const WorkerMapHome: React.FC = () => {
           <div className="flex items-start justify-between gap-2">
             <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-soft px-3 py-2 flex items-center gap-2">
               <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0">
-                <img src={appLogo} alt="Digital Labour Naka" className="w-full h-full object-cover" />
+                <img src="./logo.jpg" alt="Digital Labour Naka" className="w-full h-full object-cover" />
               </div>
               <div>
                 <p className="font-heading text-lg leading-none text-primary">Digital Labour Naka</p>
@@ -253,13 +244,35 @@ export const WorkerMapHome: React.FC = () => {
             <div className="pointer-events-auto flex items-center gap-1.5">
               <button
                 type="button"
+                onClick={() => setActiveTab('notifications')}
+                className="relative p-2 rounded-2xl bg-white shadow-soft text-primary"
+                aria-label="Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadNotifs > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] bg-lemonRed text-white text-[9px] font-black rounded-full flex items-center justify-center px-1">
+                    {unreadNotifs}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={handleToggleAvailability}
-                className={`px-3 py-2 rounded-2xl text-[11px] font-black uppercase shadow-soft flex items-center gap-1.5 ${
-                  isAvailableToday ? 'bg-primary text-white' : 'bg-white text-secondary'
+                className={`px-3.5 py-2.5 rounded-2xl text-xs font-black uppercase shadow-md flex items-center gap-1.5 border-2 ${
+                  busySummary.hasLiveToday
+                    ? 'bg-red-600 text-white border-red-700'
+                    : (profile.availableDates && profile.availableDates.length > 0)
+                    ? 'bg-emerald-600 text-white border-emerald-700'
+                    : 'bg-red-500 text-white border-red-600 animate-pulse'
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${isAvailableToday ? 'bg-accent' : 'bg-gray-400'}`} />
-                {isAvailableToday ? t('map_home.available_pill') : t('map_home.unavailable_pill')}
+                <Calendar className="w-3.5 h-3.5" />
+                <span>
+                  {busySummary.hasLiveToday
+                    ? 'વ્યસ્ત (Live)'
+                    : `ઉપલબ્ધ (${(profile.availableDates || []).length}/4)`}
+                </span>
               </button>
 
               <div className="relative">
@@ -313,7 +326,7 @@ export const WorkerMapHome: React.FC = () => {
                   <p className="leading-tight">પ્રોફાઇલ એડમિન ચકાસણી હેઠળ છે</p>
                   <p className="text-[10px] text-amber-100 font-normal">
                     {profile.activationMethod === 'referral' 
-                      ? `રેફરલ: ${liveReferralCount}/4 (એડમિન મંજૂરી બાકી)` 
+                      ? `રેફરલ: ${profile.referralCount || 0}/4 (એડમિન મંજૂરી બાકી)` 
                       : '₹50 ચુકવણી પ્રાપ્ત થઈ (એડમિન મંજૂરી બાકી)'}
                   </p>
                 </div>
@@ -398,20 +411,44 @@ export const WorkerMapHome: React.FC = () => {
             </div>
           )}
 
+          {/* Color Legend for Applied/Assigned Dashboard Jobs */}
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-gray-50 rounded-xl border border-gray-100 text-[10px] font-bold">
+            <span className="flex items-center gap-1 text-emerald-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+              લાઇવ (Live)
+            </span>
+            <span className="flex items-center gap-1 text-amber-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
+              આવનાર (Upcoming)
+            </span>
+            <span className="flex items-center gap-1 text-gray-700">
+              <span className="w-2.5 h-2.5 rounded-full bg-white border-2 border-gray-400 inline-block" />
+              સ્વીકારવાનું બાકી (Accept)
+            </span>
+          </div>
+
           <div className="space-y-2">
             {listJobs.length === 0 ? (
               <div className="py-8 text-center text-secondary text-sm">
                 <Calendar className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                <p className="font-bold text-primary">{t('map_home.no_jobs')}</p>
+                <p className="font-bold text-primary">કોઈ અરજી કરેલ કામ નથી</p>
                 <p className="text-xs text-gray-400 mt-1">
-                  આ તારીખે કોઈ જોબ મળેલ નથી. ઉપરથી બીજી તારીખ અથવા 'બધું' પસંદ કરો.
+                  નવા કામ માટે નીચે &quot;કામ (Jobs)&quot; ટેબમાં ઉપલબ્ધ કામ જુઓ.
                 </p>
               </div>
             ) : (
               listJobs.map((job) => {
                 const isSelected = selectedJob?.id === job.id;
-                const isAssignedToMe = job.assignedWorkers.some((w) => w.workerId === profile.id);
-                const hasActiveBlock = Boolean(activeJob && !isAssignedToMe);
+                const myAssignment = job.assignedWorkers.find((w) => w.workerId === profile.id);
+                const isPendingAccept = myAssignment?.status === 'applied';
+                const isLiveToday = !isPendingAccept && matchesJobDate(job, todayIso);
+                const cardColorClass = isPendingAccept
+                  ? 'border-2 border-gray-300 bg-white shadow-soft'
+                  : isLiveToday
+                  ? 'border-2 border-emerald-500 bg-emerald-50 shadow-soft'
+                  : 'border-2 border-amber-400 bg-amber-50 shadow-soft';
+                const isAssignedToMe = Boolean(myAssignment);
+                const hasActiveBlock = false;
                 const contractorPhone =
                   job.posterPhone ||
                   posters.find((p) => p.id === job.posterId)?.phone ||
@@ -421,12 +458,8 @@ export const WorkerMapHome: React.FC = () => {
                   <div
                     key={job.id}
                     onClick={() => handleSelectJob(job)}
-                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                      isAssignedToMe
-                        ? 'border-2 border-emerald-500 bg-emerald-50 shadow-soft'
-                        : isSelected
-                        ? 'border-primary bg-yellow-50/50 shadow-soft'
-                        : 'border-gray-100 bg-white shadow-2xs hover:border-gray-200'
+                    className={`p-3.5 rounded-2xl transition-all cursor-pointer ${cardColorClass} ${
+                      isSelected ? 'ring-2 ring-primary/30' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -505,22 +538,38 @@ export const WorkerMapHome: React.FC = () => {
                         {t('jobs.view_details')}
                       </button>
 
-                      {isAssignedToMe ? (
-                        <span className="text-xs font-bold text-primary flex items-center gap-1 bg-accent/40 px-2.5 py-1 rounded-xl">
+                      {isPendingAccept ? (
+                        <Button
+                          variant="primary"
+                          size="md"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            acceptJob(job.id);
+                            showToast(t('jobs.accepted_success', '✓ કામ સ્વીકારી લીધું!'), 'success');
+                          }}
+                        >
+                          સ્વીકારો (Accept)
+                        </Button>
+                      ) : isAssignedToMe ? (
+                        <span className={`text-xs font-bold flex items-center gap-1 px-2.5 py-1 rounded-xl ${
+                          isLiveToday ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-primary'
+                        }`}>
                           <Check className="w-3.5 h-3.5" />
-                          {t('jobs.assigned_badge')}
+                          {isLiveToday ? 'લાઇવ (Live)' : 'આવનાર (Upcoming)'}
                         </span>
                       ) : (
                         <Button
                           variant="primary"
                           size="md"
-                          disabled={hasActiveBlock}
+                          disabled={hasActiveBlock || job.workersAssignedCount >= job.workersRequired}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleApply(job.id);
                           }}
                         >
-                          {t('jobs.apply_button')}
+                          {job.workersAssignedCount >= job.workersRequired
+                            ? 'ભરાઈ ગયું (Full)'
+                            : `${t('jobs.apply_button')} (${job.workersAssignedCount}/${job.workersRequired})`}
                         </Button>
                       )}
                     </div>
@@ -531,6 +580,11 @@ export const WorkerMapHome: React.FC = () => {
           </div>
         </div>
       </BottomSheet>
+
+      <AvailabilityCalendarModal
+        isOpen={availabilityModalOpen}
+        onClose={() => setAvailabilityModalOpen(false)}
+      />
     </div>
   );
 };

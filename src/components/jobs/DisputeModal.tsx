@@ -19,14 +19,17 @@ interface DisputeModalProps {
 
 export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose }) => {
   const { t } = useTranslation();
-  const { profile, addDispute, showToast } = useAppStore();
+  const { profile, phone, addDispute, showToast } = useAppStore();
   const [reason, setReason] = useState('unpaid_wage');
   const [disputedAmount, setDisputedAmount] = useState<number>(job?.dailyWage || 0);
   const [description, setDescription] = useState('');
   const [audioUrl, setAudioUrl] = useState<string>('');
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  if (!job) return null;
+  const effectiveJobTitle = job?.title || 'સામાન્ય / પ્રોફાઇલ ફરિયાદ (General Dispute)';
+  const effectiveCompany = job?.company || 'Digital Labour Naka';
+  const effectiveJobId = job?.id || 'general-profile';
+  const workerPhone = profile.phone || phone || 'N/A';
 
   const reasons = [
     { id: 'unpaid_wage', label: 'મજૂરી ના આપી (Wages Not Paid)' },
@@ -42,53 +45,55 @@ export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose
     const selectedReasonLabel = reasons.find(r => r.id === reason)?.label || reason;
     const ticketId = `TICKET-${Date.now().toString().slice(-6)}`;
 
-    // Persist dispute to store + AWS DynamoDB so Admin Desk receives it immediately
+    // Save to store + DynamoDB so Admin Panel displays it immediately with workerPhone
     addDispute({
       ticketId,
-      jobId: job.id,
-      jobTitle: job.title,
-      company: job.company,
+      jobId: effectiveJobId,
+      jobTitle: effectiveJobTitle,
+      company: effectiveCompany,
       workerId: profile.id,
-      workerName: profile.name || `Worker (${profile.phone})`,
-      workerPhone: profile.phone,
+      workerName: profile.name || 'Worker',
+      workerPhone,
       category: selectedReasonLabel,
       disputedAmount: Number(disputedAmount) || 0,
       statement: description.trim() || 'No additional written statement',
       audioUrl: audioUrl || undefined,
       status: 'open'
     });
-
+    
     // Construct dispute email
-    const subject = encodeURIComponent(`[Digital Labour Naka DISPUTE ${ticketId}] Job: ${job.title} - ${job.company}`);
+    const subject = encodeURIComponent(`[Digital Labour Naka DISPUTE ${ticketId}] ${effectiveJobTitle} - ${effectiveCompany}`);
     const emailBody = encodeURIComponent(
       `Digital Labour Naka LABOR DISPUTE REPORT\n` +
       `Ticket ID: ${ticketId}\n` +
       `Date: ${new Date().toLocaleString()}\n` +
       `-----------------------------------------\n` +
       `JOB DETAILS:\n` +
-      `Job ID: ${job.id}\n` +
-      `Title: ${job.title}\n` +
-      `Employer / Company: ${job.company}\n` +
-      `Location: ${job.location}\n` +
-      `Daily Wage: Rs. ${job.dailyWage}\n` +
-      `Job Status: ${job.status}\n` +
+      `Job ID: ${effectiveJobId}\n` +
+      `Title: ${effectiveJobTitle}\n` +
+      `Employer / Company: ${effectiveCompany}\n` +
+      `Location: ${job?.location || profile.naka || profile.city || 'N/A'}\n` +
+      `Daily Wage: Rs. ${job?.dailyWage || profile.dailyWage || 0}\n` +
+      `Job Status: ${job?.status || 'general'}\n` +
       `-----------------------------------------\n` +
       `WORKER DETAILS (Complainant):\n` +
       `Name: ${profile.name}\n` +
-      `Phone: ${profile.phone}\n` +
+      `Phone: ${workerPhone}\n` +
       `Worker ID: ${profile.id}\n` +
       `-----------------------------------------\n` +
       `DISPUTE ISSUE:\n` +
       `Category: ${selectedReasonLabel}\n` +
       `Disputed Amount: Rs. ${disputedAmount}\n` +
       `Worker Statement:\n${description || 'No additional written statement'}\n` +
-      `Voice Note Attached: ${audioUrl ? 'Yes (Local Media URL recorded)' : 'No'}\n` +
+      `Voice Note Attached: ${audioUrl ? 'Yes' : 'No'}\n` +
       `-----------------------------------------\n` +
       `Sent via Digital Labour Naka Platform to lemonabuses@gmail.com`
     );
 
     // Trigger standard mail client to lemonabuses@gmail.com
-    window.open(`mailto:lemonabuses@gmail.com?subject=${subject}&body=${emailBody}`, '_blank');
+    try {
+      window.open(`mailto:lemonabuses@gmail.com?subject=${subject}&body=${emailBody}`, '_blank');
+    } catch {}
 
     setIsSubmitted(true);
     showToast(`ફરિયાદ સફળતાપૂર્વક મોકલાઈ (Ticket ${ticketId})`, 'success');
@@ -163,11 +168,11 @@ export const DisputeModal: React.FC<DisputeModalProps> = ({ job, isOpen, onClose
                 <>
                   {/* Job Summary Banner */}
                   <div className="bg-gray-50 p-3.5 rounded-2xl border border-gray-200/80 space-y-1">
-                    <p className="text-xs font-bold text-gray-500 uppercase">{job.company}</p>
-                    <p className="font-bold text-primary text-sm">{job.title}</p>
+                    <p className="text-xs font-bold text-gray-500 uppercase">{effectiveCompany}</p>
+                    <p className="font-bold text-primary text-sm">{effectiveJobTitle}</p>
                     <div className="flex items-center justify-between text-xs font-semibold text-gray-600 pt-1">
-                      <span>સ્થળ: {job.location}</span>
-                      <span className="text-primary font-bold">વેતન: ₹{job.dailyWage}/day</span>
+                      <span>સ્થળ: {job?.location || profile.naka || profile.city || 'અમદાવાદ'}</span>
+                      <span className="text-primary font-bold">વેતન: ₹{job?.dailyWage || profile.dailyWage || 0}/day</span>
                     </div>
                   </div>
 
