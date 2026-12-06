@@ -486,6 +486,11 @@
     "quick_actions": "Quick Actions"
   },
   "onboarding_v2": {
+    "gender_label": "Gender *",
+    "gender_male": "Male",
+    "gender_female": "Female",
+    "gender_other": "Other",
+    "gender_error": "Please select your gender",
     "step1_title": "Your Identity Details",
     "step1_subtitle": "Enter your name and Aadhaar number (optional)",
     "step2_title": "What is your work?",

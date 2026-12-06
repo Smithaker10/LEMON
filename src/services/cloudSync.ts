@@ -8,6 +8,21 @@ export type CloudCollection =
   | 'disputes'
   | 'deletion-requests';
 
+const FETCH_TIMEOUT_MS = 8000;
+
+async function fetchWithTimeout(url: string, options?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Verifies admin credentials server-side via AWS API Gateway + DynamoDB.
  * No admin credentials are stored in client-side JavaScript.
@@ -18,7 +33,7 @@ export async function verifyAdminLogin(phone: string, password: string): Promise
   if (!cleanPhone || !cleanPass) return false;
 
   try {
-    const res = await fetch(`${CLOUD_API_URL}/admin-login`, {
+    const res = await fetchWithTimeout(`${CLOUD_API_URL}/admin-login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone: cleanPhone, password: cleanPass })
@@ -38,25 +53,27 @@ export async function verifyAdminLogin(phone: string, password: string): Promise
 export async function saveRecordToCloud<T extends { id: string }>(
   collection: CloudCollection,
   record: T
-): Promise<void> {
-  if (!record?.id) return;
+): Promise<boolean> {
+  if (!record?.id) return false;
   try {
-    await fetch(`${CLOUD_API_URL}/${collection}`, {
+    const res = await fetchWithTimeout(`${CLOUD_API_URL}/${collection}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(record)
     });
+    return res.ok;
   } catch (err) {
     console.warn(`[CloudSync] Failed to save ${collection}/${record.id}:`, err);
+    return false;
   }
 }
 
 /**
- * Fetches records for a collection from DynamoDB via API Gateway.
+ * Fetches records for a collection from DynamoDB via API Gateway (with 8s timeout).
  */
 export async function fetchCollectionFromCloud<T>(collection: CloudCollection): Promise<T[]> {
   try {
-    const res = await fetch(`${CLOUD_API_URL}/${collection}`);
+    const res = await fetchWithTimeout(`${CLOUD_API_URL}/${collection}`);
     if (!res.ok) return [];
     const data = await res.json();
     const rawItems = Array.isArray(data?.Items) ? data.Items : [];
@@ -77,15 +94,32 @@ export async function fetchCollectionFromCloud<T>(collection: CloudCollection): 
   }
 }
 
+function isActiveOrRecentJob(job: any): boolean {
+  if (!job || !job.id) return false;
+  if (job.status === 'upcoming' || job.status === 'assigned' || job.status === 'accepted') {
+    return true;
+  }
+  // Keep recently completed jobs (last 48 hours) so rating popups work across devices
+  if (job.status === 'completed') {
+    const refStr = job.completedAt || job.targetDate;
+    if (!refStr) return true;
+    const ms = Date.parse(refStr);
+    if (Number.isNaN(ms)) return true;
+    return Date.now() - ms <= 48 * 60 * 60 * 1000;
+  }
+  return false;
+}
+
 /**
- * Lightweight sync for regular Workers & Contractors (fetches jobs & posters only)
- * so 100,000+ concurrent users stay fast and lightweight.
+ * Lightweight sync for regular Workers & Contractors (fetches active/recent jobs & posters only)
+ * so 100,000+ users stay fast and lightweight.
  */
 export async function syncJobsAndPostersFromCloud() {
-  const [jobs, posters] = await Promise.all([
+  const [allJobs, posters] = await Promise.all([
     fetchCollectionFromCloud<any>('jobs'),
     fetchCollectionFromCloud<any>('posters')
   ]);
+  const jobs = allJobs.filter(isActiveOrRecentJob);
   return { jobs, posters };
 }
 

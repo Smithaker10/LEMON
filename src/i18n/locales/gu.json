@@ -486,6 +486,11 @@
     "quick_actions": "ઝડપી ક્રિયાઓ"
   },
   "onboarding_v2": {
+    "gender_label": "લિંગ (Gender) *",
+    "gender_male": "પુરુષ (Male)",
+    "gender_female": "સ્ત્રી (Female)",
+    "gender_other": "અન્ય (Other)",
+    "gender_error": "કૃપા કરીને તમારું લિંગ (Gender) પસંદ કરો",
     "step1_title": "તમારી ઓળખ વિગત",
     "step1_subtitle": "તમારું નામ અને આધાર કાર્ડ નંબર (વૈકલ્પિક) દાખલ કરો",
     "step2_title": "તમારું કામ શું છે?",

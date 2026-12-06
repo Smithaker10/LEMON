@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from '../components/ui/Button';
-import { WorkerProfile } from '../types';
+import { WorkerProfile, Gender } from '../types';
 
 const MAJUR_CATEGORY_KEYS = [
   { id: 'chantar', key: 'worker_categories.majur_chantar', fallback: 'Chantar' },
@@ -44,6 +44,7 @@ export const OnboardingScreen: React.FC = () => {
 
   const [step, setStep] = useState<1 | 2>(1);
   const [fullName, setFullName] = useState(profile.name || '');
+  const [gender, setGender] = useState<Gender | ''>(profile.gender || '');
   const [aadhaarNumber, setAadhaarNumber] = useState(profile.aadhaarNumber || '');
   const [workerType, setWorkerType] = useState<'majur' | 'kaarigar' | null>(profile.workerType || null);
   const [selectedCategories, setSelectedCategories] = useState<string[]>(profile.skills || []);
@@ -53,6 +54,10 @@ export const OnboardingScreen: React.FC = () => {
     const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
     if (fullName.trim().length < 2) {
       showToast(t('onboarding_v2.name_error', 'કૃપા કરીને તમારું પૂરું નામ દાખલ કરો'), 'error');
+      return;
+    }
+    if (!gender) {
+      showToast(t('onboarding_v2.gender_error', 'કૃપા કરીને તમારું લિંગ (Gender) પસંદ કરો'), 'error');
       return;
     }
     if (cleanAadhaar.length > 0 && cleanAadhaar.length !== 12) {
@@ -99,6 +104,7 @@ export const OnboardingScreen: React.FC = () => {
       ...profile,
       name: fullName.trim(),
       phone: profile.phone || phone,
+      gender: (gender || 'male') as Gender,
       aadhaarNumber: cleanAadhaar || undefined,
       workerType,
       skills: finalSkills.length > 0 ? finalSkills : ['general_labour'],
@@ -166,6 +172,32 @@ export const OnboardingScreen: React.FC = () => {
                       className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-base font-bold text-primary focus:border-primary focus:bg-white outline-none"
                       autoFocus
                     />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-gray-600 mb-1.5">
+                    {t('onboarding_v2.gender_label', 'લિંગ (Gender) *')}
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'male' as const, label: t('onboarding_v2.gender_male', 'પુરુષ (Male)') },
+                      { id: 'female' as const, label: t('onboarding_v2.gender_female', 'સ્ત્રી (Female)') },
+                      { id: 'other' as const, label: t('onboarding_v2.gender_other', 'અન્ય (Other)') }
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setGender(opt.id)}
+                        className={`py-2.5 px-2 rounded-2xl border-2 text-xs font-bold transition-all ${
+                          gender === opt.id
+                            ? 'border-primary bg-primary text-accent shadow-sm'
+                            : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 

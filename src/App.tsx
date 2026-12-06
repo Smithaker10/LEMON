@@ -35,7 +35,14 @@ import { PosterOnboardingScreen } from './screens/poster/PosterOnboardingScreen'
 import { AdminDashboardScreen } from './screens/admin/AdminDashboardScreen';
 import { DownloadLandingPage } from './screens/DownloadLandingPage';
 import { AppUpdateModal } from './components/ui/AppUpdateModal';
-import { fetchLatestVersion, isNewerVersion, RemoteVersionInfo, CURRENT_APP_VERSION } from './services/appUpdateService';
+import { RatingPopupModal } from './components/ui/RatingPopupModal';
+import {
+  fetchLatestVersion,
+  isNewerVersion,
+  RemoteVersionInfo,
+  CURRENT_APP_VERSION,
+  CURRENT_BUILD_NUMBER
+} from './services/appUpdateService';
 
 export const App: React.FC = () => {
   const { 
@@ -82,13 +89,21 @@ export const App: React.FC = () => {
     };
     window.addEventListener('hashchange', handleHash);
 
-    // Automatic version check against remote version.json
-    fetchLatestVersion().then((info) => {
-      if (info && isNewerVersion(info.version, CURRENT_APP_VERSION)) {
-        setUpdateInfo(info);
-        setShowUpdateModal(true);
+    // Automatic version check against remote version.json (on launch + every 60s)
+    const checkForUpdates = () => {
+      fetchLatestVersion().then((info) => {
+        if (info && isNewerVersion(info.version, CURRENT_APP_VERSION, info.buildNumber, CURRENT_BUILD_NUMBER)) {
+          setUpdateInfo(info);
+          setShowUpdateModal(true);
+        }
+      });
+    };
+    checkForUpdates();
+    const updateTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        checkForUpdates();
       }
-    });
+    }, 60000);
 
     // Low-latency live updates (every 5s while visible) + full admin sync
     if (currentPortal === 'admin') {
@@ -107,6 +122,7 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener('hashchange', handleHash);
       clearInterval(liveInterval);
+      clearInterval(updateTimer);
     };
   }, [isGitHubPages, currentPortal, syncFromCloud, syncPublicFromCloud]);
 
@@ -197,6 +213,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <AuthScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -212,6 +229,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <LanguageSelectScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -228,6 +246,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <RoleSelectionScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -242,6 +261,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <OnboardingScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -257,6 +277,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-gray-100 text-primary">
         <AdminDashboardScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -272,6 +293,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen bg-background text-primary">
         <PosterOnboardingScreen />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -313,6 +335,7 @@ export const App: React.FC = () => {
 
         {/* Global Toast */}
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -339,6 +362,7 @@ export const App: React.FC = () => {
           onClose={() => setCheckInModalJob(null)}
         />
         <Toast />
+        <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}
@@ -386,6 +410,7 @@ export const App: React.FC = () => {
 
       {/* Global Toast */}
       <Toast />
+      <RatingPopupModal />
       <AppUpdateModal
         isOpen={showUpdateModal}
         updateInfo={updateInfo}

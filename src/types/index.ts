@@ -1,5 +1,7 @@
 export type Language = 'gu' | 'hi' | 'en';
 
+export type Gender = 'male' | 'female' | 'other';
+
 export type UserRole = 'worker' | 'job_poster' | 'admin';
 
 export type PosterType = 'staffing_agency' | 'business' | 'individual';
@@ -65,6 +67,8 @@ export interface WorkerProfile {
   completedJobsCount: number; // e.g., 42
   joinedDate: string;
   rating: number; // e.g. 4.9
+  ratingCount?: number;
+  gender?: Gender;
   languages: Language[];
   isShortlisted?: boolean;
   approvalStatus?: 'approved' | 'pending_approval'; // Admin approval status
@@ -139,6 +143,9 @@ export interface Job {
   
   // 10-minute timer for group acceptance
   acceptanceTimerStartedAt?: string; // ISO string
+  completedAt?: string; // ISO timestamp when completed
+  workerRatingsToPoster?: Record<string, { rating: number; comment?: string; ratedAt: string }>;
+  posterRatingsToWorkers?: Record<string, { rating: number; comment?: string; ratedAt: string }>;
 }
 
 export interface WorkerRoleSlot {
@@ -189,6 +196,9 @@ export interface PosterProfile {
   totalJobsPosted: number;
   activeJobsCount: number;
   totalSpent: number;
+  gender?: Gender;
+  rating?: number;
+  ratingCount?: number;
 }
 
 export interface DataDeletionRequest {

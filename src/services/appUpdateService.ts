@@ -11,11 +11,20 @@ export interface RemoteVersionInfo {
   updatedAt: string;
 }
 
-export const CURRENT_APP_VERSION = '1.0.0';
-export const CURRENT_BUILD_NUMBER = 1;
+export const CURRENT_APP_VERSION = '1.1.0';
+export const CURRENT_BUILD_NUMBER = 2;
 
-// Compare semver: returns true if remote is newer than current
-export const isNewerVersion = (remoteVer: string, currentVer: string = CURRENT_APP_VERSION): boolean => {
+// Compare semver or buildNumber: returns true if remote is newer than current
+export const isNewerVersion = (
+  remoteVer: string,
+  currentVer: string = CURRENT_APP_VERSION,
+  remoteBuildNumber?: number,
+  currentBuildNumber: number = CURRENT_BUILD_NUMBER
+): boolean => {
+  if (typeof remoteBuildNumber === 'number' && remoteBuildNumber > currentBuildNumber) {
+    return true;
+  }
+
   const remoteParts = remoteVer.replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
   const currentParts = currentVer.replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 
@@ -28,26 +37,31 @@ export const isNewerVersion = (remoteVer: string, currentVer: string = CURRENT_A
   return false;
 };
 
-// Check version from GitHub repository or hosting
+// Check version from GitHub repository, GitHub Pages, or AWS S3
 export const fetchLatestVersion = async (): Promise<RemoteVersionInfo | null> => {
+  const ts = Date.now();
   const endpoints = [
-    // 1. Direct GitHub Raw URL (immediate update when pushed to main)
-    `https://raw.githubusercontent.com/yatharthkoshti/Digital Labour Chowk/main/public/version.json?_nocache=${Date.now()}`,
-    // 2. Relative endpoint on the hosted site
-    `/version.json?_nocache=${Date.now()}`
+    `https://raw.githubusercontent.com/yatharthkoshti/LEMON/main/public/version.json?_nocache=${ts}`,
+    `https://yatharthkoshti.github.io/LEMON/version.json?_nocache=${ts}`,
+    `http://lemon-app-mx3g9hk5.s3-website.ap-south-1.amazonaws.com/version.json?_nocache=${ts}`,
+    `/version.json?_nocache=${ts}`
   ];
 
   for (const url of endpoints) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(url, { cache: 'no-store' });
+      const res = await fetch(url, { cache: 'no-store', signal: controller.signal });
       if (res.ok) {
         const data = await res.json();
         if (data && data.version) {
           return data as RemoteVersionInfo;
         }
       }
-    } catch (e) {
+    } catch {
       // Try next endpoint
+    } finally {
+      clearTimeout(timer);
     }
   }
 

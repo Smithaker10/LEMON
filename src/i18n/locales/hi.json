@@ -486,6 +486,11 @@
     "quick_actions": "तेज़ कार्रवाई"
   },
   "onboarding_v2": {
+    "gender_label": "लिंग (Gender) *",
+    "gender_male": "पुरुष (Male)",
+    "gender_female": "महिला (Female)",
+    "gender_other": "अन्य (Other)",
+    "gender_error": "कृपया अपना लिंग (Gender) चुनें",
     "step1_title": "आपकी पहचान विवरण",
     "step1_subtitle": "अपना नाम और आधार नंबर (वैकल्पिक) दर्ज करें",
     "step2_title": "आपका काम क्या है?",

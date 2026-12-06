@@ -182,6 +182,12 @@ interface AppState {
   syncFromCloud: () => Promise<void>;
   syncPublicFromCloud: () => Promise<void>;
   restoreFoundProfile: (type: 'worker' | 'job_poster', record: any) => void;
+
+  // Two-Way Ratings
+  dismissedRatingJobIds: string[];
+  dismissRatingForJob: (jobId: string) => void;
+  ratePosterForJob: (jobId: string, rating: number, comment?: string) => void;
+  rateWorkersForJob: (jobId: string, ratings: Record<string, { rating: number; comment?: string }>) => void;
 }
 
 
@@ -262,6 +268,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       referralAccounts: [],
       pendingReferralCode: null,
+      dismissedRatingJobIds: [],
       setPendingReferralCode: (code) => set({ pendingReferralCode: code }),
       currentPortal: 'worker',
       setPortal: (portal) => set({ currentPortal: portal }),
@@ -579,8 +586,9 @@ export const useAppStore = create<AppState>()(
 
       completeJob: (jobId: string) => {
         set((state) => {
+          const completedAt = new Date().toISOString();
           const updatedJobs = state.jobs.map((job) =>
-            job.id === jobId ? { ...job, status: 'completed' as const } : job
+            job.id === jobId ? { ...job, status: 'completed' as const, completedAt } : job
           );
           const completed = updatedJobs.find(j => j.id === jobId);
           if (completed) saveRecordToCloud('jobs', completed);
@@ -590,6 +598,112 @@ export const useAppStore = create<AppState>()(
               ...state.profile,
               completedJobsCount: state.profile.completedJobsCount + 1
             }
+          };
+        });
+      },
+
+      dismissRatingForJob: (jobId: string) => {
+        set((state) => ({
+          dismissedRatingJobIds: state.dismissedRatingJobIds.includes(jobId)
+            ? state.dismissedRatingJobIds
+            : [...state.dismissedRatingJobIds, jobId]
+        }));
+      },
+
+      ratePosterForJob: (jobId: string, rating: number, comment?: string) => {
+        const clamped = Math.max(1, Math.min(5, Math.round(rating)));
+        set((state) => {
+          const workerId = state.profile.id;
+          const targetJob = state.jobs.find((j) => j.id === jobId);
+          if (!targetJob) return state;
+
+          const updatedJob: Job = {
+            ...targetJob,
+            workerRatingsToPoster: {
+              ...(targetJob.workerRatingsToPoster || {}),
+              [workerId]: {
+                rating: clamped,
+                comment: comment?.trim() || undefined,
+                ratedAt: new Date().toISOString()
+              }
+            }
+          };
+          saveRecordToCloud('jobs', updatedJob);
+
+          let updatedPosterProfile = state.posterProfile;
+          const updatedPosters = state.posters.map((p) => {
+            if (p.id !== targetJob.posterId) return p;
+            const prevCount = p.ratingCount ?? (p.rating ? 1 : 0);
+            const prevAvg = p.rating ?? 5.0;
+            const newCount = prevCount + 1;
+            const newRating = Math.round(((prevAvg * prevCount + clamped) / newCount) * 10) / 10;
+            const nextPoster: PosterProfile = { ...p, rating: newRating, ratingCount: newCount };
+            saveRecordToCloud('posters', nextPoster);
+            if (state.posterProfile.id === p.id) {
+              updatedPosterProfile = nextPoster;
+            }
+            return nextPoster;
+          });
+
+          return {
+            jobs: state.jobs.map((j) => (j.id === jobId ? updatedJob : j)),
+            posters: updatedPosters,
+            posterProfile: updatedPosterProfile,
+            dismissedRatingJobIds: state.dismissedRatingJobIds.includes(jobId)
+              ? state.dismissedRatingJobIds
+              : [...state.dismissedRatingJobIds, jobId]
+          };
+        });
+      },
+
+      rateWorkersForJob: (jobId: string, ratings: Record<string, { rating: number; comment?: string }>) => {
+        set((state) => {
+          const targetJob = state.jobs.find((j) => j.id === jobId);
+          if (!targetJob) return state;
+
+          const nowIso = new Date().toISOString();
+          const formattedEntries: Record<string, { rating: number; comment?: string; ratedAt: string }> = {};
+          for (const [wId, entry] of Object.entries(ratings)) {
+            const clamped = Math.max(1, Math.min(5, Math.round(entry.rating)));
+            formattedEntries[wId] = {
+              rating: clamped,
+              comment: entry.comment?.trim() || undefined,
+              ratedAt: nowIso
+            };
+          }
+
+          const updatedJob: Job = {
+            ...targetJob,
+            posterRatingsToWorkers: {
+              ...(targetJob.posterRatingsToWorkers || {}),
+              ...formattedEntries
+            }
+          };
+          saveRecordToCloud('jobs', updatedJob);
+
+          let updatedSelfProfile = state.profile;
+          const updatedWorkers = state.workers.map((w) => {
+            const entry = formattedEntries[w.id];
+            if (!entry) return w;
+            const prevCount = w.ratingCount ?? (w.rating ? 1 : 0);
+            const prevAvg = w.rating ?? 5.0;
+            const newCount = prevCount + 1;
+            const newRating = Math.round(((prevAvg * prevCount + entry.rating) / newCount) * 10) / 10;
+            const nextWorker: WorkerProfile = { ...w, rating: newRating, ratingCount: newCount };
+            saveRecordToCloud('workers', nextWorker);
+            if (state.profile.id === w.id) {
+              updatedSelfProfile = nextWorker;
+            }
+            return nextWorker;
+          });
+
+          return {
+            jobs: state.jobs.map((j) => (j.id === jobId ? updatedJob : j)),
+            workers: updatedWorkers,
+            profile: updatedSelfProfile,
+            dismissedRatingJobIds: state.dismissedRatingJobIds.includes(jobId)
+              ? state.dismissedRatingJobIds
+              : [...state.dismissedRatingJobIds, jobId]
           };
         });
       },
@@ -1145,7 +1259,8 @@ export const useAppStore = create<AppState>()(
         disputes: state.disputes,
         referralAccounts: state.referralAccounts,
         pendingReferralCode: state.pendingReferralCode,
-        dataDeletionRequests: state.dataDeletionRequests
+        dataDeletionRequests: state.dataDeletionRequests,
+        dismissedRatingJobIds: state.dismissedRatingJobIds
       })
     }
   )
