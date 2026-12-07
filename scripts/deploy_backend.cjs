@@ -86,6 +86,7 @@ async function deploy() {
   console.log('🚀 Deploying Digital Labour Chowk AWS Backend...');
   await ensureTable('lemon_referrals');
   await ensureTable('lemon_deletion_requests');
+  await ensureTable('lemon_payments');
 
   const roleArn = await ensureRole();
 

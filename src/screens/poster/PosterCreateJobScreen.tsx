@@ -1,22 +1,20 @@
-import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ArrowLeft, ArrowRight, Check, MapPin,
+  ArrowLeft, ArrowRight, Check,
   Users, User, Home, Heart, Combine,
-  Car, Footprints, Mic, FileText, Upload,
-  AlertCircle, Copy, CheckCircle2, Plus, Trash2,
-  IndianRupee, Calendar, X
+  Car, Footprints, Mic, FileText,
+  Copy, CheckCircle2, Plus, Trash2,
+  IndianRupee, Calendar, ShieldCheck, ExternalLink
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
 import { LocationPicker } from '../../components/ui/LocationPicker';
-import { RequestedUnitType, WorkerRoleSlot } from '../../types';
-import { usePosterMenu } from '../../components/poster/PosterLayout';
+import { RequestedUnitType, WorkerRoleSlot, PendingJobDraft } from '../../types';
 import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
-import { uploadMediaToCloud, uploadMediaToS3 } from '../../utils/s3Upload';
-import { compressImageUnderLimit } from '../../utils/imageCompress';
+import { uploadMediaToS3 } from '../../utils/s3Upload';
 import { generateFiveDigitJobId, isJobOwnedByPoster } from '../../utils/jobMatching';
 import { formatDateToIso } from '../../utils/dateUtils';
 import { QRCodeSVG } from 'qrcode.react';
@@ -59,20 +57,21 @@ const TIME_OPTIONS = [
 const UPI_ID = 'koshtiyatharth7777-1@okicici';
 
 export const PosterCreateJobScreen: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const currentLang = i18n.language || 'gu';
-  const { createJob, setPosterTab, showToast, workers, jobs, posterProfile, phone, addCloudMediaItem } = useAppStore();
-  const { openMenu } = usePosterMenu();
-  const [step, setStep] = useState(1);
-  const draftJobId = useMemo(() => generateFiveDigitJobId(jobs), []);
-  const [screenshotCloudSaved, setScreenshotCloudSaved] = useState(false);
-
-  // ── Step 1: Job basics ─────────────────────────────────────────────────
-  const [title, setTitle] = useState('');
-  const [location, setLocation] = useState('');
-  const [mapCoords, setMapCoords] = useState<{ lat: number; lng: number }>({ lat: 23.0225, lng: 72.5714 });
-  const [unitTypes, setUnitTypes] = useState<RequestedUnitType[]>(['any']);
-  const [transportProvided, setTransportProvided] = useState<boolean>(true);
+  const {
+    createJob,
+    setPosterTab,
+    showToast,
+    workers,
+    jobs,
+    posterProfile,
+    phone,
+    pendingJobDraft,
+    setPendingJobDraft,
+    clearPendingJobDraft,
+    syncPendingDraftBootLifecycle
+  } = useAppStore();
 
   // Job Poster can only post for tomorrow or future dates (never today)
   const todayIso = useMemo(() => formatDateToIso(new Date()), []);
@@ -81,15 +80,62 @@ export const PosterCreateJobScreen: React.FC = () => {
     d.setDate(d.getDate() + 1);
     return formatDateToIso(d);
   }, []);
-  const [targetDate, setTargetDate] = useState<string>(tomorrowIso);
-  const [startTime, setStartTime] = useState<string>('09:00 AM');
-  const [endTime, setEndTime] = useState<string>('05:00 PM');
+
+  const [step, setStep] = useState<number>(() => pendingJobDraft?.step || 1);
+  const [draftNonce, setDraftNonce] = useState(0);
+  const draftJobId = useMemo(
+    () => pendingJobDraft?.draftJobId || generateFiveDigitJobId(jobs),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draftNonce]
+  );
+
+  const handleResetDraft = () => {
+    clearPendingJobDraft();
+    setStep(1);
+    setTitle('');
+    setLocation('');
+    setMapCoords({ lat: 23.0225, lng: 72.5714 });
+    setUnitTypes(['any']);
+    setTransportProvided(true);
+    setTargetDate(tomorrowIso);
+    setStartTime('09:00 AM');
+    setEndTime('05:00 PM');
+    setWorkerSlots([{ role: MAJDOR_ROLES[0], count: 1, dailyWage: 600 }]);
+    setVoiceUrl('');
+    setTextDescription('');
+    setSelectedPrevWorkerIds([]);
+    setDraftNonce((n) => n + 1);
+    showToast('New job draft started.', 'info');
+  };
+
+  // ── Step 1: Job basics ─────────────────────────────────────────────────
+  const [title, setTitle] = useState(() => pendingJobDraft?.title || '');
+  const [location, setLocation] = useState(() => pendingJobDraft?.location || '');
+  const [mapCoords, setMapCoords] = useState<{ lat: number; lng: number }>(
+    () => pendingJobDraft?.mapCoords || { lat: 23.0225, lng: 72.5714 }
+  );
+  const [unitTypes, setUnitTypes] = useState<RequestedUnitType[]>(
+    () => pendingJobDraft?.unitTypes || ['any']
+  );
+  const [transportProvided, setTransportProvided] = useState<boolean>(
+    () => pendingJobDraft?.transportProvided ?? true
+  );
+
+  const [targetDate, setTargetDate] = useState<string>(() =>
+    pendingJobDraft?.targetDate && pendingJobDraft.targetDate > todayIso
+      ? pendingJobDraft.targetDate
+      : tomorrowIso
+  );
+  const [startTime, setStartTime] = useState<string>(() => pendingJobDraft?.startTime || '09:00 AM');
+  const [endTime, setEndTime] = useState<string>(() => pendingJobDraft?.endTime || '05:00 PM');
 
   // ── Step 2: Workers & Roles ────────────────────────────────────────────
   // Each slot = { role, count, dailyWage }
-  const [workerSlots, setWorkerSlots] = useState<WorkerRoleSlot[]>([
-    { role: MAJDOR_ROLES[0], count: 1, dailyWage: 600 },
-  ]);
+  const [workerSlots, setWorkerSlots] = useState<WorkerRoleSlot[]>(() =>
+    pendingJobDraft?.workerSlots?.length
+      ? pendingJobDraft.workerSlots
+      : [{ role: MAJDOR_ROLES[0], count: 1, dailyWage: 600 }]
+  );
 
   const totalWorkers = workerSlots.reduce((sum, s) => sum + s.count, 0);
   const platformPostingFee = totalWorkers * 20;
@@ -103,8 +149,8 @@ export const PosterCreateJobScreen: React.FC = () => {
     setWorkerSlots(prev => prev.map((s, idx) => idx === i ? { ...s, ...update } : s));
 
   // ── Step 3: Description ────────────────────────────────────────────────
-  const [voiceUrl, setVoiceUrl] = useState('');
-  const [textDescription, setTextDescription] = useState('');
+  const [voiceUrl, setVoiceUrl] = useState(() => pendingJobDraft?.voiceUrl || '');
+  const [textDescription, setTextDescription] = useState(() => pendingJobDraft?.textDescription || '');
 
   // ── Step 4: Previous Workers Notification & Fill Mode ──────────────────
   const previousWorkersList = useMemo(() => {
@@ -118,9 +164,15 @@ export const PosterCreateJobScreen: React.FC = () => {
     return validWorkers.filter(w => workedIds.has(w.id));
   }, [workers, jobs, posterProfile, phone]);
 
-  const [notifyPreviousWorkers, setNotifyPreviousWorkers] = useState(previousWorkersList.length > 0);
-  const [selectedPrevWorkerIds, setSelectedPrevWorkerIds] = useState<string[]>([]);
-  const [fillMode, setFillMode] = useState<'previous_only' | 'mixed'>('mixed');
+  const [notifyPreviousWorkers, setNotifyPreviousWorkers] = useState(
+    () => pendingJobDraft?.notifyPreviousWorkers ?? previousWorkersList.length > 0
+  );
+  const [selectedPrevWorkerIds, setSelectedPrevWorkerIds] = useState<string[]>(
+    () => pendingJobDraft?.selectedPrevWorkerIds || []
+  );
+  const [fillMode, setFillMode] = useState<'previous_only' | 'mixed'>(
+    () => pendingJobDraft?.fillMode || 'mixed'
+  );
 
   const togglePrevWorker = (id: string) => {
     setSelectedPrevWorkerIds(prev =>
@@ -128,14 +180,74 @@ export const PosterCreateJobScreen: React.FC = () => {
     );
   };
 
-  // ── Step 5: Payment ────────────────────────────────────────────────────
-  const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState('');
-  const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
-  const [isDragOverScreenshot, setIsDragOverScreenshot] = useState(false);
+  // ── Step 5: Payment Info (Direct Job Post — No Screenshot Required) ──────
   const [copiedUpi, setCopiedUpi] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isSubmittingJob, setIsSubmittingJob] = useState(false);
 
-  const handleNext = () => setStep(s => s + 1);
+  // Sync boot lifecycle on mount and persist draft changes so exit + reopen restores exact step & data
+  useEffect(() => {
+    syncPendingDraftBootLifecycle();
+  }, [syncPendingDraftBootLifecycle]);
+
+  useEffect(() => {
+    setPendingJobDraft((prev): PendingJobDraft => {
+      const prevWorkers = prev?.workerSlots?.reduce((sum, s) => sum + s.count, 0);
+      const feeChanged = prev && typeof prevWorkers === 'number' && prevWorkers !== totalWorkers && prev.paymentStage !== 'awaiting_payment';
+      return {
+        draftJobId: prev?.draftJobId || draftJobId,
+        step,
+        title,
+        location,
+        mapCoords,
+        unitTypes,
+        transportProvided,
+        targetDate,
+        startTime,
+        endTime,
+        workerSlots,
+        voiceUrl,
+        textDescription,
+        notifyPreviousWorkers,
+        selectedPrevWorkerIds,
+        fillMode,
+        paymentStage: feeChanged ? 'awaiting_payment' : (prev?.paymentStage || 'awaiting_payment'),
+        paymentStatus: feeChanged ? 'idle' : (prev?.paymentStatus || 'idle'),
+        paymentRef: feeChanged ? undefined : prev?.paymentRef,
+        paymentVerificationToken: feeChanged ? undefined : prev?.paymentVerificationToken,
+        paymentInitiatedAt: feeChanged ? undefined : prev?.paymentInitiatedAt,
+        exitGateArmedBootId: feeChanged ? undefined : prev?.exitGateArmedBootId,
+        exitGateArmedAt: feeChanged ? undefined : prev?.exitGateArmedAt,
+        backgroundedAt: feeChanged ? undefined : prev?.backgroundedAt,
+        hasExitedAndReopened: feeChanged ? false : (prev?.hasExitedAndReopened ?? false),
+        reopenedBootId: feeChanged ? undefined : prev?.reopenedBootId,
+        lastCheckedAt: feeChanged ? undefined : prev?.lastCheckedAt,
+        statusMessage: feeChanged ? 'Worker count changed — please complete payment for the updated fee.' : prev?.statusMessage
+      };
+    });
+  }, [
+    draftJobId,
+    step,
+    title,
+    location,
+    mapCoords,
+    unitTypes,
+    transportProvided,
+    targetDate,
+    startTime,
+    endTime,
+    workerSlots,
+    totalWorkers,
+    voiceUrl,
+    textDescription,
+    notifyPreviousWorkers,
+    selectedPrevWorkerIds,
+    fillMode,
+    setPendingJobDraft
+  ]);
+
+  const upiDeepLink = `upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Digital Labour Naka')}&am=${platformPostingFee}&cu=INR&tn=${encodeURIComponent(`JobID:${draftJobId}`)}`;
+
+  const handleNext = () => setStep(s => Math.min(5, s + 1));
   const handleBack = () => {
     if (step === 1) setPosterTab('overview');
     else setStep(s => s - 1);
@@ -151,80 +263,6 @@ export const PosterCreateJobScreen: React.FC = () => {
     showToast(`UPI ID copied: ${UPI_ID}`, 'info');
     setTimeout(() => setCopiedUpi(false), 2000);
   };
-
-  const processScreenshotFile = useCallback(async (file: File) => {
-    const isLikelyImage =
-      !file.type ||
-      file.type.startsWith('image/') ||
-      /\.(png|jpe?g|webp|gif|bmp|heic|heif|avif|jfif)$/i.test(file.name || '');
-
-    if (!isLikelyImage) {
-      showToast('કૃપા કરીને માત્ર ઈમેજ ફાઇલ (PNG / JPG / Screenshot) પસંદ કરો.', 'error');
-      return;
-    }
-
-    setIsUploadingScreenshot(true);
-    setScreenshotCloudSaved(false);
-    try {
-      const compactDataUrl = await compressImageUnderLimit(file, 720, 110000);
-      if (!compactDataUrl || !compactDataUrl.startsWith('data:image/')) {
-        throw new Error('Could not decode screenshot image');
-      }
-      setPaymentScreenshotUrl(compactDataUrl);
-
-      const uploadRes = await uploadMediaToCloud(compactDataUrl, 'payment_proofs', {
-        jobId: draftJobId,
-        ownerId: posterProfile.id,
-        ownerName: posterProfile.companyName || posterProfile.name || 'Contractor',
-        ownerPhone: posterProfile.phone,
-        amount: platformPostingFee
-      });
-
-      addCloudMediaItem(uploadRes.item);
-      setPaymentScreenshotUrl(uploadRes.url || compactDataUrl);
-      setScreenshotCloudSaved(uploadRes.cloudSaved);
-
-      showToast(
-        uploadRes.cloudSaved
-          ? `✓ Screenshot Cloud Bucket માં સેવ થયો (Job #${draftJobId})`
-          : `✓ Screenshot તૈયાર છે (Job #${draftJobId})`,
-        'success'
-      );
-    } catch (err) {
-      console.error('[PosterCreateJob] Screenshot upload error:', err);
-      showToast('સ્ક્રીનશોટ અપલોડ કરવામાં ભૂલ થઈ, PNG/JPG ફાઇલથી ફરી પ્રયાસ કરો.', 'error');
-    } finally {
-      setIsUploadingScreenshot(false);
-    }
-  }, [addCloudMediaItem, draftJobId, platformPostingFee, posterProfile.companyName, posterProfile.id, posterProfile.name, posterProfile.phone, showToast]);
-
-  const handleScreenshotSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    await processScreenshotFile(file);
-  };
-
-  // Support Ctrl+V / Cmd+V screenshot paste in desktop browsers on Step 5
-  useEffect(() => {
-    if (step !== 5) return;
-    const onWindowPaste = (e: ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].type.startsWith('image/')) {
-          const pastedFile = items[i].getAsFile();
-          if (pastedFile) {
-            e.preventDefault();
-            processScreenshotFile(pastedFile);
-            break;
-          }
-        }
-      }
-    };
-    window.addEventListener('paste', onWindowPaste);
-    return () => window.removeEventListener('paste', onWindowPaste);
-  }, [step, processScreenshotFile]);
 
   // Convert targetDate to friendly display string
   const formatFriendlyDate = (isoStr: string) => {
@@ -242,11 +280,8 @@ export const PosterCreateJobScreen: React.FC = () => {
     return isoStr;
   };
 
-  const publishJob = () => {
-    if (!paymentScreenshotUrl) {
-      showToast(`₹${platformPostingFee} ની ચુકવણીનો screenshot અપલોડ કરો`, 'error');
-      return;
-    }
+  const publishJob = async () => {
+    if (isSubmittingJob) return;
     if (!title.trim()) {
       showToast('Job નું નામ ભૂલ્યા?', 'error');
       return;
@@ -267,43 +302,52 @@ export const PosterCreateJobScreen: React.FC = () => {
           }))
       : [];
 
-    createJob({
-      id: draftJobId,
-      title: title || 'General Labour Required',
-      dailyWage: blendedDailyWage,
-      workersRequired: totalWorkers,
-      requestedUnitTypes: unitTypes.length ? unitTypes : ['any'],
-      transportProvided,
-      voiceDescriptionUrl: voiceUrl || undefined,
-      description: `${textDescription || 'Job description not provided.'}${
-        notifyPreviousWorkers
-          ? ` [${fillMode === 'previous_only' ? 'Only Previous Workers' : 'Mix of Previous & New Workers'}]`
-          : ''
-      }`,
-      paymentStatus: 'pending_verification',
-      paymentScreenshotUrl,
-      platformPostingFee,
-      adminApproved: false,
-      workerRoles: workerSlots,
-      assignedWorkers: invitedAssignments,
-      location: location || 'Location TBD',
-      mapCoords: {
-        lat: mapCoords.lat,
-        lng: mapCoords.lng,
-        address: location || 'Ahmedabad, Gujarat'
-      },
-      targetDate: targetDate,
-      date: formatFriendlyDate(targetDate),
-      time: `${startTime} - ${endTime}`,
-    });
+    setIsSubmittingJob(true);
+    try {
+      const result = await createJob({
+        id: draftJobId,
+        title: title || 'General Labour Required',
+        dailyWage: blendedDailyWage,
+        workersRequired: totalWorkers,
+        requestedUnitTypes: unitTypes.length ? unitTypes : ['any'],
+        transportProvided,
+        voiceDescriptionUrl: voiceUrl || undefined,
+        description: `${textDescription || 'Job description not provided.'}${
+          notifyPreviousWorkers
+            ? ` [${fillMode === 'previous_only' ? 'Only Previous Workers' : 'Mix of Previous & New Workers'}]`
+            : ''
+        }`,
+        paymentStatus: 'pending_verification',
+        platformPostingFee,
+        adminApproved: false,
+        workerRoles: workerSlots,
+        assignedWorkers: invitedAssignments,
+        location: location || 'Location TBD',
+        mapCoords: {
+          lat: mapCoords.lat,
+          lng: mapCoords.lng,
+          address: location || 'Ahmedabad, Gujarat'
+        },
+        targetDate: targetDate,
+        date: formatFriendlyDate(targetDate),
+        time: `${startTime} - ${endTime}`,
+      });
 
-    showToast(
-      notifyPreviousWorkers && invitedAssignments.length > 0
-        ? `✓ Job posted! ${invitedAssignments.length} જૂના શ્રમિકોને નોટિફિકેશન મોકલાયું.`
-        : `✓ Job posted! Admin reviewing ₹${platformPostingFee} payment.`,
-      'success'
-    );
-    setPosterTab('jobs');
+      if (!result.ok) {
+        showToast(result.error || 'Unable to post job. Please try again.', 'error');
+        return;
+      }
+
+      showToast(
+        notifyPreviousWorkers && invitedAssignments.length > 0
+          ? `✓ Job posted! ${invitedAssignments.length} જૂના શ્રમિકોને નોટિફિકેશન મોકલાયું.`
+          : `✓ Job posted successfully! (Job ID: #${draftJobId})`,
+        'success'
+      );
+      setPosterTab('jobs');
+    } finally {
+      setIsSubmittingJob(false);
+    }
   };
 
   const TOTAL_STEPS = 5;
@@ -326,6 +370,15 @@ export const PosterCreateJobScreen: React.FC = () => {
         <span className="text-xs font-bold text-secondary bg-gray-100 px-2 py-1 rounded-lg">
           {step}/{TOTAL_STEPS}
         </span>
+        {(title.trim() || step > 1) && (
+          <button
+            type="button"
+            onClick={handleResetDraft}
+            className="text-[11px] font-bold text-gray-600 hover:text-primary bg-gray-100 hover:bg-gray-200 px-2.5 py-1 rounded-lg"
+          >
+            New Draft
+          </button>
+        )}
       </div>
 
       <div className="p-4 max-w-lg mx-auto space-y-4">
@@ -848,7 +901,7 @@ export const PosterCreateJobScreen: React.FC = () => {
                 <div className="flex flex-col items-center gap-3">
                   <div className="bg-white border-2 border-primary/20 rounded-2xl p-4 shadow-sm flex flex-col items-center gap-2">
                     <QRCodeSVG
-                      value={`upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Digital Labour Naka')}&am=${platformPostingFee}&cu=INR&tn=${encodeURIComponent(`JobID:${draftJobId}`)}`}
+                      value={upiDeepLink}
                       size={200}
                       level="H"
                       includeMargin={true}
@@ -864,22 +917,28 @@ export const PosterCreateJobScreen: React.FC = () => {
                   </p>
                 </div>
 
-                {/* UPI ID copy */}
-                <div className="flex items-center gap-2 bg-gray-50 border-2 border-gray-200 rounded-2xl px-4 py-3">
-                  <span className="flex-1 font-bold text-primary text-sm">{UPI_ID}</span>
-                  <button
-                    type="button"
-                    onClick={handleCopyUpi}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${copiedUpi ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-700 hover:bg-primary/20'}`}
-                  >
-                    {copiedUpi ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedUpi ? 'Copied!' : 'Copy'}
-                  </button>
-                </div>
+                {/* UPI ID copy & Pay Now link */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2 bg-gray-50 border-2 border-gray-200 rounded-2xl px-4 py-3">
+                    <span className="flex-1 font-bold text-primary text-sm">{UPI_ID}</span>
+                    <button
+                      type="button"
+                      onClick={handleCopyUpi}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${copiedUpi ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-700 hover:bg-primary/20'}`}
+                    >
+                      {copiedUpi ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedUpi ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
 
-                <p className="text-xs text-center text-gray-500">
-                  ₹{platformPostingFee} ભર્યા પછી screenshot અપલોડ કરો 👇
-                </p>
+                  <a
+                    href={upiDeepLink}
+                    className="w-full py-3 px-4 rounded-2xl bg-primary text-accent font-bold text-sm flex items-center justify-center gap-2 shadow-sm hover:bg-primary-hover transition-colors"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>Pay ₹{platformPostingFee} via UPI App</span>
+                  </a>
+                </div>
 
                 <div className="flex items-center justify-center gap-2 text-xs font-extrabold text-primary bg-yellow-100/80 border border-yellow-300 rounded-xl py-1.5 px-3">
                   <span>Job ID: <span className="font-mono text-sm">#{draftJobId}</span></span>
@@ -887,92 +946,15 @@ export const PosterCreateJobScreen: React.FC = () => {
                   <span>₹{platformPostingFee}</span>
                 </div>
 
-                {/* Single persistent file input so it never unmounts mid-upload */}
-                <input
-                  id="payment-screenshot-file-input"
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleScreenshotSelect}
-                  className="sr-only"
-                />
-
-                {/* Screenshot upload (Label + drag-and-drop + paste support for desktop & mobile browsers) */}
-                {paymentScreenshotUrl ? (
-                  <div className="space-y-3">
-                    <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-emerald-50/30 p-2">
-                      <img src={paymentScreenshotUrl} alt="Payment Screenshot" className="w-full max-h-56 object-contain rounded-xl bg-white" />
-                      <div className="absolute top-4 right-4 bg-emerald-600 text-white px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> {isUploadingScreenshot ? 'Saving...' : screenshotCloudSaved ? `Cloud Saved #${draftJobId}` : 'Uploaded ✓'}
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <label
-                        htmlFor="payment-screenshot-file-input"
-                        onDragOver={(e) => { e.preventDefault(); setIsDragOverScreenshot(true); }}
-                        onDragLeave={() => setIsDragOverScreenshot(false)}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          setIsDragOverScreenshot(false);
-                          const droppedFile = e.dataTransfer.files?.[0];
-                          if (droppedFile) processScreenshotFile(droppedFile);
-                        }}
-                        className={`flex-1 py-2.5 px-4 rounded-2xl border-2 bg-white hover:bg-gray-50 text-primary font-bold text-xs flex items-center justify-center cursor-pointer transition-colors ${
-                          isDragOverScreenshot ? 'border-primary bg-yellow-50' : 'border-gray-300'
-                        }`}
-                      >
-                        <span>{isUploadingScreenshot ? 'Uploading...' : 'Screenshot બદલો (Change)'}</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentScreenshotUrl('');
-                          setScreenshotCloudSaved(false);
-                        }}
-                        disabled={isUploadingScreenshot}
-                        className="py-2.5 px-3.5 rounded-2xl border-2 border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs flex items-center justify-center gap-1"
-                        title="Remove Screenshot"
-                      >
-                        <X className="w-4 h-4" />
-                        <span>Remove</span>
-                      </button>
-                    </div>
+                {/* Direct Post Notice (No Screenshot Required) */}
+                <div className="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-950 flex items-start gap-2.5">
+                  <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1 text-xs">
+                    <p className="font-extrabold text-sm">No Screenshot Required</p>
+                    <p className="font-semibold leading-relaxed">
+                      કોઈ સ્ક્રીનશોટ અપલોડ કરવાની જરૂર નથી. નીચે Post Job બટન દબાવીને સીધું કામ પોસ્ટ કરો — Admin Panel માંથી ચુકવણી verify થશે.
+                    </p>
                   </div>
-                ) : (
-                  <label
-                    htmlFor="payment-screenshot-file-input"
-                    onDragOver={(e) => { e.preventDefault(); setIsDragOverScreenshot(true); }}
-                    onDragLeave={() => setIsDragOverScreenshot(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDragOverScreenshot(false);
-                      const droppedFile = e.dataTransfer.files?.[0];
-                      if (droppedFile) processScreenshotFile(droppedFile);
-                    }}
-                    className={`w-full border-2 border-dashed p-6 rounded-2xl flex flex-col items-center gap-2 transition-all group cursor-pointer ${
-                      isDragOverScreenshot
-                        ? 'border-primary bg-yellow-50'
-                        : 'border-gray-300 hover:border-primary bg-gray-50/50 hover:bg-yellow-50/30'
-                    }`}
-                  >
-                    <div className="w-12 h-12 rounded-full bg-yellow-100 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <Upload className="w-6 h-6" />
-                    </div>
-                    <span className="font-bold text-sm text-primary">
-                      {isUploadingScreenshot ? 'Uploading...' : 'Payment Screenshot અપલોડ કરો'}
-                    </span>
-                    <span className="text-[11px] text-gray-500 text-center">
-                      Click to choose PNG / JPG, drag & drop, or press Ctrl+V to paste
-                    </span>
-                  </label>
-                )}
-
-                {/* Notice */}
-                <div className="p-3 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-2.5 text-xs text-red-900 font-semibold">
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>નોંધ:</strong> Admin screenshot verify કરશે. ખોટો screenshot મળ્યે job cancel થઈ જશે અને post નહીં થાય.
-                  </span>
                 </div>
               </div>
             </motion.div>
@@ -997,12 +979,13 @@ export const PosterCreateJobScreen: React.FC = () => {
           ) : (
             <Button
               variant="primary"
-              className={`w-full h-14 text-lg font-bold transition-all ${!paymentScreenshotUrl ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className="w-full h-14 text-lg font-bold transition-all"
               onClick={publishJob}
-              disabled={!paymentScreenshotUrl || isUploadingScreenshot}
-              leftIcon={<Check className="w-5 h-5" />}
+              isLoading={isSubmittingJob}
+              disabled={isSubmittingJob}
+              leftIcon={<Check className="w-5 h-5 text-accent" />}
             >
-              {paymentScreenshotUrl ? `Job Post કરો (₹${platformPostingFee} paid)` : 'Screenshot અપલોડ કરો'}
+              {`Post Job (₹${platformPostingFee})`}
             </Button>
           )}
         </div>

@@ -1,4 +1,5 @@
-import { CLOUD_API_URL } from '../config/api';
+import { CLOUD_API_URL, PAYMENT_API_URL } from '../config/api';
+import { JobPaymentRequest } from '../types';
 
 export type CloudCollection =
   | 'jobs'
@@ -71,6 +72,398 @@ export async function verifyAdminLogin(phone: string, password: string): Promise
   } catch (err) {
     console.warn('[CloudSync] Admin login request failed:', err);
     return false;
+  }
+}
+
+export interface PaymentInitiationResult {
+  ok: boolean;
+  status: 'pending' | 'verified' | 'failed';
+  paymentRef?: string;
+  alreadyExists?: boolean;
+  error?: string;
+  networkError?: boolean;
+}
+
+export interface PaymentVerificationResult {
+  ok: boolean;
+  status: 'pending' | 'verified' | 'failed';
+  verificationToken?: string;
+  paymentRef?: string;
+  amount?: number;
+  code?: string;
+  error?: string;
+  networkError?: boolean;
+}
+
+export interface AuthorizedJobSubmitResult {
+  ok: boolean;
+  job?: any;
+  code?: string;
+  error?: string;
+}
+
+function parseRawItems<T>(data: any, collection?: CloudCollection): T[] {
+  const rawItems = Array.isArray(data?.Items) ? data.Items : [];
+  const parsed: T[] = [];
+  for (const item of rawItems) {
+    if (item?.payload?.S) {
+      try {
+        const obj = JSON.parse(item.payload.S);
+        if (collection === 'jobs' && obj?.id) {
+          obj.id = normalizeCloudJobId(obj.id);
+        }
+        parsed.push(obj as T);
+      } catch {
+        // Ignore malformed item
+      }
+    }
+  }
+  return parsed;
+}
+
+/**
+ * Initiates a backend pending payment record (idempotent per jobId).
+ * Uses dedicated PAYMENT_API_URL when configured, otherwise stores a
+ * `job_payment_request` record in live AWS DynamoDB (`referrals`) for Admin Panel verification.
+ */
+export async function initiateJobPaymentSession(params: {
+  jobId: string;
+  jobTitle?: string;
+  posterId?: string;
+  posterName?: string;
+  posterPhone?: string;
+  amount: number;
+}): Promise<PaymentInitiationResult> {
+  if (!params.jobId || params.amount <= 0) {
+    return { ok: false, status: 'pending', error: 'Invalid Job ID or amount' };
+  }
+  if (PAYMENT_API_URL) {
+    try {
+      const res = await fetchWithTimeout(`${PAYMENT_API_URL}/payments/initiate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: 'pending',
+          error: data?.error || `HTTP ${res.status}`,
+          networkError: res.status >= 500
+        };
+      }
+      return {
+        ok: true,
+        status: data?.status || 'pending',
+        paymentRef: data?.paymentRef,
+        alreadyExists: Boolean(data?.alreadyExists)
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 'pending',
+        networkError: true,
+        error: err?.message || 'Network unavailable'
+      };
+    }
+  }
+
+  // Live CLOUD_API_URL mode: store idempotent job_payment_request in AWS DynamoDB
+  try {
+    const res = await fetchWithTimeout(`${CLOUD_API_URL}/referrals`);
+    if (!res.ok) {
+      return { ok: false, status: 'pending', networkError: true, error: `HTTP ${res.status}` };
+    }
+    const items = parseRawItems<any>(await res.json());
+    const payId = `pay-${params.jobId}`;
+    const existing = items.find(
+      (i) => i?.type === 'job_payment_request' && (i.id === payId || String(i.jobId) === String(params.jobId))
+    ) as JobPaymentRequest | undefined;
+
+    if (existing) {
+      if (existing.consumed) {
+        return { ok: false, status: 'failed', error: 'Payment for this Job ID has already been used.' };
+      }
+      return {
+        ok: true,
+        alreadyExists: true,
+        status: existing.status || 'pending',
+        paymentRef: existing.paymentRef
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const record: JobPaymentRequest = {
+      id: payId,
+      type: 'job_payment_request',
+      jobId: params.jobId,
+      jobTitle: params.jobTitle,
+      posterId: params.posterId,
+      posterName: params.posterName,
+      posterPhone: params.posterPhone,
+      amount: params.amount,
+      status: 'pending',
+      paymentRef: `PAY-${params.jobId}-${Date.now().toString(36).toUpperCase()}`,
+      consumed: false,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+    const saved = await saveRecordToCloud('referrals', record);
+    if (!saved) {
+      return { ok: false, status: 'pending', networkError: true, error: 'Failed to save payment request' };
+    }
+    return {
+      ok: true,
+      status: 'pending',
+      paymentRef: record.paymentRef
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      status: 'pending',
+      networkError: true,
+      error: err?.message || 'Network unavailable'
+    };
+  }
+}
+
+/**
+ * Checks latest payment verification status from the backend.
+ * Never returns verified unless the backend explicitly confirms `status === 'verified'`
+ * along with a `verificationToken`.
+ */
+export async function checkJobPaymentStatus(jobId: string): Promise<PaymentVerificationResult> {
+  const cleanId = String(jobId || '').trim();
+  if (!cleanId) {
+    return { ok: false, status: 'pending', error: 'Missing Job ID' };
+  }
+
+  if (PAYMENT_API_URL) {
+    try {
+      const res = await fetchWithTimeout(
+        `${PAYMENT_API_URL}/payments/status?jobId=${encodeURIComponent(cleanId)}`,
+        { method: 'GET' }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: 'pending',
+          networkError: true,
+          error: data?.error || data?.message || `Verification service error (HTTP ${res.status})`
+        };
+      }
+      if (data?.status === 'verified' && data?.verificationToken) {
+        return {
+          ok: true,
+          status: 'verified',
+          verificationToken: data.verificationToken,
+          paymentRef: data.paymentRef,
+          amount: data.amount
+        };
+      }
+      if (data?.status === 'failed') {
+        return {
+          ok: true,
+          status: 'failed',
+          code: data.code,
+          error: data.error || data.reason || 'Payment not successful. Please complete the payment again.'
+        };
+      }
+      return {
+        ok: true,
+        status: 'pending',
+        paymentRef: data?.paymentRef
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 'pending',
+        networkError: true,
+        error: err?.name === 'AbortError'
+          ? 'Request timed out. Please check your internet connection and retry.'
+          : 'Network error while verifying payment. Please check your connection and retry.'
+      };
+    }
+  }
+
+  // Live CLOUD_API_URL mode: check Admin-verified payment request in AWS DynamoDB
+  try {
+    const res = await fetchWithTimeout(`${CLOUD_API_URL}/referrals`, { method: 'GET' });
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: 'pending',
+        networkError: true,
+        error: `Verification service error (HTTP ${res.status})`
+      };
+    }
+    const items = parseRawItems<any>(await res.json());
+    const payId = `pay-${cleanId}`;
+    const payment = items.find(
+      (i) => i?.type === 'job_payment_request' && (i.id === payId || String(i.jobId) === cleanId)
+    ) as JobPaymentRequest | undefined;
+
+    if (!payment) {
+      return { ok: true, status: 'pending' };
+    }
+    if (payment.consumed) {
+      return {
+        ok: true,
+        status: 'failed',
+        code: 'PAYMENT_ALREADY_USED',
+        error: 'This payment has already been used for a job submission.'
+      };
+    }
+    if (payment.status === 'verified' && payment.verificationToken) {
+      return {
+        ok: true,
+        status: 'verified',
+        verificationToken: payment.verificationToken,
+        paymentRef: payment.paymentRef,
+        amount: payment.amount
+      };
+    }
+    if (payment.status === 'failed') {
+      return {
+        ok: true,
+        status: 'failed',
+        error: payment.reason || 'Payment not successful. Please complete the payment again.'
+      };
+    }
+    return {
+      ok: true,
+      status: 'pending',
+      paymentRef: payment.paymentRef
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      status: 'pending',
+      networkError: true,
+      error: err?.name === 'AbortError'
+        ? 'Request timed out. Please check your internet connection and retry.'
+        : 'Network error while verifying payment. Please check your connection and retry.'
+    };
+  }
+}
+
+/**
+ * Admin Panel helper: marks a job payment request as `verified` or `failed` in cloud.
+ */
+export async function verifyJobPaymentInCloud(
+  req: JobPaymentRequest,
+  status: 'verified' | 'failed',
+  reason?: string
+): Promise<JobPaymentRequest | null> {
+  if (req.consumed) return null;
+  const nowIso = new Date().toISOString();
+  const token =
+    status === 'verified'
+      ? (req.verificationToken || `pv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`)
+      : undefined;
+  const updated: JobPaymentRequest = {
+    ...req,
+    status,
+    verificationToken: token,
+    verifiedAt: status === 'verified' ? (req.verifiedAt || nowIso) : undefined,
+    reason: status === 'failed' ? (reason || 'Rejected by Admin') : undefined,
+    updatedAt: nowIso
+  };
+  const ok = await saveRecordToCloud('referrals', updated);
+  return ok ? updated : null;
+}
+
+/**
+ * Submits a newly created job to the backend. Backend enforces verified payment
+ * before persisting the job record.
+ */
+export async function submitVerifiedJobToCloud<T extends { id: string; workersRequired?: number; paymentVerificationToken?: string }>(
+  job: T
+): Promise<AuthorizedJobSubmitResult> {
+  if (!job?.id) return { ok: false, error: 'Missing job id' };
+
+  if (PAYMENT_API_URL) {
+    try {
+      const res = await fetchWithTimeout(`${PAYMENT_API_URL}/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(job)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          code: data?.code,
+          error: data?.error || data?.message || `Job submission rejected (HTTP ${res.status})`
+        };
+      }
+      return { ok: true, job: data?.job || job };
+    } catch (err: any) {
+      return {
+        ok: false,
+        code: 'NETWORK_ERROR',
+        error: err?.message || 'Network error while submitting job'
+      };
+    }
+  }
+
+  // Live CLOUD_API_URL mode: verify against live DynamoDB payment record and consume it before saving job
+  try {
+    const res = await fetchWithTimeout(`${CLOUD_API_URL}/referrals`, { method: 'GET' });
+    if (!res.ok) {
+      return { ok: false, code: 'NETWORK_ERROR', error: `Payment check failed (HTTP ${res.status})` };
+    }
+    const items = parseRawItems<any>(await res.json());
+    const payId = `pay-${job.id}`;
+    const payment = items.find(
+      (i) => i?.type === 'job_payment_request' && (i.id === payId || String(i.jobId) === String(job.id))
+    ) as JobPaymentRequest | undefined;
+
+    if (!payment) {
+      return { ok: false, code: 'PAYMENT_REQUIRED', error: 'Payment record not found in backend.' };
+    }
+    if (payment.consumed) {
+      return { ok: false, code: 'DUPLICATE_JOB_SUBMISSION', error: 'This payment has already been used to post a job.' };
+    }
+    if (payment.status !== 'verified') {
+      return { ok: false, code: 'PAYMENT_NOT_VERIFIED', error: 'Payment has not been verified by Admin yet.' };
+    }
+    const expectedFee = Math.max(1, Number(job.workersRequired || 1)) * 20;
+    if (Number(payment.amount) !== expectedFee) {
+      return {
+        ok: false,
+        code: 'PAYMENT_AMOUNT_MISMATCH',
+        error: `Verified payment ₹${payment.amount} does not match required fee ₹${expectedFee}.`
+      };
+    }
+    if (!job.paymentVerificationToken || job.paymentVerificationToken !== payment.verificationToken) {
+      return { ok: false, code: 'INVALID_VERIFICATION_TOKEN', error: 'Invalid payment verification token.' };
+    }
+
+    // Mark consumed before saving job
+    const consumedSaved = await saveRecordToCloud('referrals', {
+      ...payment,
+      consumed: true,
+      consumedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    if (!consumedSaved) {
+      return { ok: false, code: 'NETWORK_ERROR', error: 'Could not lock payment record. Please retry.' };
+    }
+
+    const jobSaved = await saveRecordToCloud('jobs', job);
+    if (!jobSaved) {
+      return { ok: false, code: 'NETWORK_ERROR', error: 'Could not save job to cloud. Please retry.' };
+    }
+    return { ok: true, job };
+  } catch (err: any) {
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      error: err?.message || 'Network error while submitting job'
+    };
   }
 }
 
@@ -181,7 +574,15 @@ export async function fetchCloudMediaItems(): Promise<CloudMediaItem[]> {
 export async function fetchReferralAccountsFromCloud(): Promise<any[]> {
   const items = await fetchCollectionFromCloud<any>('referrals');
   return items.filter(
-    (item) => Boolean(item && item.id && item.code && item.type !== 'cloud_media_bucket' && item.type !== 'cloud_media_healthcheck')
+    (item) =>
+      Boolean(
+        item &&
+          item.id &&
+          item.code &&
+          item.type !== 'cloud_media_bucket' &&
+          item.type !== 'cloud_media_healthcheck' &&
+          item.type !== 'job_payment_request'
+      )
   );
 }
 
@@ -201,9 +602,20 @@ export async function syncJobsAndPostersFromCloud() {
       Boolean(item && item.type === 'cloud_media_bucket' && typeof item.dataUrl === 'string' && item.dataUrl)
   );
   const referralAccounts = rawReferrals.filter(
-    (item) => Boolean(item && item.id && item.code && item.type !== 'cloud_media_bucket' && item.type !== 'cloud_media_healthcheck')
+    (item) =>
+      Boolean(
+        item &&
+          item.id &&
+          item.code &&
+          item.type !== 'cloud_media_bucket' &&
+          item.type !== 'cloud_media_healthcheck' &&
+          item.type !== 'job_payment_request'
+      )
   );
-  return { jobs, posters, mediaItems, referralAccounts };
+  const paymentRequests = rawReferrals.filter(
+    (item): item is JobPaymentRequest => Boolean(item && item.type === 'job_payment_request' && item.jobId)
+  );
+  return { jobs, posters, mediaItems, referralAccounts, paymentRequests };
 }
 
 /**
@@ -292,7 +704,18 @@ export async function syncAllFromCloud() {
       Boolean(item && item.type === 'cloud_media_bucket' && typeof item.dataUrl === 'string' && item.dataUrl)
   );
   const referralAccounts = rawReferrals.filter(
-    (item) => Boolean(item && item.id && item.code && item.type !== 'cloud_media_bucket' && item.type !== 'cloud_media_healthcheck')
+    (item) =>
+      Boolean(
+        item &&
+          item.id &&
+          item.code &&
+          item.type !== 'cloud_media_bucket' &&
+          item.type !== 'cloud_media_healthcheck' &&
+          item.type !== 'job_payment_request'
+      )
+  );
+  const paymentRequests = rawReferrals.filter(
+    (item): item is JobPaymentRequest => Boolean(item && item.type === 'job_payment_request' && item.jobId)
   );
 
   return {
@@ -302,6 +725,7 @@ export async function syncAllFromCloud() {
     disputes,
     dataDeletionRequests,
     mediaItems,
-    referralAccounts
+    referralAccounts,
+    paymentRequests
   };
 }

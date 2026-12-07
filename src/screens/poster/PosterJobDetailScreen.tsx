@@ -284,8 +284,8 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
         </div>
       </div>
 
-      {/* Payment Screenshot Preview */}
-      {paymentScreenshot && (
+      {/* Payment Verification Status / Legacy Screenshot Preview */}
+      {paymentScreenshot ? (
         <div className="bg-card rounded-3xl p-5 border border-gray-100 shadow-soft space-y-2.5">
           <h4 className="text-sm font-bold text-primary font-heading flex items-center gap-1.5">
             <ImageIcon className="w-4 h-4 text-emerald-600" />
@@ -298,6 +298,11 @@ export const PosterJobDetailScreen: React.FC<PosterJobDetailScreenProps> = ({
               className="w-full max-h-60 object-contain rounded-xl"
             />
           </div>
+        </div>
+      ) : job.paymentStatus === 'paid' && (
+        <div className="bg-emerald-50 rounded-3xl p-4 border border-emerald-200 flex items-center gap-2.5 text-xs font-bold text-emerald-900">
+          <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>Backend Payment Verified (Job ID: #{job.id})</span>
         </div>
       )}
 

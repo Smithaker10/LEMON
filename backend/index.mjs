@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
   DynamoDBDocumentClient,
@@ -10,6 +11,7 @@ import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 
 const REGION = process.env.AWS_REGION || 'ap-south-1';
 const MEDIA_BUCKET = process.env.MEDIA_BUCKET || 'lemon-app-mx3g9hk5';
+const PAYMENTS_TABLE = process.env.PAYMENTS_TABLE || 'lemon_payments';
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }), {
   marshallOptions: { removeUndefinedValues: true }
@@ -85,6 +87,20 @@ async function scanAll(tableName) {
   return items;
 }
 
+function isAuthorizedAdminOrWebhook(event, body) {
+  const headers = event.headers || {};
+  const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || '';
+  const providedSecret = headers['x-payment-secret'] || headers['X-Payment-Secret'] || body.webhookSecret || '';
+  if (webhookSecret && providedSecret && providedSecret === webhookSecret) {
+    return true;
+  }
+  const cleanPhone = String(body.adminPhone || body.phone || '').replace(/\D/g, '');
+  const cleanPass = String(body.adminPassword || body.password || '').trim();
+  const expectedPhone = process.env.ADMIN_PHONE || '';
+  const expectedPass = process.env.ADMIN_PASSWORD || '';
+  return Boolean(expectedPhone && expectedPass && cleanPhone === expectedPhone && cleanPass === expectedPass);
+}
+
 export const handler = async (event) => {
   const method = event.requestContext?.http?.method || event.httpMethod || 'GET';
   const rawPath = event.rawPath || event.path || '/';
@@ -136,7 +152,7 @@ export const handler = async (event) => {
       });
     }
 
-    if (method === 'POST' && rawPath === '/admin/login') {
+    if (method === 'POST' && (rawPath === '/admin/login' || rawPath === '/admin-login')) {
       const cleanPhone = String(body.phone || '').replace(/\D/g, '');
       const cleanPass = String(body.password || '').trim();
       const expectedPhone = process.env.ADMIN_PHONE || '';
@@ -252,10 +268,356 @@ export const handler = async (event) => {
       return respond(200, { ok: true, id: body.id });
     }
 
+    // Payment Verification Flow: Initiate a pending payment session (idempotent per jobId)
+    if (method === 'POST' && rawPath === '/payments/initiate') {
+      const jobId = String(body.jobId || '').trim();
+      const amount = Number(body.amount || 0);
+      if (!jobId || !Number.isFinite(amount) || amount <= 0) {
+        return respond(400, { ok: false, error: 'Missing valid jobId or amount' });
+      }
+
+      const existingRes = await ddb.send(new GetCommand({
+        TableName: PAYMENTS_TABLE,
+        Key: { id: jobId }
+      }));
+      const existing = unwrapItem(existingRes.Item);
+      if (existing) {
+        if (existing.consumed) {
+          return respond(409, {
+            ok: false,
+            code: 'PAYMENT_ALREADY_USED',
+            error: 'Payment for this Job ID has already been consumed.'
+          });
+        }
+        return respond(200, {
+          ok: true,
+          alreadyExists: true,
+          status: existing.status || 'pending',
+          paymentRef: existing.paymentRef,
+          jobId: existing.jobId || jobId,
+          amount: existing.amount
+        });
+      }
+
+      const paymentRecord = {
+        id: jobId,
+        jobId,
+        posterId: String(body.posterId || ''),
+        posterPhone: String(body.posterPhone || ''),
+        amount,
+        status: 'pending',
+        paymentRef: `PAY-${jobId}-${Date.now().toString(36).toUpperCase()}`,
+        consumed: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      try {
+        await ddb.send(new PutCommand({
+          TableName: PAYMENTS_TABLE,
+          Item: paymentRecord,
+          ConditionExpression: 'attribute_not_exists(id)'
+        }));
+      } catch (err) {
+        if (err.name === 'ConditionalCheckFailedException') {
+          const retryRes = await ddb.send(new GetCommand({ TableName: PAYMENTS_TABLE, Key: { id: jobId } }));
+          const retryItem = unwrapItem(retryRes.Item);
+          return respond(200, {
+            ok: true,
+            alreadyExists: true,
+            status: retryItem?.status || 'pending',
+            paymentRef: retryItem?.paymentRef,
+            jobId
+          });
+        }
+        throw err;
+      }
+
+      return respond(200, {
+        ok: true,
+        status: 'pending',
+        paymentRef: paymentRecord.paymentRef,
+        jobId,
+        amount
+      });
+    }
+
+    // Payment Status Check: Called by Refresh button after app exit & reopen
+    if ((method === 'GET' || method === 'POST') && (rawPath === '/payments/status' || rawPath === '/payment-status')) {
+      const jobId = String(queryParams.jobId || body.jobId || '').trim();
+      if (!jobId) {
+        return respond(400, { ok: false, error: 'Missing jobId' });
+      }
+
+      const existingRes = await ddb.send(new GetCommand({
+        TableName: PAYMENTS_TABLE,
+        Key: { id: jobId }
+      }));
+      const payment = unwrapItem(existingRes.Item);
+
+      if (!payment) {
+        return respond(200, {
+          ok: true,
+          found: false,
+          status: 'pending',
+          jobId
+        });
+      }
+
+      if (payment.consumed) {
+        return respond(200, {
+          ok: true,
+          found: true,
+          status: 'failed',
+          code: 'PAYMENT_ALREADY_USED',
+          error: 'This payment has already been used for a job submission.',
+          jobId
+        });
+      }
+
+      if (payment.status === 'verified') {
+        return respond(200, {
+          ok: true,
+          found: true,
+          status: 'verified',
+          jobId,
+          amount: payment.amount,
+          paymentRef: payment.paymentRef,
+          verificationToken: payment.verificationToken,
+          verifiedAt: payment.verifiedAt
+        });
+      }
+
+      if (payment.status === 'failed') {
+        return respond(200, {
+          ok: true,
+          found: true,
+          status: 'failed',
+          jobId,
+          reason: payment.reason || 'Payment failed'
+        });
+      }
+
+      return respond(200, {
+        ok: true,
+        found: true,
+        status: 'pending',
+        jobId,
+        amount: payment.amount,
+        paymentRef: payment.paymentRef
+      });
+    }
+
+    // Payment Gateway Webhook / Admin Payment Verification Endpoint (idempotent)
+    if (method === 'POST' && rawPath === '/payments/verify') {
+      if (!isAuthorizedAdminOrWebhook(event, body)) {
+        return respond(403, { ok: false, error: 'Unauthorized payment verification request' });
+      }
+
+      const jobId = String(body.jobId || '').trim();
+      const targetStatus = body.status === 'failed' ? 'failed' : 'verified';
+      const amount = Number(body.amount || 0);
+      if (!jobId) {
+        return respond(400, { ok: false, error: 'Missing jobId' });
+      }
+
+      const existingRes = await ddb.send(new GetCommand({
+        TableName: PAYMENTS_TABLE,
+        Key: { id: jobId }
+      }));
+      const existing = unwrapItem(existingRes.Item);
+
+      if (existing?.consumed) {
+        return respond(409, {
+          ok: false,
+          code: 'PAYMENT_ALREADY_USED',
+          error: 'Payment already consumed by a posted job'
+        });
+      }
+
+      if (existing?.status === 'verified' && targetStatus === 'verified') {
+        return respond(200, {
+          ok: true,
+          idempotent: true,
+          status: 'verified',
+          jobId,
+          paymentRef: existing.paymentRef,
+          verificationToken: existing.verificationToken,
+          verifiedAt: existing.verifiedAt
+        });
+      }
+
+      const verificationToken =
+        targetStatus === 'verified'
+          ? (existing?.verificationToken || `pv_${crypto.randomBytes(16).toString('hex')}`)
+          : undefined;
+      const nowIso = new Date().toISOString();
+
+      const updatedRecord = {
+        ...(existing || {
+          id: jobId,
+          jobId,
+          posterId: String(body.posterId || ''),
+          posterPhone: String(body.posterPhone || ''),
+          paymentRef: `PAY-${jobId}-${Date.now().toString(36).toUpperCase()}`,
+          consumed: false,
+          createdAt: nowIso
+        }),
+        amount: amount > 0 ? amount : (existing?.amount || 20),
+        status: targetStatus,
+        transactionId: body.transactionId || existing?.transactionId,
+        reason: targetStatus === 'failed' ? (body.reason || 'Payment failed') : undefined,
+        verificationToken,
+        verifiedAt: targetStatus === 'verified' ? nowIso : undefined,
+        updatedAt: nowIso
+      };
+
+      await ddb.send(new PutCommand({
+        TableName: PAYMENTS_TABLE,
+        Item: updatedRecord
+      }));
+
+      return respond(200, {
+        ok: true,
+        status: targetStatus,
+        jobId,
+        amount: updatedRecord.amount,
+        paymentRef: updatedRecord.paymentRef,
+        verificationToken: updatedRecord.verificationToken,
+        verifiedAt: updatedRecord.verifiedAt
+      });
+    }
+
     if (method === 'POST' && rawPath === '/jobs') {
       if (!body.id) return respond(400, { error: 'Missing job id' });
-      await ddb.send(new PutCommand({ TableName: 'lemon_jobs', Item: wrapItem(body) }));
-      return respond(200, { ok: true, id: body.id });
+      const jobId = String(body.id).trim();
+
+      const existingJobRes = await ddb.send(new GetCommand({
+        TableName: 'lemon_jobs',
+        Key: { id: jobId }
+      }));
+      const existingJob = unwrapItem(existingJobRes.Item);
+
+      if (!existingJob) {
+        // New job creation MUST be backed by a verified, unconsumed payment in lemon_payments
+        const paymentRes = await ddb.send(new GetCommand({
+          TableName: PAYMENTS_TABLE,
+          Key: { id: jobId }
+        }));
+        const payment = unwrapItem(paymentRes.Item);
+
+        if (!payment) {
+          return respond(403, {
+            ok: false,
+            code: 'PAYMENT_REQUIRED',
+            error: 'Payment verification record not found. Complete payment and refresh status first.'
+          });
+        }
+        if (payment.consumed) {
+          return respond(409, {
+            ok: false,
+            code: 'DUPLICATE_JOB_SUBMISSION',
+            error: 'This payment has already been used to post a job.'
+          });
+        }
+        if (payment.status !== 'verified') {
+          return respond(403, {
+            ok: false,
+            code: 'PAYMENT_NOT_VERIFIED',
+            error: payment.status === 'failed'
+              ? 'Payment failed. Job submission rejected.'
+              : 'Payment is still pending verification. Job submission rejected.'
+          });
+        }
+
+        const expectedFee = Math.max(1, Number(body.workersRequired || 1)) * 20;
+        if (Number(payment.amount) !== expectedFee) {
+          return respond(403, {
+            ok: false,
+            code: 'PAYMENT_AMOUNT_MISMATCH',
+            error: `Verified payment ₹${payment.amount} does not match required fee ₹${expectedFee}.`
+          });
+        }
+
+        if (!body.paymentVerificationToken || body.paymentVerificationToken !== payment.verificationToken) {
+          return respond(403, {
+            ok: false,
+            code: 'INVALID_VERIFICATION_TOKEN',
+            error: 'Missing or invalid payment verification token.'
+          });
+        }
+
+        // Atomically consume the payment record so concurrent requests cannot create duplicate jobs
+        try {
+          await ddb.send(new UpdateCommand({
+            TableName: PAYMENTS_TABLE,
+            Key: { id: jobId },
+            UpdateExpression: 'SET consumed = :true, consumedJobId = :jid, consumedAt = :now',
+            ConditionExpression: '#st = :verified AND (attribute_not_exists(consumed) OR consumed = :false)',
+            ExpressionAttributeNames: { '#st': 'status' },
+            ExpressionAttributeValues: {
+              ':true': true,
+              ':false': false,
+              ':verified': 'verified',
+              ':jid': jobId,
+              ':now': new Date().toISOString()
+            }
+          }));
+        } catch (err) {
+          if (err.name === 'ConditionalCheckFailedException') {
+            return respond(409, {
+              ok: false,
+              code: 'DUPLICATE_JOB_SUBMISSION',
+              error: 'Payment already consumed or no longer verified.'
+            });
+          }
+          throw err;
+        }
+
+        const authorizedJob = {
+          ...body,
+          id: jobId,
+          paymentStatus: 'paid',
+          adminApproved: true,
+          platformPostingFee: expectedFee
+        };
+
+        try {
+          await ddb.send(new PutCommand({
+            TableName: 'lemon_jobs',
+            Item: wrapItem(authorizedJob),
+            ConditionExpression: 'attribute_not_exists(id)'
+          }));
+        } catch (err) {
+          if (err.name === 'ConditionalCheckFailedException') {
+            return respond(409, {
+              ok: false,
+              code: 'JOB_ALREADY_EXISTS',
+              error: 'Job with this ID already exists.'
+            });
+          }
+          throw err;
+        }
+
+        return respond(200, { ok: true, id: jobId, job: authorizedJob });
+      }
+
+      // Existing job updates: reject duplicate creation attempts, and prevent non-admin payment escalation
+      if (body.paymentVerificationToken || body.isNewSubmission) {
+        return respond(409, {
+          ok: false,
+          code: 'DUPLICATE_JOB_SUBMISSION',
+          error: 'This job has already been posted.'
+        });
+      }
+      const safeUpdate = {
+        ...body,
+        id: jobId,
+        paymentStatus: isAuthorizedAdminOrWebhook(event, body) ? body.paymentStatus : existingJob.paymentStatus,
+        adminApproved: isAuthorizedAdminOrWebhook(event, body) ? body.adminApproved : existingJob.adminApproved
+      };
+      await ddb.send(new PutCommand({ TableName: 'lemon_jobs', Item: wrapItem(safeUpdate) }));
+      return respond(200, { ok: true, id: jobId });
     }
 
     if (method === 'POST' && rawPath === '/referrals') {

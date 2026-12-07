@@ -22,10 +22,12 @@ export const AdminDashboardScreen: React.FC = () => {
     disputes, 
     dataDeletionRequests,
     referralAccounts = [],
+    jobPaymentRequests = [],
     cloudMedia = [],
     syncFromCloud,
     approveJobPayment, 
-    completeJob,
+    verifyJobPaymentRequestByAdmin,
+    completeJob, 
     cancelJobByAdmin, 
     verifyPoster,
     approveWorker,
@@ -117,7 +119,16 @@ export const AdminDashboardScreen: React.FC = () => {
   const [cancelReason, setCancelReason] = useState('ચુકવણી ના મળવા અથવા અમાન્ય સ્ક્રીનશોટને લીધે એડમિન દ્વારા કામ રદ કરવામાં આવ્યું છે.');
 
   // Summary Metrics
+  const pendingPaymentRequests = jobPaymentRequests.filter((r) => !r.consumed && r.status === 'pending');
+  const sortedPaymentRequests = [...jobPaymentRequests]
+    .filter((r) => !r.consumed)
+    .sort((a, b) => {
+      if (a.status === 'pending' && b.status !== 'pending') return -1;
+      if (a.status !== 'pending' && b.status === 'pending') return 1;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
   const totalPendingPayments = jobs.filter(j => j.paymentStatus === 'pending_verification' || (j.paymentStatus === 'pending' && !j.adminApproved)).length;
+  const totalPendingBadgeCount = totalPendingPayments + pendingPaymentRequests.length;
   const totalApprovedPayments = jobs.filter(j => j.paymentStatus === 'paid' && j.adminApproved !== false).length;
   const totalPendingWorkers = workers.filter(w => w.approvalStatus === 'pending_approval').length;
   const totalRevenue = jobs
@@ -353,9 +364,9 @@ export const AdminDashboardScreen: React.FC = () => {
           >
             <Briefcase className="w-4 h-4" />
             <span>ચુકવણી & જોબ્સ ({jobs.length})</span>
-            {totalPendingPayments > 0 && (
+            {totalPendingBadgeCount > 0 && (
               <span className="w-5 h-5 rounded-full bg-amber-400 text-primary text-[10px] font-black flex items-center justify-center">
-                {totalPendingPayments}
+                {totalPendingBadgeCount}
               </span>
             )}
           </button>
@@ -443,6 +454,100 @@ export const AdminDashboardScreen: React.FC = () => {
         {/* Tab 1: Payments & Jobs Approval */}
         {activeTab === 'payments' && (
           <div className="space-y-4">
+            {/* Contractor Pre-Submit Payment Verification Queue (Admin Verification) */}
+            {sortedPaymentRequests.length > 0 && (
+              <div className="bg-white p-4 rounded-3xl border border-amber-200 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-primary flex items-center gap-2">
+                      <IndianRupee className="w-4 h-4 text-amber-600" />
+                      <span>Contractor Payment Verification Queue ({sortedPaymentRequests.length})</span>
+                    </h3>
+                    <p className="text-[11px] font-semibold text-gray-500">
+                      Verify contractor job fee payments here so the contractor can exit, reopen the app, and click Refresh to unlock Post Job.
+                    </p>
+                  </div>
+                  {pendingPaymentRequests.length > 0 && (
+                    <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black shrink-0">
+                      {pendingPaymentRequests.length} Pending
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  {sortedPaymentRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        req.status === 'pending'
+                          ? 'bg-amber-50/70 border-amber-200'
+                          : req.status === 'verified'
+                          ? 'bg-emerald-50/60 border-emerald-200'
+                          : 'bg-red-50/60 border-red-200'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-black text-primary">
+                            {req.jobTitle || `Job #${req.jobId}`}
+                          </span>
+                          <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded-lg border border-gray-200 text-gray-700">
+                            ID: {req.jobId}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-xs font-black text-primary">
+                            ₹{req.amount}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              req.status === 'pending'
+                                ? 'bg-amber-200 text-amber-900'
+                                : req.status === 'verified'
+                                ? 'bg-emerald-200 text-emerald-900'
+                                : 'bg-red-200 text-red-900'
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 flex-wrap text-xs font-semibold text-gray-600">
+                          {req.posterName && <span>Contractor: {req.posterName}</span>}
+                          {req.posterPhone && <span className="font-mono">{req.posterPhone}</span>}
+                          <span className="font-mono text-[11px] text-gray-500">Ref: {req.paymentRef}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {req.status !== 'verified' && (
+                          <button
+                            onClick={() => verifyJobPaymentRequestByAdmin(req.id, 'verified')}
+                            className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-700 transition-colors flex items-center gap-1.5 shadow-2xs"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Verify Payment</span>
+                          </button>
+                        )}
+                        {req.status !== 'failed' && (
+                          <button
+                            onClick={() =>
+                              verifyJobPaymentRequestByAdmin(
+                                req.id,
+                                'failed',
+                                'Payment rejected by Admin Panel verification'
+                              )
+                            }
+                            className="px-3 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-black hover:bg-red-100 transition-colors flex items-center gap-1.5"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Reject</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Search and Filters */}
             <div className="bg-white p-3.5 rounded-3xl border border-gray-200 shadow-2xs flex flex-col sm:flex-row items-center gap-3">
               <div className="relative flex-1 w-full">

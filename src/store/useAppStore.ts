@@ -76,7 +76,7 @@ const resilientStorage: StateStorage = {
 import { 
   Language, WorkerProfile, Job, NotificationItem, NavigationTab, 
   UserRole, PosterType, PosterProfile, PosterTab, JobAssignment, ChatMessage, DisputeRecord,
-  ReferralAccount, ReferralEnrollment, DataDeletionRequest
+  ReferralAccount, ReferralEnrollment, DataDeletionRequest, PendingJobDraft, JobPaymentRequest
 } from '../types';
 import { INITIAL_JOBS, INITIAL_NOTIFICATIONS } from '../data/sampleJobs';
 import { SAMPLE_WORKERS } from '../data/sampleWorkers';
@@ -84,6 +84,10 @@ import { SAMPLE_POSTERS } from '../data/samplePosters';
 import i18n from '../i18n';
 import {
   saveRecordToCloud,
+  submitVerifiedJobToCloud,
+  initiateJobPaymentSession,
+  checkJobPaymentStatus,
+  verifyJobPaymentInCloud,
   syncAllFromCloud,
   syncJobsAndPostersFromCloud,
   fetchCollectionFromCloud,
@@ -91,6 +95,10 @@ import {
   normalizeCloudPhone
 } from '../services/cloudSync';
 import { doesJobMatchWorker, hasJobTimeConflict, getWorkerBusySummary, generateFiveDigitJobId } from '../utils/jobMatching';
+import { formatDateToIso } from '../utils/dateUtils';
+
+// Unique per-process / per-cold-boot ID (never persisted in localStorage)
+export const APP_BOOT_ID = `boot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 function stripHeavyBlobs<T extends Record<string, any>>(item: T): T {
   const copy: any = { ...item };
@@ -261,7 +269,19 @@ interface AppState {
   closeJobDetails: () => void;
 
   // Job Poster Job Management Actions
-  createJob: (job: Partial<Job>) => string;
+  pendingJobDraft: PendingJobDraft | null;
+  setPendingJobDraft: (draft: PendingJobDraft | null | ((prev: PendingJobDraft | null) => PendingJobDraft | null)) => void;
+  clearPendingJobDraft: () => void;
+  markPaymentCompletedWaitingExit: () => Promise<void>;
+  syncPendingDraftBootLifecycle: () => void;
+  markAppBackgrounded: () => void;
+  markAppResumed: () => void;
+  refreshPendingJobPaymentStatus: () => Promise<{
+    unlocked: boolean;
+    reason: 'VERIFIED' | 'EXIT_REQUIRED' | 'PENDING' | 'FAILED' | 'NETWORK_ERROR' | 'NO_DRAFT';
+    message: string;
+  }>;
+  createJob: (job: Partial<Job>) => Promise<{ ok: boolean; jobId?: string; error?: string }>;
   updateJob: (jobId: string, updates: Partial<Job>) => void;
   duplicateJob: (jobId: string) => void;
   cancelJob: (jobId: string) => void;
@@ -281,6 +301,8 @@ interface AppState {
   // Admin & Management
   posters: PosterProfile[];
   disputes: DisputeRecord[];
+  jobPaymentRequests: JobPaymentRequest[];
+  verifyJobPaymentRequestByAdmin: (paymentReqId: string, status: 'verified' | 'failed', reason?: string) => Promise<boolean>;
   approveJobPayment: (jobId: string) => void;
   cancelJobByAdmin: (jobId: string, reason?: string) => void;
   verifyPoster: (posterId: string) => void;
@@ -456,6 +478,8 @@ export const useAppStore = create<AppState>()(
       workers: SAMPLE_WORKERS,
       posters: SAMPLE_POSTERS,
       disputes: INITIAL_DISPUTES,
+      jobPaymentRequests: [],
+      pendingJobDraft: null,
       cloudMedia: [],
       addCloudMediaItem: (item) =>
         set((state) => ({
@@ -992,28 +1016,318 @@ export const useAppStore = create<AppState>()(
         set({ selectedJobForDetails: null });
       },
 
-      // Job Poster creates job (Step 1-4)
-      createJob: (newJobData) => {
+      setPendingJobDraft: (updater) => {
+        set((state) => ({
+          pendingJobDraft: typeof updater === 'function' ? updater(state.pendingJobDraft) : updater
+        }));
+      },
+
+      clearPendingJobDraft: () => {
+        set({ pendingJobDraft: null });
+      },
+
+      markPaymentCompletedWaitingExit: async () => {
+        const draft = get().pendingJobDraft;
+        if (!draft) return;
+
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const totalWorkers = Math.max(1, draft.workerSlots.reduce((sum, s) => sum + s.count, 0));
+        const fee = totalWorkers * 20;
+
+        set((state) => {
+          if (!state.pendingJobDraft) return state;
+          // If already verified after exit/reopen, don't reset back unless restarted
+          if (state.pendingJobDraft.paymentStage === 'verified' && state.pendingJobDraft.paymentVerificationToken) {
+            return state;
+          }
+          return {
+            pendingJobDraft: {
+              ...state.pendingJobDraft,
+              paymentStage: 'awaiting_exit',
+              paymentStatus: 'pending',
+              paymentVerificationToken: undefined,
+              paymentInitiatedAt: state.pendingJobDraft.paymentInitiatedAt || nowIso,
+              exitGateArmedBootId: APP_BOOT_ID,
+              exitGateArmedAt: nowMs,
+              backgroundedAt: undefined,
+              hasExitedAndReopened: false,
+              reopenedBootId: undefined,
+              statusMessage: 'Payment completed? Please exit the app and reopen it. Then click Refresh to verify your payment and unlock Post Job.'
+            }
+          };
+        });
+
+        // Register idempotent pending payment session with backend
+        const poster = get().posterProfile;
+        const phone = get().phone;
+        const initRes = await initiateJobPaymentSession({
+          jobId: draft.draftJobId,
+          jobTitle: draft.title || 'New Job',
+          posterId: poster.id,
+          posterName: poster.companyName || poster.name || 'Contractor',
+          posterPhone: poster.phone || phone,
+          amount: fee
+        });
+
+        if (initRes.ok && initRes.paymentRef) {
+          set((state) => {
+            if (!state.pendingJobDraft || state.pendingJobDraft.draftJobId !== draft.draftJobId) {
+              return state;
+            }
+            return {
+              pendingJobDraft: {
+                ...state.pendingJobDraft,
+                paymentRef: initRes.paymentRef
+              }
+            };
+          });
+        }
+      },
+
+      syncPendingDraftBootLifecycle: () => {
+        set((state) => {
+          const draft = state.pendingJobDraft;
+          if (!draft) return state;
+          // If user exited and reopened the app (cold boot -> new APP_BOOT_ID), mark ready_to_refresh
+          // Notice Post Job stays LOCKED until Refresh verifies with backend!
+          if (
+            draft.paymentStage === 'awaiting_exit' &&
+            draft.exitGateArmedBootId &&
+            draft.exitGateArmedBootId !== APP_BOOT_ID
+          ) {
+            return {
+              pendingJobDraft: {
+                ...draft,
+                paymentStage: 'ready_to_refresh',
+                hasExitedAndReopened: true,
+                reopenedBootId: APP_BOOT_ID
+              }
+            };
+          }
+          return state;
+        });
+      },
+
+      markAppBackgrounded: () => {
+        set((state) => {
+          const draft = state.pendingJobDraft;
+          if (!draft || draft.paymentStage !== 'awaiting_exit') return state;
+          return {
+            pendingJobDraft: {
+              ...draft,
+              backgroundedAt: Date.now()
+            }
+          };
+        });
+      },
+
+      markAppResumed: () => {
+        set((state) => {
+          const draft = state.pendingJobDraft;
+          if (!draft) return state;
+          if (draft.paymentStage === 'awaiting_exit') {
+            const coldReopened = Boolean(draft.exitGateArmedBootId && draft.exitGateArmedBootId !== APP_BOOT_ID);
+            const backgroundElapsed =
+              typeof draft.backgroundedAt === 'number' &&
+              typeof draft.exitGateArmedAt === 'number' &&
+              draft.backgroundedAt >= draft.exitGateArmedAt &&
+              Date.now() - draft.backgroundedAt >= 1200;
+
+            if (coldReopened || backgroundElapsed) {
+              return {
+                pendingJobDraft: {
+                  ...draft,
+                  paymentStage: 'ready_to_refresh',
+                  hasExitedAndReopened: true,
+                  reopenedBootId: APP_BOOT_ID,
+                  backgroundedAt: undefined
+                }
+              };
+            }
+          }
+          return state;
+        });
+      },
+
+      refreshPendingJobPaymentStatus: async () => {
+        const draft = get().pendingJobDraft;
+        if (!draft) {
+          return {
+            unlocked: false,
+            reason: 'NO_DRAFT',
+            message: 'No active job draft found.'
+          };
+        }
+
+        // Check cold boot difference right before enforcing exit gate
+        const coldReopened = Boolean(draft.exitGateArmedBootId && draft.exitGateArmedBootId !== APP_BOOT_ID);
+        const exited = draft.hasExitedAndReopened || coldReopened;
+
+        if (draft.paymentStage === 'awaiting_payment' || !exited || (draft.paymentStage === 'awaiting_exit' && !coldReopened)) {
+          const gateMsg = 'Payment completed? Please exit the app and reopen it. Then click Refresh to verify your payment and unlock Post Job.';
+          set((state) =>
+            state.pendingJobDraft
+              ? {
+                  pendingJobDraft: {
+                    ...state.pendingJobDraft,
+                    paymentStatus: 'pending',
+                    paymentVerificationToken: undefined,
+                    statusMessage: gateMsg
+                  }
+                }
+              : state
+          );
+          return {
+            unlocked: false,
+            reason: 'EXIT_REQUIRED',
+            message: gateMsg
+          };
+        }
+
+        if (coldReopened && !draft.hasExitedAndReopened) {
+          set((state) =>
+            state.pendingJobDraft
+              ? {
+                  pendingJobDraft: {
+                    ...state.pendingJobDraft,
+                    paymentStage: 'ready_to_refresh',
+                    hasExitedAndReopened: true,
+                    reopenedBootId: APP_BOOT_ID
+                  }
+                }
+              : state
+          );
+        }
+
+        const res = await checkJobPaymentStatus(draft.draftJobId);
+        const checkedAt = new Date().toISOString();
+
+        if (!res.ok || res.networkError) {
+          const errMsg = res.error || 'Unable to verify payment due to a network error. Please try again.';
+          set((state) =>
+            state.pendingJobDraft && state.pendingJobDraft.draftJobId === draft.draftJobId
+              ? {
+                  pendingJobDraft: {
+                    ...state.pendingJobDraft,
+                    paymentStage: 'ready_to_refresh',
+                    paymentStatus: 'pending',
+                    paymentVerificationToken: undefined,
+                    lastCheckedAt: checkedAt,
+                    statusMessage: errMsg
+                  }
+                }
+              : state
+          );
+          return {
+            unlocked: false,
+            reason: 'NETWORK_ERROR',
+            message: errMsg
+          };
+        }
+
+        if (res.status === 'verified' && res.verificationToken) {
+          const okMsg = '✓ Payment verified! You can now click Post Job to publish.';
+          set((state) =>
+            state.pendingJobDraft && state.pendingJobDraft.draftJobId === draft.draftJobId
+              ? {
+                  pendingJobDraft: {
+                    ...state.pendingJobDraft,
+                    paymentStage: 'verified',
+                    paymentStatus: 'verified',
+                    paymentVerificationToken: res.verificationToken,
+                    paymentRef: res.paymentRef || state.pendingJobDraft.paymentRef,
+                    lastCheckedAt: checkedAt,
+                    statusMessage: okMsg
+                  }
+                }
+              : state
+          );
+          return {
+            unlocked: true,
+            reason: 'VERIFIED',
+            message: okMsg
+          };
+        }
+
+        if (res.status === 'failed') {
+          const failMsg = 'Payment not successful. Please complete the payment again.';
+          set((state) =>
+            state.pendingJobDraft && state.pendingJobDraft.draftJobId === draft.draftJobId
+              ? {
+                  pendingJobDraft: {
+                    ...state.pendingJobDraft,
+                    paymentStage: 'ready_to_refresh',
+                    paymentStatus: 'failed',
+                    paymentVerificationToken: undefined,
+                    lastCheckedAt: checkedAt,
+                    statusMessage: failMsg
+                  }
+                }
+              : state
+          );
+          return {
+            unlocked: false,
+            reason: 'FAILED',
+            message: failMsg
+          };
+        }
+
+        const pendingMsg = 'Payment is still being verified. Please try again later.';
+        set((state) =>
+          state.pendingJobDraft && state.pendingJobDraft.draftJobId === draft.draftJobId
+            ? {
+                pendingJobDraft: {
+                  ...state.pendingJobDraft,
+                  paymentStage: 'ready_to_refresh',
+                  paymentStatus: 'pending',
+                  paymentVerificationToken: undefined,
+                  lastCheckedAt: checkedAt,
+                  statusMessage: pendingMsg
+                }
+              }
+            : state
+        );
+        return {
+          unlocked: false,
+          reason: 'PENDING',
+          message: pendingMsg
+        };
+      },
+
+      // Job Poster creates job directly without screenshot or pre-submit lock; Admin can review in Admin Panel
+      createJob: async (newJobData) => {
+        const state = get();
+        const draft = state.pendingJobDraft;
         const providedId = typeof newJobData.id === 'string' && /^\d{5}$/.test(newJobData.id.trim())
           ? newJobData.id.trim()
           : '';
-        const id = providedId || generateFiveDigitJobId(get().jobs);
+        const id = providedId || draft?.draftJobId || generateFiveDigitJobId(state.jobs);
+
+        // Prevent duplicate local submission for same jobId
+        if (state.jobs.some((j) => j.id === id)) {
+          return {
+            ok: false,
+            error: 'This job has already been posted.'
+          };
+        }
+
         const wage = newJobData.dailyWage || 1000;
         const count = newJobData.workersRequired || 1;
         const netWorkerPayout = wage * count;
         const platformFee = Math.round(netWorkerPayout * 0.10); // 10% platform fee
         const totalJobCost = netWorkerPayout + platformFee;
-        const platformPostingFee = newJobData.platformPostingFee ?? count * 20; // 20rs per person advance
+        const platformPostingFee = count * 20; // 20rs per person advance
         const attendanceCode = Math.floor(100000 + Math.random() * 900000).toString();
 
         const newJob: Job = {
           id,
           groupChatId: newJobData.groupChatId || `chat-${id}`,
           title: newJobData.title || 'નવું કન્સ્ટ્રક્શન કામ',
-          company: get().posterProfile.companyName || 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર',
-          posterId: get().posterProfile.id,
-          posterPhone: get().posterProfile.phone || get().phone,
-          posterType: get().posterProfile.posterType,
+          company: state.posterProfile.companyName || 'શિવાલય ઇન્ફ્રાસ્ટ્રક્ચર',
+          posterId: state.posterProfile.id,
+          posterPhone: state.posterProfile.phone || state.phone,
+          posterType: state.posterProfile.posterType,
           category: newJobData.category || 'construction',
           location: newJobData.location || 'એસ.જી. હાઇવે, અમદાવાદ',
           distanceKm: 2.5,
@@ -1029,7 +1343,6 @@ export const useAppStore = create<AppState>()(
           status: 'upcoming',
           paymentStatus: newJobData.paymentStatus || 'pending_verification',
           adminApproved: newJobData.adminApproved ?? false,
-          paymentScreenshotUrl: newJobData.paymentScreenshotUrl,
           platformPostingFee,
           totalJobCost,
           platformFee,
@@ -1045,21 +1358,23 @@ export const useAppStore = create<AppState>()(
           attendanceQrCode: newJobData.attendanceQrCode || attendanceCode,
           assignedWorkers: newJobData.assignedWorkers || [],
           timeline: [
-            { timestamp: 'હમણાં જ', event: 'જોબ સફળતાપૂર્વક પોસ્ટ કરવામાં આવી' }
+            { timestamp: 'હમણાં જ', event: 'નવી જોબ સફળતાપૂર્વક પોસ્ટ કરવામાં આવી (Admin ચકાસણી બાકી)' }
           ]
         };
 
-        saveRecordToCloud('jobs', newJob);
-        set((state) => ({
-          jobs: [newJob, ...state.jobs],
+        await saveRecordToCloud('jobs', newJob);
+
+        set((s) => ({
+          jobs: [newJob, ...s.jobs],
+          pendingJobDraft: null,
           posterProfile: {
-            ...state.posterProfile,
-            totalJobsPosted: state.posterProfile.totalJobsPosted + 1,
-            activeJobsCount: state.posterProfile.activeJobsCount + 1
+            ...s.posterProfile,
+            totalJobsPosted: s.posterProfile.totalJobsPosted + 1,
+            activeJobsCount: s.posterProfile.activeJobsCount + 1
           }
         }));
 
-        return id;
+        return { ok: true, jobId: id };
       },
 
       updateJob: (jobId, updates) => {
@@ -1071,27 +1386,41 @@ export const useAppStore = create<AppState>()(
       duplicateJob: (jobId) => {
         const target = get().jobs.find((j) => j.id === jobId);
         if (!target) return;
-        const clone: Job = {
-          ...target,
-          id: generateFiveDigitJobId(get().jobs),
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowIso = formatDateToIso(tomorrow);
+        const targetDate = target.targetDate && target.targetDate > formatDateToIso(new Date())
+          ? target.targetDate
+          : tomorrowIso;
+        const [startTime = '09:00 AM', endTime = '05:00 PM'] = (target.time || '').split(' - ');
+        const freshDraftId = generateFiveDigitJobId(get().jobs);
+        const duplicatedDraft: PendingJobDraft = {
+          draftJobId: freshDraftId,
+          step: 1,
           title: `${target.title} (નકલ)`,
-          status: 'upcoming',
-          paymentStatus: 'pending',
-          adminApproved: false,
-          paymentScreenshotUrl: '',
-          cancellationReason: undefined,
-          deleted: false,
-          workersAssignedCount: 0,
-          attendanceQrCode: Math.floor(100000 + Math.random() * 900000).toString(),
-          assignedWorkers: [],
-          timeline: [
-            { timestamp: 'હમણાં જ', event: 'જોબ ડુપ્લિકેટ કરવામાં આવી' }
-          ]
+          location: target.location || '',
+          mapCoords: { lat: target.mapCoords.lat, lng: target.mapCoords.lng },
+          unitTypes: target.requestedUnitTypes || ['any'],
+          transportProvided: target.transportProvided ?? true,
+          targetDate,
+          startTime,
+          endTime,
+          workerSlots: target.workerRoles?.length
+            ? target.workerRoles
+            : [{ role: 'Chantar Majdoor (ચણતર મજૂર)', count: target.workersRequired || 1, dailyWage: target.dailyWage || 600 }],
+          voiceUrl: target.voiceDescriptionUrl || '',
+          textDescription: target.description || '',
+          notifyPreviousWorkers: false,
+          selectedPrevWorkerIds: [],
+          fillMode: 'mixed',
+          paymentStage: 'awaiting_payment',
+          paymentStatus: 'idle',
+          hasExitedAndReopened: false
         };
-        saveRecordToCloud('jobs', clone);
-        set((state) => ({
-          jobs: [clone, ...state.jobs]
-        }));
+        set({
+          pendingJobDraft: duplicatedDraft,
+          posterTab: 'create_job'
+        });
       },
 
       cancelJob: (jobId) => {
@@ -1182,6 +1511,17 @@ export const useAppStore = create<AppState>()(
 
       toggleSpeechEnabled: () => {
         set((state) => ({ speechEnabled: !state.speechEnabled }));
+      },
+
+      verifyJobPaymentRequestByAdmin: async (paymentReqId: string, status: 'verified' | 'failed', reason?: string) => {
+        const target = get().jobPaymentRequests.find((r) => r.id === paymentReqId || r.jobId === paymentReqId);
+        if (!target) return false;
+        const updated = await verifyJobPaymentInCloud(target, status, reason);
+        if (!updated) return false;
+        set((state) => ({
+          jobPaymentRequests: state.jobPaymentRequests.map((r) => (r.id === updated.id ? updated : r))
+        }));
+        return true;
       },
 
       approveJobPayment: (jobId: string) => {
@@ -1530,6 +1870,7 @@ export const useAppStore = create<AppState>()(
             return {
               cloudMedia: nextCloudMedia,
               referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
+              jobPaymentRequests: mergeById(state.jobPaymentRequests, remote.paymentRequests || []),
               jobs: hydrated.jobs,
               posters: hydrated.posters,
               workers: hydrated.workers,
@@ -1571,6 +1912,7 @@ export const useAppStore = create<AppState>()(
             return {
               cloudMedia: nextCloudMedia,
               referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
+              jobPaymentRequests: mergeById(state.jobPaymentRequests, remote.paymentRequests || []),
               jobs: hydrated.jobs,
               workers: hydrated.workers,
               posters: hydrated.posters,
@@ -1593,6 +1935,7 @@ export const useAppStore = create<AppState>()(
           phone: '',
           profile: DEFAULT_PROFILE,
           posterProfile: DEFAULT_POSTER,
+          pendingJobDraft: null,
           pendingReferralCode: null,
           selectedJobForDetails: null,
           activeTab: 'home',
@@ -1611,6 +1954,7 @@ export const useAppStore = create<AppState>()(
           ...persistedState,
           referralAccounts: persistedState.referralAccounts || [],
           dataDeletionRequests: persistedState.dataDeletionRequests || [],
+          jobPaymentRequests: persistedState.jobPaymentRequests || [],
         };
       },
       partialize: (state) => ({
@@ -1635,6 +1979,8 @@ export const useAppStore = create<AppState>()(
         disputes: state.disputes,
         cloudMedia: (state.cloudMedia || []).slice(0, 25).filter((m) => (m.dataUrl || '').length <= 160000),
         referralAccounts: state.referralAccounts,
+        jobPaymentRequests: state.jobPaymentRequests.slice(0, 100),
+        pendingJobDraft: state.pendingJobDraft,
         pendingReferralCode: state.pendingReferralCode,
         dataDeletionRequests: state.dataDeletionRequests,
         dismissedRatingJobIds: state.dismissedRatingJobIds

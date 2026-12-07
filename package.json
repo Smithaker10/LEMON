@@ -19,6 +19,7 @@
     "@aws-sdk/credential-provider-cognito-identity": "^3.972.86",
     "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "@capacitor/android": "^8.5.3",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/cli": "^8.5.3",
     "@capacitor/core": "^8.5.3",
     "@types/leaflet": "^1.9.22",

@@ -101,6 +101,60 @@ export interface JobTimelineEvent {
 
 export type JobPaymentStatus = 'paid' | 'pending' | 'pending_verification' | 'rejected';
 
+export type PaymentVerificationStatus = 'idle' | 'pending' | 'verified' | 'failed';
+export type PaymentLifecycleStage = 'awaiting_payment' | 'awaiting_exit' | 'ready_to_refresh' | 'verified';
+
+export interface JobPaymentRequest {
+  id: string; // e.g. pay-12345
+  type: 'job_payment_request';
+  jobId: string;
+  jobTitle?: string;
+  posterId?: string;
+  posterName?: string;
+  posterPhone?: string;
+  amount: number;
+  status: 'pending' | 'verified' | 'failed';
+  paymentRef: string;
+  verificationToken?: string;
+  consumed?: boolean;
+  consumedAt?: string;
+  reason?: string;
+  createdAt: string;
+  verifiedAt?: string;
+  updatedAt: string;
+}
+
+export interface PendingJobDraft {
+  draftJobId: string;
+  step: number;
+  title: string;
+  location: string;
+  mapCoords: { lat: number; lng: number };
+  unitTypes: RequestedUnitType[];
+  transportProvided: boolean;
+  targetDate: string;
+  startTime: string;
+  endTime: string;
+  workerSlots: WorkerRoleSlot[];
+  voiceUrl: string;
+  textDescription: string;
+  notifyPreviousWorkers: boolean;
+  selectedPrevWorkerIds: string[];
+  fillMode: 'previous_only' | 'mixed';
+  paymentStage: PaymentLifecycleStage;
+  paymentStatus: PaymentVerificationStatus;
+  paymentRef?: string;
+  paymentVerificationToken?: string;
+  paymentInitiatedAt?: string;
+  exitGateArmedBootId?: string;
+  exitGateArmedAt?: number;
+  backgroundedAt?: number;
+  hasExitedAndReopened: boolean;
+  reopenedBootId?: string;
+  lastCheckedAt?: string;
+  statusMessage?: string;
+}
+
 export interface Job {
   id: string;
   title: string;
@@ -124,7 +178,8 @@ export interface Job {
   workersAssignedCount: number;
   status: JobStatus;
   paymentStatus: JobPaymentStatus;
-  paymentScreenshotUrl?: string; // Contractor uploaded screenshot of 20 rs/person advance
+  paymentScreenshotUrl?: string; // Legacy field for historical records
+  paymentVerificationToken?: string; // Backend-issued token proving verified payment
   platformPostingFee?: number; // 20 rs per worker
   adminApproved?: boolean; // Set by Admin upon payment verification
   cancellationReason?: string; // Populated if Admin cancels due to non-payment

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { useAppStore } from './store/useAppStore';
 import { Job } from './types';
 
@@ -62,7 +63,10 @@ export const App: React.FC = () => {
     hasSelectedPosterRole,
     hasSelectedRole,
     syncFromCloud,
-    syncPublicFromCloud
+    syncPublicFromCloud,
+    syncPendingDraftBootLifecycle,
+    markAppBackgrounded,
+    markAppResumed
   } = useAppStore();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -125,6 +129,46 @@ export const App: React.FC = () => {
       clearInterval(updateTimer);
     };
   }, [isGitHubPages, currentPortal, syncFromCloud, syncPublicFromCloud]);
+
+  // App lifecycle detection for mandatory exit-and-reopen payment verification (Web + Android APK)
+  React.useEffect(() => {
+    syncPendingDraftBootLifecycle();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        markAppBackgrounded();
+      } else if (document.visibilityState === 'visible') {
+        markAppResumed();
+      }
+    };
+    const handlePageHide = () => {
+      markAppBackgrounded();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+
+    let capListenerHandle: { remove: () => Promise<void> } | null = null;
+    try {
+      CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive) {
+          markAppBackgrounded();
+        } else {
+          markAppResumed();
+        }
+      })
+        .then((handle) => {
+          capListenerHandle = handle;
+        })
+        .catch(() => {});
+    } catch {}
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+      capListenerHandle?.remove().catch(() => {});
+    };
+  }, [syncPendingDraftBootLifecycle, markAppBackgrounded, markAppResumed]);
 
   // Android hardware back button & browser popstate navigation handler
   React.useEffect(() => {
