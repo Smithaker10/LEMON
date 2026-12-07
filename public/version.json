@@ -1,12 +1,12 @@
 {
-  "version": "1.8.0",
-  "buildNumber": 9,
-  "mandatory": false,
+  "version": "1.9.0",
+  "buildNumber": 10,
+  "mandatory": true,
   "title": "Digital Labour Naka Update Available",
   "titleGu": "ડિજિટલ લેબર નાકા નવું વર્ઝન ઉપલબ્ધ છે!",
-  "releaseNotes": "• Digital Labour Naka official logo & branding\n• Restart app after updating",
-  "releaseNotesGu": "• ડિજિટલ લેબર નાકા નવો લોગો અને બ્રાન્ડિંગ\n• અપડેટ કર્યા પછી એપ ફરીથી શરૂ કરો",
+  "releaseNotes": "• Direct job posting without payment screenshot upload\n• Restart app after updating",
+  "releaseNotesGu": "• સ્ક્રીનશોટ વગર સીધું જોબ પોસ્ટિંગ\n• અપડેટ કર્યા પછી એપ ફરીથી શરૂ કરો",
   "apkUrl": "https://smithaker10.github.io/LEMON/Digital-Labour-Naka.apk",
   "websiteUrl": "https://smithaker10.github.io/LEMON/",
-  "updatedAt": "2026-12-06"
+  "updatedAt": "2026-12-07"
 }

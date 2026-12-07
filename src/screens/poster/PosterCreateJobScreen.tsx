@@ -946,13 +946,13 @@ export const PosterCreateJobScreen: React.FC = () => {
                   <span>₹{platformPostingFee}</span>
                 </div>
 
-                {/* Direct Post Notice (No Screenshot Required) */}
+                {/* Direct Post Notice */}
                 <div className="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-950 flex items-start gap-2.5">
                   <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                   <div className="space-y-1 text-xs">
-                    <p className="font-extrabold text-sm">No Screenshot Required</p>
+                    <p className="font-extrabold text-sm">Direct Job Posting</p>
                     <p className="font-semibold leading-relaxed">
-                      કોઈ સ્ક્રીનશોટ અપલોડ કરવાની જરૂર નથી. નીચે Post Job બટન દબાવીને સીધું કામ પોસ્ટ કરો — Admin Panel માંથી ચુકવણી verify થશે.
+                      નીચે Post Job બટન દબાવીને સીધું કામ પોસ્ટ કરો — Admin Panel માંથી ચુકવણી verify થશે.
                     </p>
                   </div>
                 </div>
