@@ -1,3 +1,5 @@
+import pkg from '../../package.json';
+
 export interface RemoteVersionInfo {
   version: string;
   buildNumber: number;
@@ -11,8 +13,17 @@ export interface RemoteVersionInfo {
   updatedAt: string;
 }
 
-export const CURRENT_APP_VERSION = '1.9.1';
-export const CURRENT_BUILD_NUMBER = 11;
+export const CURRENT_APP_VERSION: string = pkg.version || '1.9.1';
+export const CURRENT_BUILD_NUMBER: number = Number((pkg as { buildNumber?: number }).buildNumber || 11);
+
+export const isSelfUpdateEnabled = (): boolean => {
+  const envChannel = String((import.meta as any).env?.VITE_DISTRIBUTION_CHANNEL || '').toLowerCase();
+  if (envChannel === 'play') return false;
+  if (typeof navigator !== 'undefined' && navigator.userAgent.includes('DLN-PlayStore')) {
+    return false;
+  }
+  return true;
+};
 
 // Compare semver or buildNumber: returns true if remote is newer than current
 export const isNewerVersion = (

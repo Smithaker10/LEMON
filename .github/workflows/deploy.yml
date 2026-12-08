@@ -45,13 +45,13 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Android APK
+      - name: Build Android APK (Sideload Flavor)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleSideloadDebug
           cd ..
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Digital-Labour-Naka.apk
+          cp android/app/build/outputs/apk/sideload/debug/app-sideload-debug.apk dist/Digital-Labour-Naka.apk
           rm -f dist/lemon.apk
           touch dist/.nojekyll
           cp dist/index.html dist/404.html

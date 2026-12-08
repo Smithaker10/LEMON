@@ -2,6 +2,7 @@
   "name": "lemon-worker-app",
   "private": true,
   "version": "1.9.1",
+  "buildNumber": 11,
   "type": "module",
   "scripts": {
     "dev": "vite",

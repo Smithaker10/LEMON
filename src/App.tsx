@@ -40,6 +40,7 @@ import { RatingPopupModal } from './components/ui/RatingPopupModal';
 import {
   fetchLatestVersion,
   isNewerVersion,
+  isSelfUpdateEnabled,
   RemoteVersionInfo,
   CURRENT_APP_VERSION,
   CURRENT_BUILD_NUMBER
@@ -93,8 +94,9 @@ export const App: React.FC = () => {
     };
     window.addEventListener('hashchange', handleHash);
 
-    // Automatic version check against remote version.json (on launch + every 60s)
+    // Automatic version check against remote version.json (sideload/web only; disabled on Google Play flavor)
     const checkForUpdates = () => {
+      if (!isSelfUpdateEnabled()) return;
       fetchLatestVersion().then((info) => {
         if (info && isNewerVersion(info.version, CURRENT_APP_VERSION, info.buildNumber, CURRENT_BUILD_NUMBER)) {
           setUpdateInfo(info);
