@@ -51,6 +51,16 @@ async function fetchWithTimeout(url: string, options?: RequestInit): Promise<Res
   }
 }
 
+let adminSessionToken = '';
+
+export function getAdminSessionToken(): string {
+  return adminSessionToken;
+}
+
+export function clearAdminSessionToken(): void {
+  adminSessionToken = '';
+}
+
 /**
  * Verifies admin credentials server-side via AWS API Gateway + DynamoDB.
  * No admin credentials are stored in client-side JavaScript.
@@ -61,14 +71,20 @@ export async function verifyAdminLogin(phone: string, password: string): Promise
   if (!cleanPhone || !cleanPass) return false;
 
   try {
-    const res = await fetchWithTimeout(`${CLOUD_API_URL}/admin-login`, {
+    const res = await fetchWithTimeout(`${PAYMENT_API_URL || CLOUD_API_URL}/admin-login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone: cleanPhone, password: cleanPass })
     });
     if (!res.ok) return false;
     const data = await res.json();
-    return Boolean(data?.ok);
+    if (data?.ok) {
+      if (typeof data.token === 'string' && data.token) {
+        adminSessionToken = data.token;
+      }
+      return true;
+    }
+    return false;
   } catch (err) {
     console.warn('[CloudSync] Admin login request failed:', err);
     return false;
@@ -358,6 +374,29 @@ export async function verifyJobPaymentInCloud(
   reason?: string
 ): Promise<JobPaymentRequest | null> {
   if (req.consumed) return null;
+  if (PAYMENT_API_URL) {
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (adminSessionToken) headers.Authorization = `Bearer ${adminSessionToken}`;
+      const res = await fetchWithTimeout(`${PAYMENT_API_URL}/payments/verify`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ jobId: req.jobId, status, amount: req.amount, reason })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) return null;
+      return {
+        ...req,
+        status: data.status || status,
+        verificationToken: data.verificationToken,
+        verifiedAt: data.verifiedAt,
+        reason: status === 'failed' ? (reason || 'Rejected by Admin') : undefined,
+        updatedAt: new Date().toISOString()
+      };
+    } catch {
+      return null;
+    }
+  }
   const nowIso = new Date().toISOString();
   const token =
     status === 'verified'

@@ -1,5 +1,5 @@
 const { DynamoDBClient, CreateTableCommand, DescribeTableCommand } = require('@aws-sdk/client-dynamodb');
-const { IAMClient, GetRoleCommand, CreateRoleCommand, AttachRolePolicyCommand } = require('@aws-sdk/client-iam');
+const { IAMClient, GetRoleCommand, CreateRoleCommand, PutRolePolicyCommand, AttachRolePolicyCommand } = require('@aws-sdk/client-iam');
 const {
   LambdaClient, GetFunctionCommand, CreateFunctionCommand,
   UpdateFunctionCodeCommand, UpdateFunctionConfigurationCommand, AddPermissionCommand
@@ -60,10 +60,11 @@ async function ensureTable(tableName) {
 }
 
 async function ensureRole() {
+  let roleArn;
   try {
     const res = await iam.send(new GetRoleCommand({ RoleName: ROLE_NAME }));
     console.log(`✓ IAM Role exists: ${res.Role.Arn}`);
-    return res.Role.Arn;
+    roleArn = res.Role.Arn;
   } catch {
     console.log(`Creating IAM Role: ${ROLE_NAME}...`);
     const assumePolicy = {
@@ -78,17 +79,54 @@ async function ensureRole() {
       RoleName: ROLE_NAME,
       AssumeRolePolicyDocument: JSON.stringify(assumePolicy)
     }));
-    for (const policyArn of [
-      'arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
-      'arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess',
-      'arn:aws:iam::aws:policy/AmazonS3FullAccess'
-    ]) {
-      await iam.send(new AttachRolePolicyCommand({ RoleName: ROLE_NAME, PolicyArn: policyArn }));
-    }
+    await iam.send(new AttachRolePolicyCommand({
+      RoleName: ROLE_NAME,
+      PolicyArn: 'arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+    }));
+    roleArn = res.Role.Arn;
     console.log('Waiting 10s for IAM role propagation...');
     await new Promise(r => setTimeout(r, 10000));
-    return res.Role.Arn;
   }
+
+  const mediaBucket = process.env.MEDIA_BUCKET || 'lemon-app-mx3g9hk5';
+  const leastPrivilegePolicy = {
+    Version: '2012-10-17',
+    Statement: [
+      {
+        Sid: 'LemonDynamoDbLeastPrivilege',
+        Effect: 'Allow',
+        Action: [
+          'dynamodb:Scan',
+          'dynamodb:GetItem',
+          'dynamodb:PutItem',
+          'dynamodb:UpdateItem',
+          'dynamodb:DeleteItem'
+        ],
+        Resource: `arn:aws:dynamodb:${region}:*:table/lemon_*`
+      },
+      {
+        Sid: 'LemonMediaBucketObjects',
+        Effect: 'Allow',
+        Action: ['s3:PutObject', 's3:GetObject'],
+        Resource: `arn:aws:s3:::${mediaBucket}/*`
+      },
+      {
+        Sid: 'LemonSmsOtpPublish',
+        Effect: 'Allow',
+        Action: ['sns:Publish'],
+        Resource: '*',
+        Condition: {
+          StringEquals: { 'aws:RequestedRegion': region }
+        }
+      }
+    ]
+  };
+  await iam.send(new PutRolePolicyCommand({
+    RoleName: ROLE_NAME,
+    PolicyName: 'dlc-lambda-least-privilege',
+    PolicyDocument: JSON.stringify(leastPrivilegePolicy)
+  }));
+  return roleArn;
 }
 
 async function deploy() {
@@ -96,6 +134,7 @@ async function deploy() {
   await ensureTable('lemon_referrals');
   await ensureTable('lemon_deletion_requests');
   await ensureTable('lemon_payments');
+  await ensureTable('lemon_otps');
 
   const roleArn = await ensureRole();
 
@@ -157,9 +196,9 @@ async function deploy() {
       Name: API_NAME,
       ProtocolType: 'HTTP',
       CorsConfiguration: {
-        AllowOrigins: ['*'],
+        AllowOrigins: (process.env.ALLOWED_ORIGINS || 'https://smithaker10.github.io,https://localhost,capacitor://localhost,http://localhost:5173').split(','),
         AllowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-        AllowHeaders: ['Content-Type', 'Authorization']
+        AllowHeaders: ['Content-Type', 'Authorization', 'X-Payment-Secret']
       }
     }));
     const integration = await apigw.send(new CreateIntegrationCommand({

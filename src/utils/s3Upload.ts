@@ -1,5 +1,17 @@
+import { PAYMENT_API_URL } from '../config/api';
 import { compressDataUrlUnderLimit, compressImageUnderLimit } from './imageCompress';
 import { CloudMediaItem, saveCloudMediaItem } from '../services/cloudSync';
+
+const ALLOWED_PRESIGN_FOLDERS = new Set<string>([
+  'payment_proofs',
+  'activation_proofs',
+  'worker_photos',
+  'poster_photos',
+  'profile_photos',
+  'chats',
+  'voice_jds',
+  'disputes'
+]);
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -8,6 +20,37 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
     reader.readAsDataURL(blob);
   });
+}
+
+async function tryPresignedS3Upload(
+  blob: Blob,
+  folder: CloudMediaFolder,
+  contentType: string
+): Promise<string | null> {
+  if (!PAYMENT_API_URL || !ALLOWED_PRESIGN_FOLDERS.has(folder)) return null;
+  try {
+    const presignRes = await fetch(`${PAYMENT_API_URL}/media/presign`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        folder,
+        contentType,
+        sizeBytes: blob.size
+      })
+    });
+    if (!presignRes.ok) return null;
+    const presignData = await presignRes.json();
+    if (!presignData?.uploadUrl || !presignData?.fileUrl) return null;
+
+    const putRes = await fetch(presignData.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: blob
+    });
+    return putRes.ok ? String(presignData.fileUrl) : null;
+  } catch {
+    return null;
+  }
 }
 
 export type CloudMediaFolder = CloudMediaItem['folder'];
@@ -68,6 +111,14 @@ export async function uploadMediaToCloud(
   let finalUrl = dataUrl;
   let storage: 's3' | 'cloud_bucket' | 'local' = 'local';
 
+  if (typeof input !== 'string') {
+    const presignedUrl = await tryPresignedS3Upload(input, folder, contentType);
+    if (presignedUrl) {
+      finalUrl = presignedUrl;
+      storage = 's3';
+    }
+  }
+
   const mediaId = `media-${folder}-${meta.jobId || meta.ownerId || Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const item: CloudMediaItem = {
     id: mediaId,
@@ -80,7 +131,7 @@ export async function uploadMediaToCloud(
     ownerPhone: meta.ownerPhone,
     amount: meta.amount,
     sizeBytes: finalUrl.length,
-    storage: 'cloud_bucket',
+    storage: storage === 's3' ? 's3' : 'cloud_bucket',
     createdAt: new Date().toISOString()
   };
 

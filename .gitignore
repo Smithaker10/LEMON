@@ -33,5 +33,14 @@ aws_config.json
 aws-exports.js
 *.pem
 *.key
+*.jks
+*.keystore
+keystore.properties
+local.properties
+*.apk
+bin/*.exe
+backend/*.zip
+android/.gradle/
+android/**/build/
 *credentials*.csv
 *accessKeys*.csv
