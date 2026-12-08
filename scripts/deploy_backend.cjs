@@ -12,23 +12,32 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-// Load .env
-const env = fs.readFileSync(path.resolve('.env'), 'utf8');
-env.split('\n').forEach(line => {
-  const [k, ...v] = line.trim().split('=');
-  if (k && v.length) process.env[k] = v.join('=');
-});
+// Load .env if present
+const envPath = path.resolve('.env');
+if (fs.existsSync(envPath)) {
+  const env = fs.readFileSync(envPath, 'utf8');
+  env.split('\n').forEach(line => {
+    const [k, ...v] = line.trim().split('=');
+    if (k && v.length) process.env[k] = v.join('=');
+  });
+}
 
 const region = process.env.AWS_REGION || 'ap-south-1';
-const credentials = {
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
-};
+const clientConfig =
+  process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+    ? {
+        region,
+        credentials: {
+          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+        }
+      }
+    : { region };
 
-const ddb = new DynamoDBClient({ region, credentials });
-const iam = new IAMClient({ region, credentials });
-const lambda = new LambdaClient({ region, credentials });
-const apigw = new ApiGatewayV2Client({ region, credentials });
+const ddb = new DynamoDBClient(clientConfig);
+const iam = new IAMClient(clientConfig);
+const lambda = new LambdaClient(clientConfig);
+const apigw = new ApiGatewayV2Client(clientConfig);
 
 const ROLE_NAME = 'dlc-lambda-exec-role';
 const FUNC_NAME = 'dlc-api-prod';
@@ -101,9 +110,9 @@ async function deploy() {
 
   const envVars = {
     Variables: {
-      MEDIA_BUCKET: 'lemon-app-mx3g9hk5',
-      ADMIN_PHONE: process.env.DLC_ADMIN_PHONE || '8141056486',
-      ADMIN_PASSWORD: process.env.DLC_ADMIN_PASSWORD || '12233122'
+      MEDIA_BUCKET: process.env.MEDIA_BUCKET || 'lemon-app-mx3g9hk5',
+      ...(process.env.DLC_ADMIN_PHONE ? { ADMIN_PHONE: process.env.DLC_ADMIN_PHONE } : {}),
+      ...(process.env.DLC_ADMIN_PASSWORD ? { ADMIN_PASSWORD: process.env.DLC_ADMIN_PASSWORD } : {})
     }
   };
 

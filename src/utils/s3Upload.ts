@@ -1,19 +1,5 @@
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { AWS_CONFIG } from '../config/aws';
 import { compressDataUrlUnderLimit, compressImageUnderLimit } from './imageCompress';
 import { CloudMediaItem, saveCloudMediaItem } from '../services/cloudSync';
-
-const hasS3Credentials = Boolean(AWS_CONFIG.accessKeyId && AWS_CONFIG.secretAccessKey);
-
-const s3Client = hasS3Credentials
-  ? new S3Client({
-      region: AWS_CONFIG.region,
-      credentials: {
-        accessKeyId: AWS_CONFIG.accessKeyId,
-        secretAccessKey: AWS_CONFIG.secretAccessKey
-      }
-    })
-  : null;
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -82,31 +68,6 @@ export async function uploadMediaToCloud(
   let finalUrl = dataUrl;
   let storage: 's3' | 'cloud_bucket' | 'local' = 'local';
 
-  if (s3Client && typeof input !== 'string') {
-    try {
-      let extension = 'bin';
-      if (contentType.includes('audio')) extension = 'webm';
-      else if (contentType.includes('png')) extension = 'png';
-      else if (contentType.includes('webp')) extension = 'webp';
-      else if (contentType.includes('image')) extension = 'jpg';
-
-      const key = `${folder}/${meta.jobId || meta.ownerId || Date.now()}-${Math.random().toString(36).substring(2, 7)}.${extension}`;
-      const arrayBuffer = await input.arrayBuffer();
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: AWS_CONFIG.mediaBucket,
-          Key: key,
-          Body: new Uint8Array(arrayBuffer),
-          ContentType: contentType
-        })
-      );
-      finalUrl = `https://${AWS_CONFIG.mediaBucket}.s3.${AWS_CONFIG.region}.amazonaws.com/${key}`;
-      storage = 's3';
-    } catch (err) {
-      console.warn('[CloudMedia] S3 upload skipped/failed, falling back to Cloud Media Bucket:', err);
-    }
-  }
-
   const mediaId = `media-${folder}-${meta.jobId || meta.ownerId || Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const item: CloudMediaItem = {
     id: mediaId,
@@ -119,7 +80,7 @@ export async function uploadMediaToCloud(
     ownerPhone: meta.ownerPhone,
     amount: meta.amount,
     sizeBytes: finalUrl.length,
-    storage: storage === 's3' ? 's3' : 'cloud_bucket',
+    storage: 'cloud_bucket',
     createdAt: new Date().toISOString()
   };
 

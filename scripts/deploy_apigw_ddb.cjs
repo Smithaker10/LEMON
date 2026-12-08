@@ -2,7 +2,7 @@ const {
   DynamoDBClient, CreateTableCommand, DescribeTableCommand, PutItemCommand
 } = require('@aws-sdk/client-dynamodb');
 const {
-  IAMClient, GetRoleCommand, CreateRoleCommand, AttachRolePolicyCommand, UpdateAssumeRolePolicyCommand
+  IAMClient, GetRoleCommand, CreateRoleCommand, PutRolePolicyCommand, UpdateAssumeRolePolicyCommand
 } = require('@aws-sdk/client-iam');
 const {
   APIGatewayClient, GetRestApisCommand, CreateRestApiCommand, GetResourcesCommand,
@@ -12,21 +12,30 @@ const {
 const fs = require('fs');
 const path = require('path');
 
-const env = fs.readFileSync(path.resolve('.env'), 'utf8');
-env.split('\n').forEach(line => {
-  const [k, ...v] = line.trim().split('=');
-  if (k && v.length) process.env[k] = v.join('=');
-});
+const envPath = path.resolve('.env');
+if (fs.existsSync(envPath)) {
+  const env = fs.readFileSync(envPath, 'utf8');
+  env.split('\n').forEach(line => {
+    const [k, ...v] = line.trim().split('=');
+    if (k && v.length) process.env[k] = v.join('=');
+  });
+}
 
 const region = process.env.AWS_REGION || 'ap-south-1';
-const credentials = {
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
-};
+const clientConfig =
+  process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+    ? {
+        region,
+        credentials: {
+          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+        }
+      }
+    : { region }; // Uses CloudShell / IAM Role temporary credentials with zero permanent keys
 
-const ddb = new DynamoDBClient({ region, credentials });
-const iam = new IAMClient({ region, credentials });
-const apigw = new APIGatewayClient({ region, credentials });
+const ddb = new DynamoDBClient(clientConfig);
+const iam = new IAMClient(clientConfig);
+const apigw = new APIGatewayClient(clientConfig);
 
 const ROLE_NAME = 'dlc-apigw-ddb-role';
 const API_NAME = 'dlc-ddb-api';
@@ -41,32 +50,45 @@ async function ensureRole() {
     }]
   };
 
+  let roleArn;
   try {
     const res = await iam.send(new GetRoleCommand({ RoleName: ROLE_NAME }));
     await iam.send(new UpdateAssumeRolePolicyCommand({
       RoleName: ROLE_NAME,
       PolicyDocument: JSON.stringify(trustPolicy)
     }));
-    return res.Role.Arn;
+    roleArn = res.Role.Arn;
   } catch {
     const res = await iam.send(new CreateRoleCommand({
       RoleName: ROLE_NAME,
       AssumeRolePolicyDocument: JSON.stringify(trustPolicy)
     }));
-    await iam.send(new AttachRolePolicyCommand({
-      RoleName: ROLE_NAME,
-      PolicyArn: 'arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess'
-    }));
+    roleArn = res.Role.Arn;
     console.log('Waiting 10s for IAM role propagation...');
     await new Promise(r => setTimeout(r, 10000));
-    return res.Role.Arn;
   }
+
+  // Least-privilege policy scoped strictly to lemon_* DynamoDB tables
+  const inlinePolicy = {
+    Version: '2012-10-17',
+    Statement: [{
+      Effect: 'Allow',
+      Action: ['dynamodb:Scan', 'dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem'],
+      Resource: `arn:aws:dynamodb:${region}:*:table/lemon_*`
+    }]
+  };
+  await iam.send(new PutRolePolicyCommand({
+    RoleName: ROLE_NAME,
+    PolicyName: 'dlc-lemon-ddb-least-privilege',
+    PolicyDocument: JSON.stringify(inlinePolicy)
+  }));
+  return roleArn;
 }
 
-async function ensureAdminTable() {
-  const tableName = 'lemon_admin_auth';
+async function ensureTable(tableName) {
   try {
     await ddb.send(new DescribeTableCommand({ TableName: tableName }));
+    console.log(`✓ Table ${tableName} ready`);
   } catch {
     await ddb.send(new CreateTableCommand({
       TableName: tableName,
@@ -74,19 +96,35 @@ async function ensureAdminTable() {
       AttributeDefinitions: [{ AttributeName: 'id', AttributeType: 'S' }],
       BillingMode: 'PAY_PER_REQUEST'
     }));
-    console.log('Waiting 8s for lemon_admin_auth table ACTIVE...');
-    await new Promise(r => setTimeout(r, 8000));
-  }
-  const adminPhone = process.env.DLC_ADMIN_PHONE || '8141056486';
-  const adminPass = process.env.DLC_ADMIN_PASSWORD || '12233122';
-  await ddb.send(new PutItemCommand({
-    TableName: tableName,
-    Item: {
-      id: { S: `${adminPhone}#${adminPass}` },
-      role: { S: 'super_admin' }
+    console.log(`Waiting for table ${tableName} ACTIVE...`);
+    for (let i = 0; i < 15; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      try {
+        const desc = await ddb.send(new DescribeTableCommand({ TableName: tableName }));
+        if (desc.Table?.TableStatus === 'ACTIVE') break;
+      } catch {}
     }
-  }));
-  console.log('✓ Seeded lemon_admin_auth');
+    console.log(`✓ Created table ${tableName}`);
+  }
+}
+
+async function ensureAdminTable() {
+  const tableName = 'lemon_admin_auth';
+  await ensureTable(tableName);
+  const adminPhone = process.env.DLC_ADMIN_PHONE;
+  const adminPass = process.env.DLC_ADMIN_PASSWORD;
+  if (adminPhone && adminPass) {
+    await ddb.send(new PutItemCommand({
+      TableName: tableName,
+      Item: {
+        id: { S: `${adminPhone}#${adminPass}` },
+        role: { S: 'super_admin' }
+      }
+    }));
+    console.log('✓ Seeded lemon_admin_auth from environment variables');
+  } else {
+    console.log('ℹ️ Set DLC_ADMIN_PHONE and DLC_ADMIN_PASSWORD in env to seed admin login');
+  }
 }
 
 async function addCorsOptions(restApiId, resourceId) {
@@ -240,6 +278,7 @@ async function run() {
   ];
 
   for (const col of collections) {
+    await ensureTable(col.table);
     let res = resourcesRes.items.find(r => r.pathPart === col.pathPart);
     if (!res) {
       res = await apigw.send(new CreateResourceCommand({
@@ -272,7 +311,7 @@ async function run() {
 
   fs.writeFileSync(
     path.resolve('src/config/api.ts'),
-    `export const CLOUD_API_URL = '${endpoint}';\n`,
+    `export const CLOUD_API_URL =\n  (import.meta as any).env?.VITE_CLOUD_API_URL ||\n  '${endpoint}';\nexport const PAYMENT_API_URL =\n  (import.meta as any).env?.VITE_PAYMENT_API_URL ||\n  (import.meta as any).env?.VITE_LAMBDA_API_URL ||\n  '';\n`,
     'utf8'
   );
   console.log('✓ Saved CLOUD_API_URL to src/config/api.ts');

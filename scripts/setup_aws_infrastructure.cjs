@@ -244,20 +244,19 @@ async function setup() {
     console.error('dist/ directory not found! Run npm run build first.');
   }
 
-  // Save the AWS configuration to src/config/aws.ts
-  const configContent = `// AWS Production Configuration for LEMON
+  // Save non-secret AWS configuration to src/config/aws.ts (never write IAM credentials)
+  const configContent = `// AWS Public Resource Configuration for Digital Labour Naka
 export const AWS_CONFIG = {
   region: '${region}',
-  accessKeyId: '${credentials.accessKeyId}',
-  secretAccessKey: '${credentials.secretAccessKey}',
-  mediaBucket: '${MEDIA_BUCKET}',
-  webBucket: '${WEB_BUCKET}',
-  liveUrl: 'http://${WEB_BUCKET}.s3-website.${region}.amazonaws.com',
   disputeEmail: 'lemonabuses@gmail.com',
   tables: {
     jobs: 'lemon_jobs',
+    workers: 'lemon_workers',
+    posters: 'lemon_posters',
+    referrals: 'lemon_referrals',
     disputes: 'lemon_disputes',
-    chats: 'lemon_chats'
+    deletionRequests: 'lemon_deletion_requests',
+    adminAuth: 'lemon_admin_auth'
   }
 };
 `;

@@ -29,3 +29,9 @@ LEMON-main/
 .env.*.local
 
 .env.aws
+aws_config.json
+aws-exports.js
+*.pem
+*.key
+*credentials*.csv
+*accessKeys*.csv
