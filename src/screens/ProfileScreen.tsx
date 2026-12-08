@@ -253,7 +253,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-primary" />
             <h4 className="text-sm font-extrabold text-primary">
-              {(profile.unitName || 'My Team') || 'શ્રમિક ટીમ'}
+              {profile.unitName || 'શ્રમિક ટીમ (My Team)'}
             </h4>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-gray-800">

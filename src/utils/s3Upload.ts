@@ -85,7 +85,7 @@ export async function uploadMediaToCloud(
   const maxDim = isProfilePhoto ? 480 : 720;
   const maxChars = isProfilePhoto ? 70000 : 110000;
 
-  let dataUrl = '';
+  let dataUrl: string;
   let contentType = 'application/octet-stream';
 
   if (typeof input === 'string') {

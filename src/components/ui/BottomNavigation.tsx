@@ -33,9 +33,12 @@ export const BottomNavigation: React.FC = () => {
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center h-full py-1 transition-all duration-150 select-none ${
-                isActive ? 'text-primary' : 'text-gray-400 hover:text-gray-600'
+              aria-label={t(tab.labelKey)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex flex-col items-center justify-center min-h-[48px] h-full py-1 transition-all duration-150 select-none ${
+                isActive ? 'text-primary' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               {isActive && (

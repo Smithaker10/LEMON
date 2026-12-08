@@ -64,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('notifications')}
-            className="relative p-2 rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-200 text-primary active:scale-95 transition-all"
+            className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-200 text-primary active:scale-95 transition-all"
             aria-label="Notifications"
           >
             <Bell className="w-4 h-4" />
@@ -79,7 +79,9 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => setLangMenuOpen(!langMenuOpen)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-200 text-xs font-bold text-primary active:scale-95 transition-all"
+              aria-label="Change language"
+              aria-expanded={langMenuOpen}
+              className="flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-200 text-xs font-bold text-primary active:scale-95 transition-all"
             >
               <Globe className="w-3.5 h-3.5 text-secondary" />
               <span className="uppercase">{language}</span>
