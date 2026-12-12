@@ -17,6 +17,7 @@ import { VoiceRecorder } from '../../components/ui/VoiceRecorder';
 import { uploadMediaToS3 } from '../../utils/s3Upload';
 import { generateFiveDigitJobId, isJobOwnedByPoster } from '../../utils/jobMatching';
 import { formatDateToIso } from '../../utils/dateUtils';
+import { calculateUniqueUpiAmount, buildUpiPaymentUri } from '../../utils/upiChecksum';
 import { QRCodeSVG } from 'qrcode.react';
 
 const UNIT_TYPES: { id: RequestedUnitType; icon: any; label: string }[] = [
@@ -28,6 +29,7 @@ const UNIT_TYPES: { id: RequestedUnitType; icon: any; label: string }[] = [
 ];
 
 const MAJDOR_ROLES = [
+  'Tiles Majdoor (ટાઇલ્સ મજૂર)',
   'Chantar Majdoor (ચણતર મજૂર)',
   'Plaster Majdoor (પ્લાસ્ટર મજૂર)',
   'Saliya Majdoor (સળિયા મજૂર)',
@@ -40,6 +42,7 @@ const MAJDOR_ROLES = [
 ];
 
 const KARIGAR_ROLES = [
+  'Tiles Karigar (ટાઇલ્સ કારીગર)',
   'Chantar Karigar (ચણતર કારીગર)',
   'Plaster Karigar (પ્લાસ્ટર કારીગર)',
   'Saliya Karigar (સળિયા કારીગર)',
@@ -138,7 +141,8 @@ export const PosterCreateJobScreen: React.FC = () => {
   );
 
   const totalWorkers = workerSlots.reduce((sum, s) => sum + s.count, 0);
-  const platformPostingFee = totalWorkers * 20;
+  const basePlatformFee = totalWorkers * 20;
+  const platformPostingFee = calculateUniqueUpiAmount(totalWorkers, draftJobId);
   const blendedDailyWage = totalWorkers > 0
     ? Math.round(workerSlots.reduce((sum, s) => sum + s.count * s.dailyWage, 0) / totalWorkers)
     : 0;
@@ -180,9 +184,46 @@ export const PosterCreateJobScreen: React.FC = () => {
     );
   };
 
-  // ── Step 5: Payment Info (Direct Job Post — No Screenshot Required) ──────
+  // ── Step 5: Unique UPI Payment & App-Switch Return Gate ───────────────────
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
+  const [leftAppForUpi, setLeftAppForUpi] = useState(false);
+  const [returnedFromUpi, setReturnedFromUpi] = useState(
+    () => Boolean(pendingJobDraft?.hasExitedAndReopened)
+  );
+  const [processingMessage, setProcessingMessage] = useState('');
+
+  useEffect(() => {
+    if (pendingJobDraft?.hasExitedAndReopened) {
+      setReturnedFromUpi(true);
+    }
+  }, [pendingJobDraft?.hasExitedAndReopened]);
+
+  useEffect(() => {
+    if (step !== 5) return;
+    let exited = leftAppForUpi;
+    const onHide = () => {
+      exited = true;
+      setLeftAppForUpi(true);
+    };
+    const onShow = () => {
+      if (exited) {
+        setReturnedFromUpi(true);
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) onHide();
+      else onShow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onHide);
+    window.addEventListener('focus', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onHide);
+      window.removeEventListener('focus', onShow);
+    };
+  }, [step, leftAppForUpi]);
 
   // Sync boot lifecycle on mount and persist draft changes so exit + reopen restores exact step & data
   useEffect(() => {
@@ -245,7 +286,12 @@ export const PosterCreateJobScreen: React.FC = () => {
     setPendingJobDraft
   ]);
 
-  const upiDeepLink = `upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Digital Labour Naka')}&am=${platformPostingFee}&cu=INR&tn=${encodeURIComponent(`JobID:${draftJobId}`)}`;
+  const upiDeepLink = buildUpiPaymentUri({
+    upiId: UPI_ID,
+    payeeName: 'Digital Labour Naka',
+    amount: platformPostingFee,
+    jobId: draftJobId
+  });
 
   const handleNext = () => setStep(s => Math.min(5, s + 1));
   const handleBack = () => {
@@ -303,7 +349,10 @@ export const PosterCreateJobScreen: React.FC = () => {
       : [];
 
     setIsSubmittingJob(true);
+    setProcessingMessage('Submitting job details & recording expected UPI amount...');
     try {
+      await new Promise((r) => setTimeout(r, 900));
+      setProcessingMessage('Sending to Admin Verification queue...');
       const result = await createJob({
         id: draftJobId,
         title: title || 'General Labour Required',
@@ -319,6 +368,8 @@ export const PosterCreateJobScreen: React.FC = () => {
         }`,
         paymentStatus: 'pending_verification',
         platformPostingFee,
+        expectedAmount: platformPostingFee,
+        upiNote: `Job ID ${draftJobId}`,
         adminApproved: false,
         workerRoles: workerSlots,
         assignedWorkers: invitedAssignments,
@@ -338,14 +389,16 @@ export const PosterCreateJobScreen: React.FC = () => {
         return;
       }
 
+      clearPendingJobDraft();
       showToast(
         notifyPreviousWorkers && invitedAssignments.length > 0
-          ? `✓ Job posted! ${invitedAssignments.length} જૂના શ્રમિકોને નોટિફિકેશન મોકલાયું.`
-          : `✓ Job posted successfully! (Job ID: #${draftJobId})`,
+          ? `✓ Job #${draftJobId} posted (Pending Admin Verification)! ${invitedAssignments.length} workers notified.`
+          : `✓ Job #${draftJobId} posted! Submitted for Admin Verification (₹${platformPostingFee.toFixed(2)}).`,
         'success'
       );
       setPosterTab('jobs');
     } finally {
+      setProcessingMessage('');
       setIsSubmittingJob(false);
     }
   };
@@ -889,11 +942,11 @@ export const PosterCreateJobScreen: React.FC = () => {
                 {/* Fee summary */}
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center">
                   <p className="text-xs text-amber-700 font-bold uppercase tracking-wide mb-1">
-                    Advance Platform Fee
+                    Unique Platform Fee (with Job ID Checksum)
                   </p>
-                  <p className="text-4xl font-black text-primary">₹{platformPostingFee}</p>
+                  <p className="text-4xl font-black text-primary">₹{platformPostingFee.toFixed(2)}</p>
                   <p className="text-xs text-amber-700 mt-1">
-                    {totalWorkers} worker{totalWorkers !== 1 ? 's' : ''} × ₹20 = ₹{platformPostingFee}
+                    {totalWorkers} worker{totalWorkers !== 1 ? 's' : ''} × ₹20 = ₹{basePlatformFee} + unique ID paise → ₹{platformPostingFee.toFixed(2)}
                   </p>
                 </div>
 
@@ -908,12 +961,12 @@ export const PosterCreateJobScreen: React.FC = () => {
                     />
                     <div className="text-center">
                       <span className="text-[11px] font-black text-primary bg-accent/40 px-2.5 py-0.5 rounded-full">
-                        Job ID: {draftJobId} • ₹{platformPostingFee}
+                        Job ID: {draftJobId} • ₹{platformPostingFee.toFixed(2)}
                       </span>
                     </div>
                   </div>
                   <p className="text-xs text-gray-500 font-medium text-center">
-                    Google Pay / PhonePe / Paytm — સ્કેન કરતા જ ₹{platformPostingFee} અને Job ID આપમેળે ભરાઈ જશે
+                    Google Pay / PhonePe / Paytm — સ્કેન કરતા જ ₹{platformPostingFee.toFixed(2)} અને Job ID આપમેળે ભરાઈ જશે
                   </p>
                 </div>
 
@@ -933,29 +986,46 @@ export const PosterCreateJobScreen: React.FC = () => {
 
                   <a
                     href={upiDeepLink}
-                    className="w-full py-3 px-4 rounded-2xl bg-primary text-accent font-bold text-sm flex items-center justify-center gap-2 shadow-sm hover:bg-primary-hover transition-colors"
+                    onClick={() => setLeftAppForUpi(true)}
+                    className="w-full py-3.5 px-4 rounded-2xl bg-primary text-accent font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm hover:bg-primary-hover transition-colors"
                   >
                     <ExternalLink className="w-4 h-4" />
-                    <span>Pay ₹{platformPostingFee} via UPI App</span>
+                    <span>Open UPI App &amp; Pay ₹{platformPostingFee.toFixed(2)}</span>
                   </a>
                 </div>
 
                 <div className="flex items-center justify-center gap-2 text-xs font-extrabold text-primary bg-yellow-100/80 border border-yellow-300 rounded-xl py-1.5 px-3">
                   <span>Job ID: <span className="font-mono text-sm">#{draftJobId}</span></span>
                   <span>•</span>
-                  <span>₹{platformPostingFee}</span>
+                  <span>₹{platformPostingFee.toFixed(2)}</span>
                 </div>
 
-                {/* Direct Post Notice */}
-                <div className="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-950 flex items-start gap-2.5">
-                  <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                {/* App-Switch Return Gate Notice */}
+                <div className={`p-4 rounded-2xl border-2 flex items-start gap-2.5 ${
+                  returnedFromUpi
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                    : 'border-amber-300 bg-amber-50 text-amber-950'
+                }`}>
+                  <ShieldCheck className={`w-5 h-5 shrink-0 mt-0.5 ${returnedFromUpi ? 'text-emerald-600' : 'text-amber-600'}`} />
                   <div className="space-y-1 text-xs">
-                    <p className="font-extrabold text-sm">Direct Job Posting</p>
+                    <p className="font-extrabold text-sm">
+                      {returnedFromUpi
+                        ? '✓ UPI App Return Detected — Ready to Submit'
+                        : 'Step 1: Open UPI App & Pay • Step 2: Return to Unlock Submit'}
+                    </p>
                     <p className="font-semibold leading-relaxed">
-                      નીચે Post Job બટન દબાવીને સીધું કામ પોસ્ટ કરો — Admin Panel માંથી ચુકવણી verify થશે.
+                      {returnedFromUpi
+                        ? 'Submit દબાવો — તમારી જોબ Admin Verification Queue માં જશે અને આ જ અનોખી રકમ (₹' + platformPostingFee.toFixed(2) + ') દ્વારા Admin ચકાસણી કરશે.'
+                        : 'UPI એપમાં ₹' + platformPostingFee.toFixed(2) + ' ની ચુકવણી કરીને એપમાં પાછા આવો, ત્યાર બાદ Submit બટન ચાલુ થશે.'}
                     </p>
                   </div>
                 </div>
+
+                {processingMessage && (
+                  <div className="p-3.5 rounded-2xl bg-primary text-accent text-xs font-extrabold text-center animate-pulse">
+                    ⏳ {processingMessage}
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
@@ -974,7 +1044,7 @@ export const PosterCreateJobScreen: React.FC = () => {
               rightIcon={<ArrowRight />}
               disabled={step === 1 && !title.trim()}
             >
-              {step === 4 ? `ચુકવણી કરવા આગળ વધો (Pay ₹${platformPostingFee})` : 'આગળ (Next)'}
+              {step === 4 ? `ચુકવણી કરવા આગળ વધો (Pay ₹${platformPostingFee.toFixed(2)})` : 'આગળ (Next)'}
             </Button>
           ) : (
             <Button
@@ -982,10 +1052,12 @@ export const PosterCreateJobScreen: React.FC = () => {
               className="w-full h-14 text-lg font-bold transition-all"
               onClick={publishJob}
               isLoading={isSubmittingJob}
-              disabled={isSubmittingJob}
+              disabled={isSubmittingJob || !returnedFromUpi}
               leftIcon={<Check className="w-5 h-5 text-accent" />}
             >
-              {`Post Job (₹${platformPostingFee})`}
+              {returnedFromUpi
+                ? `Submit & Post Job (₹${platformPostingFee.toFixed(2)})`
+                : `Open UPI App & Return to Submit`}
             </Button>
           )}
         </div>

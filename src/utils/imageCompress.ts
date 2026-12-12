@@ -147,3 +147,55 @@ export function compressImageFile(file: File, maxSize = 480, quality = 0.65): Pr
     reader.readAsDataURL(file);
   });
 }
+
+/**
+ * Center-crops and resizes a live selfie/profile image to 100x100 px JPEG,
+ * lowering quality until the resulting payload is strictly <= maxBytes (default 100 KB).
+ */
+export async function compressSelfie100x100(
+  input: Blob | string,
+  maxBytes = 100 * 1024
+): Promise<{ dataUrl: string; blob: Blob }> {
+  const src =
+    typeof input === 'string'
+      ? input
+      : await readBlobAsDataUrl(input);
+
+  const img = await loadImageFromSrc(src);
+  const srcW = img.naturalWidth || img.width || 100;
+  const srcH = img.naturalHeight || img.height || 100;
+  const side = Math.min(srcW, srcH);
+  const sx = Math.floor((srcW - side) / 2);
+  const sy = Math.floor((srcH - side) / 2);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 100;
+  canvas.height = 100;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas not available');
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 100, 100);
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, 100, 100);
+
+  const qualities = [0.85, 0.72, 0.6, 0.48, 0.35, 0.25];
+  let bestDataUrl = '';
+  for (const q of qualities) {
+    const candidate = canvas.toDataURL('image/jpeg', q);
+    bestDataUrl = candidate;
+    const approxBytes = Math.ceil(((candidate.split(',')[1] || '').length * 3) / 4);
+    if (approxBytes <= maxBytes) {
+      break;
+    }
+  }
+
+  const base64 = bestDataUrl.split(',')[1] || '';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: 'image/jpeg' });
+  return { dataUrl: bestDataUrl, blob };
+}

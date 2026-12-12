@@ -37,6 +37,7 @@ aws-exports.js
 *.keystore
 keystore.properties
 local.properties
+android/app/google-services.json
 *.apk
 bin/*.exe
 backend/*.zip

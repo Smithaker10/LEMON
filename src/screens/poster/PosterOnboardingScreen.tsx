@@ -6,8 +6,9 @@ import {
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { PosterProfile, PosterType, Gender } from '../../types';
-import { compressImageUnderLimit, compressDataUrlUnderLimit } from '../../utils/imageCompress';
-import { uploadMediaToCloud } from '../../utils/s3Upload';
+import { compressSelfie100x100 } from '../../utils/imageCompress';
+import { uploadMediaToCloud } from '../../utils/mediaUpload';
+import { maskAadhaar, hashAadhaar } from '../../utils/aadhaarMask';
 import { useTranslation } from 'react-i18next';
 
 export const PosterOnboardingScreen: React.FC = () => {
@@ -16,6 +17,7 @@ export const PosterOnboardingScreen: React.FC = () => {
 
   const [name, setName] = useState(posterProfile.name || '');
   const [gender, setGender] = useState<Gender | ''>(posterProfile.gender || '');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [companyName, setCompanyName] = useState(posterProfile.companyName || '');
   const [contactPhone, setContactPhone] = useState(posterProfile.phone || phone || '');
   const [city, setCity] = useState(posterProfile.city || 'અમદાવાદ');
@@ -67,8 +69,8 @@ export const PosterOnboardingScreen: React.FC = () => {
     e.target.value = '';
     if (!file) return;
     try {
-      const compressed = await compressImageUnderLimit(file, 480, 70000);
-      setPhotoUrl(compressed);
+      const { dataUrl } = await compressSelfie100x100(file, 100 * 1024);
+      setPhotoUrl(dataUrl);
       setCameraActive(false);
     } catch {
       showToast('ફોટો લોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
@@ -116,6 +118,11 @@ export const PosterOnboardingScreen: React.FC = () => {
       showToast(t('onboarding_v2.gender_error', 'કૃપા કરીને તમારું લિંગ (Gender) પસંદ કરો'), 'error');
       return;
     }
+    const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
+    if (cleanAadhaar.length !== 12) {
+      showToast('કૃપા કરીને માન્ય 12 અંકનો આધાર કાર્ડ નંબર દાખલ કરો (Mandatory)', 'error');
+      return;
+    }
     if (companyName.trim().length < 2) {
       showToast('કૃપા કરીને કંપની / વ્યવસાયનું નામ દાખલ કરો', 'error');
       return;
@@ -127,7 +134,7 @@ export const PosterOnboardingScreen: React.FC = () => {
 
     const cleanPhone = contactPhone.replace(/\D/g, '') || phone;
     const posterId = posterProfile.id && posterProfile.id !== 'poster-empty' ? posterProfile.id : `PST-${cleanPhone || Date.now()}`;
-    const compactPhoto = await compressDataUrlUnderLimit(photoUrl, 480, 70000);
+    const { dataUrl: compactPhoto } = await compressSelfie100x100(photoUrl, 100 * 1024);
     const uploadRes = await uploadMediaToCloud(compactPhoto, 'poster_photos', {
       ownerId: posterId,
       ownerName: name.trim() || companyName.trim(),
@@ -135,11 +142,17 @@ export const PosterOnboardingScreen: React.FC = () => {
     });
     addCloudMediaItem(uploadRes.item);
 
+    const aadhaarMasked = maskAadhaar(cleanAadhaar);
+    const aadhaarHash = await hashAadhaar(cleanAadhaar);
+
     const completed: PosterProfile = {
       ...posterProfile,
       id: posterId,
       name: name.trim(),
       gender: (gender || 'male') as Gender,
+      aadhaarNumber: aadhaarMasked,
+      aadhaarMasked,
+      aadhaarHash,
       companyName: companyName.trim(),
       phone: cleanPhone,
       city: city.trim() || 'અમદાવાદ',
@@ -268,6 +281,26 @@ export const PosterOnboardingScreen: React.FC = () => {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Mandatory Aadhaar Card */}
+          <div>
+            <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+              આધાર કાર્ડ નંબર (Aadhaar Number) *
+            </label>
+            <input
+              type="tel"
+              inputMode="numeric"
+              maxLength={12}
+              required
+              value={aadhaarNumber}
+              onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, '').slice(0, 12))}
+              placeholder="12 અંકનો આધાર નંબર (દા.ત. 123456789012)"
+              className="w-full px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold tracking-widest text-primary focus:border-primary outline-none"
+            />
+            <p className="text-[11px] text-gray-500 mt-1">
+              સુરક્ષા માટે માત્ર છેલ્લા 4 અંક અને એન્ક્રિપ્ટેડ હેશ સાચવવામાં આવે છે.
+            </p>
           </div>
 
           {/* Company Name */}

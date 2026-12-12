@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { 
   ShieldCheck, AlertTriangle, Users, Building2, Briefcase, 
   IndianRupee, Check, X, Eye, Phone, Mail, Search,
   Filter, CheckCircle2, XCircle, ArrowLeft, ExternalLink,
-  Clock, AlertOctagon, RefreshCw, QrCode, Gift, UserPlus, Copy, FlaskConical, PlayCircle, Image as ImageIcon
+  Clock, AlertOctagon, RefreshCw, QrCode, Gift, UserPlus, Copy, FlaskConical, PlayCircle, Image as ImageIcon,
+  MapPin, Trash2
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Avatar } from '../../components/ui/Avatar';
+import { LocationPicker } from '../../components/ui/LocationPicker';
+import { OpenStreetMap } from '../../components/map/OpenStreetMap';
 import { normalizeCloudPhone } from '../../services/cloudSync';
 import { Job, PosterProfile, WorkerProfile, DisputeRecord } from '../../types';
 
@@ -19,6 +22,7 @@ export const AdminDashboardScreen: React.FC = () => {
     jobs, 
     workers, 
     posters, 
+    nakas = [],
     disputes, 
     dataDeletionRequests,
     referralAccounts = [],
@@ -32,18 +36,26 @@ export const AdminDashboardScreen: React.FC = () => {
     verifyPoster,
     approveWorker,
     verifyReferralPayout,
+    addNaka,
+    toggleNakaActive,
+    removeNaka,
     setPortal,
     showToast 
   } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'screenshots' | 'contractors' | 'employees' | 'disputes' | 'deletion_requests' | 'test_env'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'contractors' | 'employees' | 'disputes' | 'deletion_requests' | 'nakas' | 'test_env'>('payments');
+  const [newNakaName, setNewNakaName] = useState('');
+  const [newNakaNameGu, setNewNakaNameGu] = useState('');
+  const [newNakaNameHi, setNewNakaNameHi] = useState('');
+  const [newNakaCoords, setNewNakaCoords] = useState<{ lat: number; lng: number }>({ lat: 23.0225, lng: 72.5714 });
+  const [newNakaRadius, setNewNakaRadius] = useState(3);
   const [isSyncing, setIsSyncing] = useState(false);
 
   const handleManualSync = async () => {
     setIsSyncing(true);
     await syncFromCloud();
     setIsSyncing(false);
-    showToast('✓ AWS DynamoDB માંથી તમામ ડેટા અપડેટ થયો!', 'success');
+    showToast('âœ“ Firebase Firestore àª®àª¾àª‚àª¥à«€ àª¤àª®àª¾àª® àª¡à«‡àªŸàª¾ àª…àªªàª¡à«‡àªŸ àª¥àª¯à«‹!', 'success');
   };
   const [searchTerm, setSearchTerm] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'paid' | 'cancelled'>('all');
@@ -116,7 +128,7 @@ export const AdminDashboardScreen: React.FC = () => {
   
   // Cancellation dialog
   const [jobToCancel, setJobToCancel] = useState<Job | null>(null);
-  const [cancelReason, setCancelReason] = useState('ચુકવણી ના મળવા અથવા અમાન્ય સ્ક્રીનશોટને લીધે એડમિન દ્વારા કામ રદ કરવામાં આવ્યું છે.');
+  const [cancelReason, setCancelReason] = useState('àªšà«àª•àªµàª£à«€ àª¨àª¾ àª®àª³àªµàª¾ àª…àª¥àªµàª¾ àª…àª®àª¾àª¨à«àª¯ àª¸à«àª•à«àª°à«€àª¨àª¶à«‹àªŸàª¨à«‡ àª²à«€àª§à«‡ àªàª¡àª®àª¿àª¨ àª¦à«àªµàª¾àª°àª¾ àª•àª¾àª® àª°àª¦ àª•àª°àªµàª¾àª®àª¾àª‚ àª†àªµà«àª¯à«àª‚ àª›à«‡.');
 
   // Summary Metrics
   const pendingPaymentRequests = jobPaymentRequests.filter((r) => !r.consumed && r.status === 'pending');
@@ -176,13 +188,13 @@ export const AdminDashboardScreen: React.FC = () => {
 
   const handleApprove = (jobId: string, jobTitle: string) => {
     approveJobPayment(jobId);
-    showToast(`કામ "${jobTitle}" નું પેમેન્ટ મંજૂર કરવામાં આવ્યું!`, 'success');
+    showToast(`àª•àª¾àª® "${jobTitle}" àª¨à«àª‚ àªªà«‡àª®à«‡àª¨à«àªŸ àª®àª‚àªœà«‚àª° àª•àª°àªµàª¾àª®àª¾àª‚ àª†àªµà«àª¯à«àª‚!`, 'success');
   };
 
   const handleConfirmCancel = () => {
     if (!jobToCancel) return;
     cancelJobByAdmin(jobToCancel.id, cancelReason);
-    showToast(`કામ "${jobToCancel.title}" સફળતાપૂર્વક રદ કરવામાં આવ્યું.`, 'info');
+    showToast(`àª•àª¾àª® "${jobToCancel.title}" àª¸àª«àª³àª¤àª¾àªªà«‚àª°à«àªµàª• àª°àª¦ àª•àª°àªµàª¾àª®àª¾àª‚ àª†àªµà«àª¯à«àª‚.`, 'info');
     setJobToCancel(null);
   };
 
@@ -193,7 +205,7 @@ export const AdminDashboardScreen: React.FC = () => {
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-accent text-primary flex items-center justify-center font-black text-xl shadow-xs">
-              👑
+              ðŸ‘‘
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -228,7 +240,7 @@ export const AdminDashboardScreen: React.FC = () => {
                 a.download = `dlc-backup-${new Date().toISOString().slice(0, 10)}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                showToast('✓ સંપૂર્ણ ડેટા બેકઅપ કોપી ડાઉનલોડ થઈ!', 'success');
+                showToast('âœ“ àª¸àª‚àªªà«‚àª°à«àª£ àª¡à«‡àªŸàª¾ àª¬à«‡àª•àª…àªª àª•à«‹àªªà«€ àª¡àª¾àª‰àª¨àª²à«‹àª¡ àª¥àªˆ!', 'success');
               }}
               className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-black text-white transition-colors flex items-center gap-1.5 shadow-xs"
             >
@@ -268,7 +280,7 @@ export const AdminDashboardScreen: React.FC = () => {
               <span className="font-heading text-2xl font-bold text-amber-600">
                 {totalPendingPayments}
               </span>
-              <span className="text-xs text-amber-700 font-semibold">ચકાસણી બાકી</span>
+              <span className="text-xs text-amber-700 font-semibold">àªšàª•àª¾àª¸àª£à«€ àª¬àª¾àª•à«€</span>
             </div>
           </div>
 
@@ -279,9 +291,9 @@ export const AdminDashboardScreen: React.FC = () => {
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-heading text-2xl font-bold text-emerald-700">
-                ₹{totalRevenue}
+                â‚¹{totalRevenue}
               </span>
-              <span className="text-[11px] text-gray-500 font-medium">₹20 / worker fee</span>
+              <span className="text-[11px] text-gray-500 font-medium">â‚¹20 / worker fee</span>
             </div>
           </div>
 
@@ -294,7 +306,7 @@ export const AdminDashboardScreen: React.FC = () => {
               <span className="font-heading text-2xl font-bold text-primary">
                 {posters.length}
               </span>
-              <span className="text-xs text-gray-500 font-semibold">કંપનીઓ / શેઠ</span>
+              <span className="text-xs text-gray-500 font-semibold">àª•àª‚àªªàª¨à«€àª“ / àª¶à«‡àª </span>
             </div>
           </div>
 
@@ -307,7 +319,7 @@ export const AdminDashboardScreen: React.FC = () => {
               <span className="font-heading text-2xl font-bold text-primary">
                 {workers.length}
               </span>
-              <span className="text-xs text-gray-500 font-semibold">શ્રમિકો</span>
+              <span className="text-xs text-gray-500 font-semibold">àª¶à«àª°àª®àª¿àª•à«‹</span>
             </div>
           </div>
         </div>
@@ -316,7 +328,7 @@ export const AdminDashboardScreen: React.FC = () => {
         <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-4 rounded-3xl border border-gray-700 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-lg shrink-0 border border-emerald-500/30">
-              ☁️
+              â˜ï¸
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -363,24 +375,12 @@ export const AdminDashboardScreen: React.FC = () => {
             }`}
           >
             <Briefcase className="w-4 h-4" />
-            <span>ચુકવણી & જોબ્સ ({jobs.length})</span>
+            <span>àªšà«àª•àªµàª£à«€ & àªœà«‹àª¬à«àª¸ ({jobs.length})</span>
             {totalPendingBadgeCount > 0 && (
               <span className="w-5 h-5 rounded-full bg-amber-400 text-primary text-[10px] font-black flex items-center justify-center">
                 {totalPendingBadgeCount}
               </span>
             )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('screenshots')}
-            className={`flex-1 min-w-[155px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
-              activeTab === 'screenshots'
-                ? 'bg-primary text-white shadow-xs'
-                : 'text-gray-600 hover:text-primary hover:bg-gray-50'
-            }`}
-          >
-            <ImageIcon className="w-4 h-4 text-emerald-600" />
-            <span>Screenshots ({totalScreenshotsCount})</span>
           </button>
 
           <button
@@ -392,7 +392,7 @@ export const AdminDashboardScreen: React.FC = () => {
             }`}
           >
             <Building2 className="w-4 h-4" />
-            <span>કોન્ટ્રાક્ટર્સ ({posters.length})</span>
+            <span>àª•à«‹àª¨à«àªŸà«àª°àª¾àª•à«àªŸàª°à«àª¸ ({posters.length})</span>
           </button>
 
           <button
@@ -405,7 +405,7 @@ export const AdminDashboardScreen: React.FC = () => {
           >
             <Users className="w-4 h-4" />
             <span className="flex items-center gap-1.5">
-              <span>શ્રમિકો / Employees ({workers.length})</span>
+              <span>àª¶à«àª°àª®àª¿àª•à«‹ / Employees ({workers.length})</span>
               {totalPendingWorkers > 0 && (
                 <span className="bg-amber-400 text-primary text-[10px] font-black px-1.5 py-0.2 rounded-full">
                   {totalPendingWorkers} New
@@ -423,7 +423,7 @@ export const AdminDashboardScreen: React.FC = () => {
             }`}
           >
             <AlertOctagon className="w-4 h-4 text-red-500" />
-            <span>ફરિયાદો / Disputes ({disputes.length})</span>
+            <span>àª«àª°àª¿àª¯àª¾àª¦à«‹ / Disputes ({disputes.length})</span>
           </button>
 
           <button
@@ -435,7 +435,19 @@ export const AdminDashboardScreen: React.FC = () => {
             }`}
           >
             <ShieldCheck className="w-4 h-4 text-amber-500" />
-            <span>ડેટા ડિલીટ વિનંતી ({dataDeletionRequests.length})</span>
+            <span>àª¡à«‡àªŸàª¾ àª¡àª¿àª²à«€àªŸ àªµàª¿àª¨àª‚àª¤à«€ ({dataDeletionRequests.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('nakas')}
+            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'nakas'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-gray-600 hover:text-primary hover:bg-gray-50'
+            }`}
+          >
+            <MapPin className="w-4 h-4 text-amber-500" />
+            <span>Nakas Map ({nakas.length})</span>
           </button>
 
           <button
@@ -495,7 +507,7 @@ export const AdminDashboardScreen: React.FC = () => {
                             ID: {req.jobId}
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-xs font-black text-primary">
-                            ₹{req.amount}
+                            â‚¹{req.amount}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
@@ -556,7 +568,7 @@ export const AdminDashboardScreen: React.FC = () => {
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="જોબનું નામ, કંપની અથવા સ્થળ શોધો..."
+                  placeholder="àªœà«‹àª¬àª¨à«àª‚ àª¨àª¾àª®, àª•àª‚àªªàª¨à«€ àª…àª¥àªµàª¾ àª¸à«àª¥àª³ àª¶à«‹àª§à«‹..."
                   className="w-full bg-gray-50 border-none rounded-2xl pl-9 pr-4 py-2 text-sm text-primary focus:ring-2 focus:ring-accent outline-none"
                 />
               </div>
@@ -601,15 +613,14 @@ export const AdminDashboardScreen: React.FC = () => {
             <div className="space-y-3">
               {filteredJobs.length === 0 ? (
                 <div className="bg-white p-8 rounded-3xl border border-gray-200 text-center text-gray-500 font-semibold">
-                  કોઈ જોબ મળી નથી.
+                  àª•à«‹àªˆ àªœà«‹àª¬ àª®àª³à«€ àª¨àª¥à«€.
                 </div>
               ) : (
                 filteredJobs.map((job) => {
-                  const fee = job.platformPostingFee || (job.workersRequired * 20);
+                  const fee = Number(job.expectedAmount ?? job.platformPostingFee ?? (job.workersRequired * 20));
                   const isPending = job.paymentStatus === 'pending_verification' || (job.paymentStatus === 'pending' && !job.adminApproved);
                   const isPaid = job.paymentStatus === 'paid';
                   const isCancelled = job.status === 'cancelled' || job.paymentStatus === 'rejected';
-                  const screenshotUrl = resolveJobScreenshot(job);
 
                   return (
                     <div
@@ -627,17 +638,17 @@ export const AdminDashboardScreen: React.FC = () => {
                             </span>
                             {isPending && (
                               <span className="text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                                <Clock className="w-3 h-3" /> પેમેન્ટ ચકાસણી બાકી (Pending Approval)
+                                <Clock className="w-3 h-3" /> àªªà«‡àª®à«‡àª¨à«àªŸ àªšàª•àª¾àª¸àª£à«€ àª¬àª¾àª•à«€ (Pending Approval)
                               </span>
                             )}
                             {isPaid && (
                               <span className="text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" /> પેમેન્ટ મંજૂર (Paid & Active)
+                                <CheckCircle2 className="w-3 h-3" /> àªªà«‡àª®à«‡àª¨à«àªŸ àª®àª‚àªœà«‚àª° (Paid & Active)
                               </span>
                             )}
                             {isCancelled && (
                               <span className="text-xs font-bold bg-red-100 text-red-800 border border-red-300 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                                <XCircle className="w-3 h-3" /> રદ કરેલ (Cancelled / Rejected)
+                                <XCircle className="w-3 h-3" /> àª°àª¦ àª•àª°à«‡àª² (Cancelled / Rejected)
                               </span>
                             )}
                           </div>
@@ -646,88 +657,44 @@ export const AdminDashboardScreen: React.FC = () => {
                             {job.title}
                           </h3>
                           <p className="text-xs text-gray-600 mt-1">
-                            📍 {job.location} • 📅 {job.date} ({job.time})
+                            ðŸ“ {job.location} â€¢ ðŸ“… {job.date} ({job.time})
                           </p>
                         </div>
 
                         {/* Fee Badge */}
                         <div className="text-left sm:text-right bg-yellow-50 border border-accent/60 p-3 rounded-2xl shrink-0">
-                          <p className="text-[11px] font-bold text-gray-600 uppercase">પ્લેટફોર્મ ચાર્જ (₹20/worker)</p>
+                          <p className="text-[11px] font-bold text-gray-600 uppercase">Unique UPI Amount</p>
                           <p className="font-heading text-2xl font-black text-primary leading-none mt-0.5">
-                            ₹{fee}
+                            â‚¹{fee.toFixed(2)}
                           </p>
                           <p className="text-[10px] text-gray-500 font-medium">
-                            {job.workersRequired} શ્રમિકો × ₹20
+                            {job.workersRequired} àª¶à«àª°àª®àª¿àª•à«‹ Ã— â‚¹20 + ID checksum
                           </p>
                         </div>
                       </div>
 
-                      {/* Payment Screenshot Preview Box */}
-                      <div className="bg-gray-50 p-3.5 rounded-2xl border border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 w-full sm:w-auto">
-                          {screenshotUrl ? (
-                            <div 
-                              onClick={() => openPreviewMedia({
-                                url: screenshotUrl,
-                                title: `Payment Screenshot • Job ID #${job.id}`,
-                                jobId: job.id,
-                                subtitle: `${job.company} — ${job.title}`,
-                                amount: fee
-                              })}
-                              className="w-16 h-16 rounded-xl overflow-hidden border border-gray-300 cursor-pointer hover:opacity-80 transition-opacity shrink-0 bg-white"
-                              title="Click to view full screenshot"
-                            >
-                              <img 
-                                src={screenshotUrl} 
-                                alt={`Payment Proof Job ${job.id}`} 
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                          ) : (
-                            <div className="w-16 h-16 rounded-xl bg-gray-200 border border-dashed border-gray-400 flex items-center justify-center text-xs text-gray-500 font-bold shrink-0">
-                              No image
-                            </div>
+                      {/* UPI Reconciliation Info (No Screenshot Required) */}
+                      <div className="bg-gray-50 p-3.5 rounded-2xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-primary">
+                            UPI Note: <span className="font-mono">{job.upiNote || `Job ID ${job.id}`}</span> â€¢ Expected Amount: <span className="text-emerald-700">â‚¹{fee.toFixed(2)}</span>
+                          </p>
+                          <p className="text-[11px] text-gray-500 font-medium">
+                            àª¤àª®àª¾àª°àª¾ UPI àª¸à«àªŸà«‡àªŸàª®à«‡àª¨à«àªŸàª®àª¾àª‚ â‚¹{fee.toFixed(2)} àª¨à«€ àª°àª¸à«€àª¦ àªšàª•àª¾àª¸à«€àª¨à«‡ àª®àª‚àªœà«‚àª° àª•àª°à«‹
+                          </p>
+                          {job.cancellationReason && (
+                            <p className="text-[11px] font-bold text-red-600 mt-0.5">
+                              àª°àª¦ àª•àª°àªµàª¾àª¨à«àª‚ àª•àª¾àª°àª£: {job.cancellationReason}
+                            </p>
                           )}
-
-                          <div>
-                            <p className="text-xs font-bold text-primary">
-                              {screenshotUrl ? `પેમેન્ટ સ્ક્રીનશોટ ઉપલબ્ધ છે (Job ID: #${job.id})` : `સ્ક્રીનશોટ મળ્યો નથી (Job ID: #${job.id})`}
-                            </p>
-                            <p className="text-[11px] text-gray-500 font-medium">
-                              ચુકવણીની રકમ: ₹{fee} • રસીદ ચકાસીને મંજૂર કરો
-                            </p>
-                            {job.cancellationReason && (
-                              <p className="text-[11px] font-bold text-red-600 mt-0.5">
-                                રદ કરવાનું કારણ: {job.cancellationReason}
-                              </p>
-                            )}
-                          </div>
                         </div>
-
-                        {screenshotUrl && (
-                          <Button
-                            variant="outline"
-                            size="md"
-                            onClick={() => openPreviewMedia({
-                              url: screenshotUrl,
-                              title: `Payment Screenshot • Job ID #${job.id}`,
-                              jobId: job.id,
-                              subtitle: `${job.company} — ${job.title}`,
-                              amount: fee
-                            })}
-                            leftIcon={<Eye className="w-3.5 h-3.5" />}
-                            className="text-xs w-full sm:w-auto"
-                          >
-                            સ્ક્રીનશોટ મોટો કરો (View Proof)
-                          </Button>
-                        )}
                       </div>
 
                       {/* Admin Actions Bar */}
                       <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
                         {isCancelled ? (
                           <span className="text-xs font-bold text-gray-500 italic">
-                            આ કામ એડમિન દ્વારા રદ કરવામાં આવ્યું છે
+                            àª† àª•àª¾àª® àªàª¡àª®àª¿àª¨ àª¦à«àªµàª¾àª°àª¾ àª°àª¦ àª•àª°àªµàª¾àª®àª¾àª‚ àª†àªµà«àª¯à«àª‚ àª›à«‡
                           </span>
                         ) : (
                           <>
@@ -739,7 +706,7 @@ export const AdminDashboardScreen: React.FC = () => {
                               leftIcon={<X className="w-4 h-4" />}
                               className="text-xs"
                             >
-                              કામ રદ કરો (Cancel Job)
+                              àª•àª¾àª® àª°àª¦ àª•àª°à«‹ (Cancel Job)
                             </Button>
 
                             {/* Approve Button */}
@@ -751,7 +718,7 @@ export const AdminDashboardScreen: React.FC = () => {
                                 leftIcon={<Check className="w-4 h-4 stroke-[3]" />}
                                 className="text-xs"
                               >
-                                પેમેન્ટ મંજૂર કરો (Approve ₹{fee})
+                                àªªà«‡àª®à«‡àª¨à«àªŸ àª®àª‚àªœà«‚àª° àª•àª°à«‹ (Approve â‚¹{fee})
                               </Button>
                             )}
                           </>
@@ -765,262 +732,12 @@ export const AdminDashboardScreen: React.FC = () => {
           </div>
         )}
 
-        {/* Tab 1B: Dedicated Screenshots & Cloud Media Bucket Gallery */}
-        {activeTab === 'screenshots' && (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="font-heading text-lg font-bold text-primary">
-                  અપલોડ થયેલ પેમેન્ટ સ્ક્રીનશોટ્સ & Job ID લિસ્ટ ({totalScreenshotsCount})
-                </h3>
-                <p className="text-xs text-gray-500">
-                  દરેક સ્ક્રીનશોટ તેના 5-અંકના Job ID સાથે ક્લાઉડ બકેટમાં સેવ થયેલ છે.
-                </p>
-              </div>
-              <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 self-start sm:self-auto">
-                ☁️ Cloud Bucket Items: {cloudMedia.length}
-              </span>
-            </div>
-
-            {totalScreenshotsCount === 0 ? (
-              <div className="bg-white rounded-3xl p-10 text-center border border-gray-200 text-gray-500 text-sm">
-                હજુ સુધી કોઈ પેમેન્ટ સ્ક્રીનશોટ અપલોડ થયો નથી.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {jobsWithScreenshots.map((job) => {
-                  const screenshotUrl = resolveJobScreenshot(job);
-                  const fee = job.platformPostingFee || job.workersRequired * 20;
-                  const isPaid = job.paymentStatus === 'paid';
-                  const isCancelled = job.status === 'cancelled' || job.paymentStatus === 'rejected';
-                  return (
-                    <div
-                      key={`proof-${job.id}`}
-                      className="bg-white rounded-3xl border border-gray-200 shadow-2xs overflow-hidden flex flex-col"
-                    >
-                      <div className="p-3 bg-gray-900 text-white flex items-center justify-between gap-2">
-                        <span className="font-mono text-sm font-black text-yellow-300">
-                          Job ID: #{job.id}
-                        </span>
-                        <span className="text-xs font-black bg-white/15 px-2 py-0.5 rounded-full">
-                          ₹{fee}
-                        </span>
-                      </div>
-
-                      <div
-                        onClick={() =>
-                          openPreviewMedia({
-                            url: screenshotUrl,
-                            title: `Payment Screenshot • Job ID #${job.id}`,
-                            jobId: job.id,
-                            subtitle: `${job.company} — ${job.title}`,
-                            amount: fee
-                          })
-                        }
-                        className="h-48 bg-gray-100 cursor-pointer overflow-hidden relative group"
-                      >
-                        <img
-                          src={screenshotUrl}
-                          alt={`Job #${job.id} Screenshot`}
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform"
-                        />
-                        <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1">
-                          <Eye className="w-3 h-3" /> Zoom
-                        </span>
-                      </div>
-
-                      <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                        <div>
-                          <p className="text-xs font-extrabold text-primary line-clamp-1">{job.title}</p>
-                          <p className="text-[11px] text-gray-500 font-semibold">{job.company}</p>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              isCancelled
-                                ? 'bg-red-100 text-red-700'
-                                : isPaid
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {isCancelled ? 'Rejected/Cancelled' : isPaid ? 'Approved ✓' : 'Pending Approval'}
-                          </span>
-                          {!isPaid && !isCancelled && (
-                            <button
-                              type="button"
-                              onClick={() => handleApprove(job.id, job.title)}
-                              className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                            >
-                              મંજૂર કરો ✓
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {workersWithScreenshots.map((worker) => {
-                  const proofUrl = resolveWorkerActivationProof(worker);
-                  return (
-                    <div
-                      key={`worker-proof-${worker.id}`}
-                      className="bg-white rounded-3xl border border-gray-200 shadow-2xs overflow-hidden flex flex-col"
-                    >
-                      <div className="p-3 bg-emerald-900 text-white flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-black text-yellow-300">
-                          Worker ID: {worker.id}
-                        </span>
-                        <span className="text-xs font-black bg-white/15 px-2 py-0.5 rounded-full">
-                          ₹50 Fee
-                        </span>
-                      </div>
-                      <div
-                        onClick={() =>
-                          openPreviewMedia({
-                            url: proofUrl,
-                            title: `Worker Activation Receipt (${worker.name})`,
-                            subtitle: `ID: ${worker.id} • 📞 ${worker.phone}`,
-                            amount: 50
-                          })
-                        }
-                        className="h-48 bg-gray-100 cursor-pointer overflow-hidden relative"
-                      >
-                        <img
-                          src={proofUrl}
-                          alt={`${worker.name} Receipt`}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                      <div className="p-4">
-                        <p className="text-xs font-extrabold text-primary">{worker.name}</p>
-                        <p className="text-[11px] text-gray-500">📞 {worker.phone}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {referralsWithScreenshots.map((acc) => (
-                  <div
-                    key={`ref-proof-${acc.id}`}
-                    className="bg-white rounded-3xl border border-gray-200 shadow-2xs overflow-hidden flex flex-col"
-                  >
-                    <div className="p-3 bg-indigo-900 text-white flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-black text-yellow-300">
-                        Referral UPI: {acc.code}
-                      </span>
-                      <span className="text-xs font-black bg-white/15 px-2 py-0.5 rounded-full">
-                        ₹{acc.totalEarned}
-                      </span>
-                    </div>
-                    <div
-                      onClick={() =>
-                        openPreviewMedia({
-                          url: acc.upiScannerUrl!,
-                          title: `Referral UPI Scanner (${acc.ownerName})`,
-                          subtitle: `Code: ${acc.code} • 📞 ${acc.ownerPhone}`,
-                          amount: acc.totalEarned
-                        })
-                      }
-                      className="h-48 bg-gray-100 cursor-pointer overflow-hidden relative group"
-                    >
-                      <img
-                        src={acc.upiScannerUrl}
-                        alt={`Referral ${acc.code} UPI`}
-                        className="w-full h-full object-contain group-hover:scale-105 transition-transform"
-                      />
-                      <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1">
-                        <Eye className="w-3 h-3" /> Zoom
-                      </span>
-                    </div>
-                    <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                      <div>
-                        <p className="text-xs font-extrabold text-primary">{acc.ownerName}</p>
-                        <p className="text-[11px] text-gray-500">📞 {acc.ownerPhone}</p>
-                      </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          acc.payoutStatus === 'paid'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : acc.payoutStatus === 'verified'
-                            ? 'bg-blue-100 text-blue-700'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {acc.payoutStatus}
-                        </span>
-                        {acc.payoutStatus !== 'paid' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              verifyReferralPayout(acc.code, acc.payoutStatus === 'verified' ? 'paid' : 'verified');
-                              showToast(`✓ Referral ${acc.code} updated!`, 'success');
-                            }}
-                            className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                          >
-                            {acc.payoutStatus === 'verified' ? 'Mark Paid ✓' : 'Verify ✓'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {unmatchedCloudProofs.map((media) => (
-                  <div
-                    key={media.id}
-                    className="bg-white rounded-3xl border border-gray-200 shadow-2xs overflow-hidden flex flex-col"
-                  >
-                    <div className="p-3 bg-gray-700 text-white flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-black text-yellow-300">
-                        {media.jobId ? `Job #${media.jobId} (Draft/Media)` : media.folder}
-                      </span>
-                      {media.amount !== undefined && (
-                        <span className="text-xs font-black bg-white/15 px-2 py-0.5 rounded-full">
-                          ₹{media.amount}
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      onClick={() =>
-                        openPreviewMedia({
-                          url: media.dataUrl,
-                          title: `Cloud Media Screenshot (${media.folder})`,
-                          jobId: media.jobId,
-                          subtitle: `${media.ownerName || 'User'} • 📞 ${media.ownerPhone || ''}`,
-                          amount: media.amount
-                        })
-                      }
-                      className="h-48 bg-gray-100 cursor-pointer overflow-hidden relative group"
-                    >
-                      <img
-                        src={media.dataUrl}
-                        alt={media.id}
-                        className="w-full h-full object-contain group-hover:scale-105 transition-transform"
-                      />
-                      <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1">
-                        <Eye className="w-3 h-3" /> Zoom
-                      </span>
-                    </div>
-                    <div className="p-4">
-                      <p className="text-xs font-extrabold text-primary">{media.ownerName || 'Uploaded Proof'}</p>
-                      <p className="text-[11px] text-gray-500">
-                        {media.ownerPhone ? `📞 ${media.ownerPhone}` : new Date(media.createdAt).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
 
         {/* Tab 2: Contractors / Posters */}
         {activeTab === 'contractors' && (
           <div className="space-y-3">
             <h3 className="font-heading text-lg font-bold text-primary">
-              તમામ રજિસ્ટર્ડ કોન્ટ્રાક્ટર્સ / એમ્પ્લોયર્સ ({posters.length})
+              àª¤àª®àª¾àª® àª°àªœàª¿àª¸à«àªŸàª°à«àª¡ àª•à«‹àª¨à«àªŸà«àª°àª¾àª•à«àªŸàª°à«àª¸ / àªàª®à«àªªà«àª²à«‹àª¯àª°à«àª¸ ({posters.length})
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {posters.map((poster: PosterProfile) => {
@@ -1037,8 +754,8 @@ export const AdminDashboardScreen: React.FC = () => {
                           posterPhoto &&
                           openPreviewMedia({
                             url: posterPhoto,
-                            title: `${poster.companyName || poster.name} — Profile Photo`,
-                            subtitle: `📞 ${poster.phone} • ${poster.city}`
+                            title: `${poster.companyName || poster.name} â€” Profile Photo`,
+                            subtitle: `ðŸ“ž ${poster.phone} â€¢ ${poster.city}`
                           })
                         }
                         className={posterPhoto ? 'cursor-pointer shrink-0' : 'shrink-0'}
@@ -1056,7 +773,7 @@ export const AdminDashboardScreen: React.FC = () => {
                             {poster.companyName}
                           </h4>
                           {poster.verified && (
-                            <span className="text-xs text-blue-600" title="Verified Contractor">✓</span>
+                            <span className="text-xs text-blue-600" title="Verified Contractor">âœ“</span>
                           )}
                         </div>
                         <p className="text-xs font-semibold text-gray-600">{poster.name}</p>
@@ -1070,7 +787,7 @@ export const AdminDashboardScreen: React.FC = () => {
                       <span className="font-heading text-lg font-bold text-primary block leading-none">
                         {poster.totalJobsPosted}
                       </span>
-                      <span className="text-[10px] font-bold text-gray-500">કુલ જોબ્સ</span>
+                      <span className="text-[10px] font-bold text-gray-500">àª•à«àª² àªœà«‹àª¬à«àª¸</span>
                     </div>
                   </div>
 
@@ -1083,7 +800,7 @@ export const AdminDashboardScreen: React.FC = () => {
                       <Mail className="w-3.5 h-3.5 text-blue-600" />
                       <span>{poster.email}</span>
                     </p>
-                    <p className="text-[11px] text-gray-500">📍 {poster.city}</p>
+                    <p className="text-[11px] text-gray-500">ðŸ“ {poster.city}</p>
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
@@ -1095,7 +812,7 @@ export const AdminDashboardScreen: React.FC = () => {
                           : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                       }`}
                     >
-                      {poster.verified ? '✓ ચકાસાયેલ (Verified)' : 'Verify Contractor'}
+                      {poster.verified ? 'âœ“ àªšàª•àª¾àª¸àª¾àª¯à«‡àª² (Verified)' : 'Verify Contractor'}
                     </button>
 
                     <a
@@ -1118,10 +835,10 @@ export const AdminDashboardScreen: React.FC = () => {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-heading text-lg font-bold text-primary">
-                  શ્રમિક પ્રોફાઇલ અને વેરિફિકેશન ({workers.length})
+                  àª¶à«àª°àª®àª¿àª• àªªà«àª°à«‹àª«àª¾àª‡àª² àª…àª¨à«‡ àªµà«‡àª°àª¿àª«àª¿àª•à«‡àª¶àª¨ ({workers.length})
                 </h3>
                 <p className="text-xs text-gray-500">
-                  રેફરલ્સ અથવા ₹50 ફી ચકાસીને શ્રમિકોને કામ માટે મંજૂર કરો (Admin can approve anytime)
+                  àª°à«‡àª«àª°àª²à«àª¸ àª…àª¥àªµàª¾ â‚¹50 àª«à«€ àªšàª•àª¾àª¸à«€àª¨à«‡ àª¶à«àª°àª®àª¿àª•à«‹àª¨à«‡ àª•àª¾àª® àª®àª¾àªŸà«‡ àª®àª‚àªœà«‚àª° àª•àª°à«‹ (Admin can approve anytime)
                 </p>
               </div>
 
@@ -1135,10 +852,10 @@ export const AdminDashboardScreen: React.FC = () => {
                       : 'text-gray-600 hover:text-primary'
                   }`}
                 >
-                  બધા ({workers.length})
+                  àª¬àª§àª¾ ({workers.length})
                 </button>
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-                  કુલ શ્રમિકો: {workers.length}
+                  àª•à«àª² àª¶à«àª°àª®àª¿àª•à«‹: {workers.length}
                 </span>
               </div>
             </div>
@@ -1167,8 +884,8 @@ export const AdminDashboardScreen: React.FC = () => {
                               workerPhoto &&
                               openPreviewMedia({
                                 url: workerPhoto,
-                                title: `${worker.name} — Live Selfie Photo`,
-                                subtitle: `Worker ID: ${worker.id} • 📞 ${worker.phone}`
+                                title: `${worker.name} â€” Live Selfie Photo`,
+                                subtitle: `Worker ID: ${worker.id} â€¢ ðŸ“ž ${worker.phone}`
                               })
                             }
                             className={workerPhoto ? 'cursor-pointer shrink-0' : 'shrink-0'}
@@ -1190,9 +907,9 @@ export const AdminDashboardScreen: React.FC = () => {
                               </span>
                             </div>
                             <p className="text-xs font-bold text-emerald-700 mt-0.5">
-                              📞 {worker.phone}
+                              ðŸ“ž {worker.phone}
                             </p>
-                            <p className="text-xs text-gray-500">📍 {worker.city}</p>
+                            <p className="text-xs text-gray-500">ðŸ“ {worker.city}</p>
                           </div>
                         </div>
 
@@ -1201,7 +918,7 @@ export const AdminDashboardScreen: React.FC = () => {
                             {worker.workUnitType}
                           </span>
                           <p className="text-[11px] font-bold text-gray-500 mt-1">
-                            ★ {worker.rating} • {worker.completedJobsCount} જોબ્સ
+                            â˜… {worker.rating} â€¢ {worker.completedJobsCount} àªœà«‹àª¬à«àª¸
                           </p>
                         </div>
                       </div>
@@ -1209,39 +926,39 @@ export const AdminDashboardScreen: React.FC = () => {
                       {/* Verification Status Details Box */}
                       <div className="p-3 bg-gray-50 rounded-2xl border border-gray-100 text-xs space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-gray-600">નોંધણી પદ્ધતિ (Method):</span>
+                          <span className="font-bold text-gray-600">àª¨à«‹àª‚àª§àª£à«€ àªªàª¦à«àª§àª¤àª¿ (Method):</span>
                           {worker.activationMethod === 'referral' ? (
                             <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                              👥 રેફરલ: {worker.referralCount || 0} / ૪ મિત્રો
+                              ðŸ‘¥ àª°à«‡àª«àª°àª²: {worker.referralCount || 0} / à«ª àª®àª¿àª¤à«àª°à«‹
                             </span>
                           ) : worker.activationMethod === 'paid_50' ? (
                             <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                              💳 ₹50 ઓનલાઇન ફી
+                              ðŸ’³ â‚¹50 àª“àª¨àª²àª¾àª‡àª¨ àª«à«€
                             </span>
                           ) : (
                             <span className="font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded">
-                              સામાન્ય નોંધણી
+                              àª¸àª¾àª®àª¾àª¨à«àª¯ àª¨à«‹àª‚àª§àª£à«€
                             </span>
                           )}
                         </div>
 
                         {activationProof && (
                           <div className="flex items-center justify-between pt-1 border-t border-gray-200/60">
-                            <span className="text-gray-600 font-semibold">ચુકવણી રસીદ:</span>
+                            <span className="text-gray-600 font-semibold">àªšà«àª•àªµàª£à«€ àª°àª¸à«€àª¦:</span>
                             <button
                               type="button"
                               onClick={() =>
                                 openPreviewMedia({
                                   url: activationProof,
                                   title: `Worker Activation Receipt (${worker.name})`,
-                                  subtitle: `Worker ID: ${worker.id} • 📞 ${worker.phone}`,
+                                  subtitle: `Worker ID: ${worker.id} â€¢ ðŸ“ž ${worker.phone}`,
                                   amount: 50
                                 })
                               }
                               className="text-xs font-bold text-blue-700 hover:text-blue-800 flex items-center gap-1 underline"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              <span>સ્ક્રીનશોટ જુઓ (View Receipt)</span>
+                              <span>àª¸à«àª•à«àª°à«€àª¨àª¶à«‹àªŸ àªœà«àª“ (View Receipt)</span>
                             </button>
                           </div>
                         )}
@@ -1288,7 +1005,7 @@ export const AdminDashboardScreen: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-heading text-lg font-bold text-primary">
-                  શ્રમિક વિવાદ અને ફરિયાદો (Reported Disputes)
+                  àª¶à«àª°àª®àª¿àª• àªµàª¿àªµàª¾àª¦ àª…àª¨à«‡ àª«àª°àª¿àª¯àª¾àª¦à«‹ (Reported Disputes)
                 </h3>
                 <p className="text-xs text-gray-500">Dispute resolution desk for lemonabuses@gmail.com</p>
               </div>
@@ -1312,21 +1029,21 @@ export const AdminDashboardScreen: React.FC = () => {
                         {disp.category}
                       </h4>
                       <p className="text-xs text-gray-600">
-                        સંબંધિત જોબ: <strong>{disp.jobTitle}</strong> ({disp.company})
+                        àª¸àª‚àª¬àª‚àª§àª¿àª¤ àªœà«‹àª¬: <strong>{disp.jobTitle}</strong> ({disp.company})
                       </p>
                     </div>
 
                     <div className="text-right">
-                      <span className="text-xs font-bold text-gray-500 uppercase block">વિવાદિત રકમ</span>
+                      <span className="text-xs font-bold text-gray-500 uppercase block">àªµàª¿àªµàª¾àª¦àª¿àª¤ àª°àª•àª®</span>
                       <span className="font-heading text-xl font-bold text-red-600">
-                        ₹{disp.disputedAmount}
+                        â‚¹{disp.disputedAmount}
                       </span>
                     </div>
                   </div>
 
                   <div className="p-3 bg-red-50/60 rounded-2xl border border-red-100 text-xs text-gray-800 leading-relaxed">
-                    <strong>ફરિયાદી શ્રમિક:</strong> {disp.workerName} (📞 {disp.workerPhone})<br />
-                    <strong>વિગત:</strong> {disp.statement}
+                    <strong>àª«àª°àª¿àª¯àª¾àª¦à«€ àª¶à«àª°àª®àª¿àª•:</strong> {disp.workerName} (ðŸ“ž {disp.workerPhone})<br />
+                    <strong>àªµàª¿àª—àª¤:</strong> {disp.statement}
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
@@ -1355,11 +1072,11 @@ export const AdminDashboardScreen: React.FC = () => {
         {activeTab === 'deletion_requests' && (
           <div className="space-y-3">
             <h3 className="font-heading text-base font-extrabold text-primary px-1">
-              ડેટા ડિલીટ કરવાની વિનંતીઓ (Data Deletion Requests)
+              àª¡à«‡àªŸàª¾ àª¡àª¿àª²à«€àªŸ àª•àª°àªµàª¾àª¨à«€ àªµàª¿àª¨àª‚àª¤à«€àª“ (Data Deletion Requests)
             </h3>
             {dataDeletionRequests.length === 0 ? (
               <div className="bg-white rounded-3xl p-8 border border-gray-200 text-center text-sm text-secondary font-semibold">
-                હજુ સુધી કોઈ ડેટા ડિલીટ કરવાની વિનંતી આવી નથી.
+                àª¹àªœà« àª¸à«àª§à«€ àª•à«‹àªˆ àª¡à«‡àªŸàª¾ àª¡àª¿àª²à«€àªŸ àª•àª°àªµàª¾àª¨à«€ àªµàª¿àª¨àª‚àª¤à«€ àª†àªµà«€ àª¨àª¥à«€.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1372,7 +1089,7 @@ export const AdminDashboardScreen: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-xs font-semibold text-secondary">
-                      Phone: +91 {req.phone} • Role: {req.role}
+                      Phone: +91 {req.phone} â€¢ Role: {req.role}
                     </p>
                     <p className="text-xs text-gray-700 bg-gray-50 p-2 rounded-xl">{req.reason}</p>
                     <p className="text-[10px] text-gray-400">{new Date(req.requestedAt).toLocaleString()}</p>
@@ -1380,6 +1097,140 @@ export const AdminDashboardScreen: React.FC = () => {
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Tab: Nakas Map Manager */}
+        {activeTab === 'nakas' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-2xs space-y-4">
+              <div>
+                <h3 className="font-heading text-base font-extrabold text-primary flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-amber-500" />
+                  <span>Add New Naka on Map</span>
+                </h3>
+                <p className="text-xs text-secondary mt-0.5">
+                  Admin-added Nakas appear immediately in Worker registration, Worker Map, and Poster Map & Search.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  value={newNakaName}
+                  onChange={(e) => setNewNakaName(e.target.value)}
+                  placeholder="Naka Name (English, e.g. Bopal)"
+                  className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                />
+                <input
+                  type="text"
+                  value={newNakaNameGu}
+                  onChange={(e) => setNewNakaNameGu(e.target.value)}
+                  placeholder="àª—à«àªœàª°àª¾àª¤à«€ àª¨àª¾àª® (Optional)"
+                  className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={newNakaRadius}
+                  onChange={(e) => setNewNakaRadius(Number(e.target.value) || 3)}
+                  placeholder="Radius (km)"
+                  className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-primary outline-none"
+                />
+              </div>
+
+              <LocationPicker
+                initialAddress={newNakaName}
+                initialCoords={newNakaCoords}
+                onLocationSelect={(addr, coords) => {
+                  setNewNakaCoords(coords);
+                  if (!newNakaName.trim() && addr) {
+                    setNewNakaName(addr.split(',')[0].trim());
+                  }
+                }}
+              />
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-secondary">
+                  Selected Coords: {newNakaCoords.lat.toFixed(5)}, {newNakaCoords.lng.toFixed(5)}
+                </span>
+                <Button
+                  size="md"
+                  onClick={() => {
+                    if (newNakaName.trim().length < 2) {
+                      showToast('Please enter a Naka name', 'error');
+                      return;
+                    }
+                    const created = addNaka({
+                      name: newNakaName.trim(),
+                      nameGu: newNakaNameGu.trim() || undefined,
+                      nameHi: newNakaNameHi.trim() || undefined,
+                      lat: newNakaCoords.lat,
+                      lng: newNakaCoords.lng,
+                      radiusKm: newNakaRadius,
+                      active: true,
+                      createdBy: 'admin'
+                    });
+                    setNewNakaName('');
+                    setNewNakaNameGu('');
+                    setNewNakaNameHi('');
+                    showToast(`âœ“ Added Naka "${created.name}" to Firestore & Maps!`, 'success');
+                  }}
+                >
+                  + Add Naka to Map
+                </Button>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-4 border border-gray-200 shadow-2xs space-y-3">
+              <h4 className="font-heading text-sm font-extrabold text-primary">
+                Live Nakas Map Preview ({nakas.length})
+              </h4>
+              <OpenStreetMap
+                center={[newNakaCoords.lat, newNakaCoords.lng]}
+                zoom={12}
+                nakas={nakas}
+                height="280px"
+                onSelectNaka={(naka) => setNewNakaCoords({ lat: naka.lat, lng: naka.lng })}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-2">
+                {nakas.map((naka) => (
+                  <div
+                    key={naka.id}
+                    className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+                      naka.active !== false ? 'bg-amber-50/50 border-amber-200' : 'bg-gray-50 border-gray-200 opacity-60'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-primary truncate">{naka.name}</p>
+                      <p className="text-[10px] font-semibold text-secondary">
+                        {naka.lat.toFixed(4)}, {naka.lng.toFixed(4)} â€¢ {naka.radiusKm || 3} km
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleNakaActive(naka.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-extrabold ${
+                          naka.active !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {naka.active !== false ? 'Active' : 'Paused'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeNaka(naka.id)}
+                        className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100"
+                        title="Remove Naka"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -1393,7 +1244,7 @@ export const AdminDashboardScreen: React.FC = () => {
                   <span>Admin Test Environment (Live Jobs Lifecycle)</span>
                 </h3>
                 <p className="text-xs text-purple-800 font-medium mt-0.5">
-                  અહીંથી કોઈ પણ લાઇવ જોબ Approve કે Complete કરીને Worker અને Job Poster બંને માટે Rating Popup અને Post-Completion અસર ચકાસો.
+                  àª…àª¹à«€àª‚àª¥à«€ àª•à«‹àªˆ àªªàª£ àª²àª¾àª‡àªµ àªœà«‹àª¬ Approve àª•à«‡ Complete àª•àª°à«€àª¨à«‡ Worker àª…àª¨à«‡ Job Poster àª¬àª‚àª¨à«‡ àª®àª¾àªŸà«‡ Rating Popup àª…àª¨à«‡ Post-Completion àª…àª¸àª° àªšàª•àª¾àª¸à«‹.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -1419,7 +1270,7 @@ export const AdminDashboardScreen: React.FC = () => {
             <div className="space-y-3">
               {jobs.filter((j) => j.status !== 'cancelled').length === 0 ? (
                 <div className="bg-white rounded-3xl p-8 border border-gray-200 text-center text-sm text-secondary font-semibold">
-                  કોઈ લાઇવ જોબ ઉપલબ્ધ નથી.
+                  àª•à«‹àªˆ àª²àª¾àª‡àªµ àªœà«‹àª¬ àª‰àªªàª²àª¬à«àª§ àª¨àª¥à«€.
                 </div>
               ) : (
                 jobs
@@ -1460,7 +1311,7 @@ export const AdminDashboardScreen: React.FC = () => {
                               {job.title}
                             </h4>
                             <p className="text-xs text-secondary font-semibold">
-                              {job.company} • {job.date} ({job.time}) • Workers: {job.workersAssignedCount}/{job.workersRequired}
+                              {job.company} â€¢ {job.date} ({job.time}) â€¢ Workers: {job.workersAssignedCount}/{job.workersRequired}
                             </p>
                           </div>
 
@@ -1471,7 +1322,7 @@ export const AdminDashboardScreen: React.FC = () => {
                                 size="md"
                                 onClick={() => {
                                   approveJobPayment(job.id);
-                                  showToast(`✓ [TEST] ${job.title} Approved!`, 'success');
+                                  showToast(`âœ“ [TEST] ${job.title} Approved!`, 'success');
                                 }}
                                 leftIcon={<Check className="w-4 h-4 text-accent" />}
                               >
@@ -1484,7 +1335,7 @@ export const AdminDashboardScreen: React.FC = () => {
                                 size="md"
                                 onClick={() => {
                                   completeJob(job.id);
-                                  showToast(`✓ [TEST] ${job.title} Marked Completed!`, 'success');
+                                  showToast(`âœ“ [TEST] ${job.title} Marked Completed!`, 'success');
                                 }}
                                 leftIcon={<CheckCircle2 className="w-4 h-4" />}
                               >
@@ -1497,19 +1348,19 @@ export const AdminDashboardScreen: React.FC = () => {
                         {/* Post-completion status preview for both Worker & Job Poster */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-gray-100 text-xs">
                           <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-                            <p className="font-extrabold text-emerald-900">👷 Worker Side Effect</p>
+                            <p className="font-extrabold text-emerald-900">ðŸ‘· Worker Side Effect</p>
                             <p className="text-emerald-800 mt-0.5">
                               {isCompleted
-                                ? `✓ Job completed — Rating Popup triggered for assigned workers (${workerRatingsCount} rated contractor). Moves to My Work → પૂર્ણ કામ.`
-                                : 'Pending completion — Once completed, worker sees Contractor Rating Popup & availability unlocks.'}
+                                ? `âœ“ Job completed â€” Rating Popup triggered for assigned workers (${workerRatingsCount} rated contractor). Moves to My Work â†’ àªªà«‚àª°à«àª£ àª•àª¾àª®.`
+                                : 'Pending completion â€” Once completed, worker sees Contractor Rating Popup & availability unlocks.'}
                             </p>
                           </div>
                           <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200">
-                            <p className="font-extrabold text-blue-900">🏢 Job Poster Side Effect</p>
+                            <p className="font-extrabold text-blue-900">ðŸ¢ Job Poster Side Effect</p>
                             <p className="text-blue-800 mt-0.5">
                               {isCompleted
-                                ? `✓ Job completed — End-of-day Worker Batch Rating Popup triggered (${posterRatingsCount} workers rated).`
-                                : 'Pending completion — Once completed, contractor sees Rating Popup for all workers on this job.'}
+                                ? `âœ“ Job completed â€” End-of-day Worker Batch Rating Popup triggered (${posterRatingsCount} workers rated).`
+                                : 'Pending completion â€” Once completed, contractor sees Rating Popup for all workers on this job.'}
                             </p>
                           </div>
                         </div>
@@ -1527,8 +1378,8 @@ export const AdminDashboardScreen: React.FC = () => {
       <Dialog
         isOpen={!!previewMedia}
         onClose={() => setPreviewMedia(null)}
-        title={previewMedia?.title || 'ચુકવણી સ્ક્રીનશોટ (Payment Proof Screenshot)'}
-        confirmText="બંધ કરો (Close)"
+        title={previewMedia?.title || 'àªšà«àª•àªµàª£à«€ àª¸à«àª•à«àª°à«€àª¨àª¶à«‹àªŸ (Payment Proof Screenshot)'}
+        confirmText="àª¬àª‚àª§ àª•àª°à«‹ (Close)"
         onConfirm={() => setPreviewMedia(null)}
         maxWidthClass="max-w-2xl"
       >
@@ -1547,7 +1398,7 @@ export const AdminDashboardScreen: React.FC = () => {
                   )}
                 </div>
                 {previewMedia.amount !== undefined && (
-                  <span className="font-black text-emerald-700">₹{previewMedia.amount}</span>
+                  <span className="font-black text-emerald-700">â‚¹{previewMedia.amount}</span>
                 )}
               </div>
             )}
@@ -1555,7 +1406,7 @@ export const AdminDashboardScreen: React.FC = () => {
               {previewImgError ? (
                 <div className="py-12 px-4 text-center text-gray-300 space-y-2">
                   <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto" />
-                  <p className="text-xs font-bold">સ્ક્રીનશોટ લોડ થઈ શક્યો નથી (Image failed to load)</p>
+                  <p className="text-xs font-bold">àª¸à«àª•à«àª°à«€àª¨àª¶à«‹àªŸ àª²à«‹àª¡ àª¥àªˆ àª¶àª•à«àª¯à«‹ àª¨àª¥à«€ (Image failed to load)</p>
                 </div>
               ) : (
                 <img 
@@ -1567,7 +1418,7 @@ export const AdminDashboardScreen: React.FC = () => {
               )}
             </div>
             <p className="text-xs text-gray-500 text-center font-medium">
-              ખાતરી કરો કે UPI ટ્રાન્ઝેક્શન આઈડી, Job ID અને રકમ બરાબર છે.
+              àª–àª¾àª¤àª°à«€ àª•àª°à«‹ àª•à«‡ UPI àªŸà«àª°àª¾àª¨à«àªà«‡àª•à«àª¶àª¨ àª†àªˆàª¡à«€, Job ID àª…àª¨à«‡ àª°àª•àª® àª¬àª°àª¾àª¬àª° àª›à«‡.
             </p>
           </div>
         )}
@@ -1577,23 +1428,23 @@ export const AdminDashboardScreen: React.FC = () => {
       <Dialog
         isOpen={!!jobToCancel}
         onClose={() => setJobToCancel(null)}
-        title="કામ રદ કરવું છે? (Cancel Job Due to Non-Payment)"
-        confirmText="હા, કામ રદ કરો (Cancel Job)"
+        title="àª•àª¾àª® àª°àª¦ àª•àª°àªµà«àª‚ àª›à«‡? (Cancel Job Due to Non-Payment)"
+        confirmText="àª¹àª¾, àª•àª¾àª® àª°àª¦ àª•àª°à«‹ (Cancel Job)"
         confirmVariant="danger"
-        cancelText="પાછા જાઓ"
+        cancelText="àªªàª¾àª›àª¾ àªœàª¾àª“"
         onConfirm={handleConfirmCancel}
       >
         {jobToCancel && (
           <div className="space-y-3">
             <p className="text-sm text-gray-700">
-              શું તમે ખરેખર <strong>"{jobToCancel.title}"</strong> ({jobToCancel.company}) નું કામ રદ કરવા માંગો છો?
+              àª¶à«àª‚ àª¤àª®à«‡ àª–àª°à«‡àª–àª° <strong>"{jobToCancel.title}"</strong> ({jobToCancel.company}) àª¨à«àª‚ àª•àª¾àª® àª°àª¦ àª•àª°àªµàª¾ àª®àª¾àª‚àª—à«‹ àª›à«‹?
             </p>
             <div className="p-3 bg-red-50 rounded-2xl border border-red-200 text-xs text-red-900 font-semibold">
-              ⚠️ કામ રદ કરવાથી તે શ્રમિકોની યાદીમાંથી હટી જશે અને કોન્ટ્રાક્ટરને જાણ કરવામાં આવશે.
+              âš ï¸ àª•àª¾àª® àª°àª¦ àª•àª°àªµàª¾àª¥à«€ àª¤à«‡ àª¶à«àª°àª®àª¿àª•à«‹àª¨à«€ àª¯àª¾àª¦à«€àª®àª¾àª‚àª¥à«€ àª¹àªŸà«€ àªœàª¶à«‡ àª…àª¨à«‡ àª•à«‹àª¨à«àªŸà«àª°àª¾àª•à«àªŸàª°àª¨à«‡ àªœàª¾àª£ àª•àª°àªµàª¾àª®àª¾àª‚ àª†àªµàª¶à«‡.
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
-                રદ કરવાનું કારણ (Reason for Cancellation):
+                àª°àª¦ àª•àª°àªµàª¾àª¨à«àª‚ àª•àª¾àª°àª£ (Reason for Cancellation):
               </label>
               <textarea
                 rows={2}

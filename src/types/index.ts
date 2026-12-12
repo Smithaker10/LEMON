@@ -45,12 +45,17 @@ export interface GroupMember {
 
 export interface WorkerProfile {
   id: string;
+  firebaseUid?: string;
+  associatedEmails?: string[];
   name: string;
-  phone: string; // Worker phone is stored in worker profile, but NEVER exposed to job posters
-  aadhaarNumber?: string; // 12-digit Aadhaar number for worker identity verification
-  photoUrl: string; // Worker photo is stored, but NEVER exposed to job posters (only initials/avatar badge)
+  phone: string; // Worker phone is stored in private user/worker record, NEVER exposed to job posters
+  aadhaarNumber?: string; // Masked XXXX-XXXX-1234 in client/cloud
+  aadhaarMasked?: string;
+  aadhaarHash?: string;
+  photoUrl: string;
   city: string;
   naka?: string;
+  nakaId?: string;
   locationCoords: { lat: number; lng: number };
   skills: string[];
   workerType?: 'majur' | 'kaarigar';
@@ -160,7 +165,11 @@ export interface Job {
   title: string;
   company: string;
   posterId: string;
+  posterUid?: string;
   posterPhone?: string;
+  nakaId?: string;
+  expectedAmount?: number;
+  upiNote?: string;
   posterType: PosterType;
   category: SkillCategory;
   location: string;
@@ -242,12 +251,17 @@ export interface ChatMessage {
 
 export interface PosterProfile {
   id: string;
+  firebaseUid?: string;
+  associatedEmails?: string[];
   name: string;
   companyName: string;
   posterType: PosterType;
   city: string;
   email: string;
   phone: string;
+  aadhaarNumber?: string;
+  aadhaarMasked?: string;
+  aadhaarHash?: string;
   photoUrl?: string;
   locationCoords: { lat: number; lng: number };
   verified: boolean;

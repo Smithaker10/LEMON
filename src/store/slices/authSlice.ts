@@ -3,6 +3,7 @@ import i18n from '../../i18n';
 import { AppState, AuthSlice, DEFAULT_POSTER, DEFAULT_PROFILE } from '../types';
 import { DataDeletionRequest, Language, PosterProfile, WorkerProfile } from '../../types';
 import { clearAdminSessionToken, normalizeCloudPhone, saveRecordToCloud } from '../../services/cloudSync';
+import { DEFAULT_NAKAS, NakaPoint } from '../../data/nakasCatalog';
 
 export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, get) => ({
   currentPortal: 'worker',
@@ -12,6 +13,40 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
 
   isAuthenticated: false,
   phone: '',
+  googleEmail: '',
+  firebaseUid: '',
+  setGoogleSession: (email, uid) => set({ googleEmail: email, firebaseUid: uid }),
+  nakas: DEFAULT_NAKAS,
+  addNaka: (nakaInput) => {
+    const slug = nakaInput.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    const naka: NakaPoint = {
+      ...nakaInput,
+      id: `${slug || 'naka'}_${Date.now().toString().slice(-4)}`,
+      active: nakaInput.active ?? true,
+      createdAt: new Date().toISOString()
+    };
+    saveRecordToCloud('nakas', naka);
+    set((s) => ({ nakas: [...s.nakas, naka] }));
+    return naka;
+  },
+  toggleNakaActive: (nakaId) => {
+    set((s) => {
+      const next = s.nakas.map((n) => (n.id === nakaId ? { ...n, active: !n.active } : n));
+      const updated = next.find((n) => n.id === nakaId);
+      if (updated) saveRecordToCloud('nakas', updated);
+      return { nakas: next };
+    });
+  },
+  removeNaka: (nakaId) => {
+    set((s) => {
+      const target = s.nakas.find((n) => n.id === nakaId);
+      if (target) saveRecordToCloud('nakas', { ...target, deleted: true });
+      return { nakas: s.nakas.filter((n) => n.id !== nakaId) };
+    });
+  },
   hasSelectedLanguage: false,
   isOnboarded: false,
   language: 'gu',
@@ -45,7 +80,6 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
               isOnboarded: false,
               isPosterOnboarded: false,
               hasSelectedRole: false,
-              hasSelectedLanguage: false,
               isAuthenticated: false
             }
           : {})
@@ -187,6 +221,8 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
       isOnboarded: false,
       isPosterOnboarded: false,
       phone: '',
+      googleEmail: '',
+      firebaseUid: '',
       profile: DEFAULT_PROFILE,
       posterProfile: DEFAULT_POSTER,
       pendingJobDraft: null,

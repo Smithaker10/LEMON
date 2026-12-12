@@ -253,11 +253,11 @@ export const App: React.FC = () => {
     );
   }
 
-  // 1. Authentication Flow
-  if (!isAuthenticated) {
+  // 1. Pre-Login Language Selection Flow
+  if (!hasSelectedLanguage) {
     return (
       <div className="min-h-screen bg-background text-primary">
-        <AuthScreen />
+        <LanguageSelectScreen />
         <Toast />
         <RatingPopupModal />
       <AppUpdateModal
@@ -269,11 +269,11 @@ export const App: React.FC = () => {
     );
   }
 
-  // 2. Language Selection Flow (PRD: The very first screen after login should ask: Choose your language)
-  if (!hasSelectedLanguage) {
+  // 2. Authentication Flow (Google Sign-In -> Phone OTP -> Role -> Live Selfie)
+  if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-background text-primary">
-        <LanguageSelectScreen />
+        <AuthScreen />
         <Toast />
         <RatingPopupModal />
       <AppUpdateModal

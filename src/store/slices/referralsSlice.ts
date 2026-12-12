@@ -204,6 +204,7 @@ export const createReferralsSlice: StateCreator<AppState, [], [], ReferralsSlice
 
         return {
           cloudMedia: nextCloudMedia,
+          nakas: mergeById(state.nakas, remote.nakas || []),
           referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
           jobPaymentRequests: mergeById(state.jobPaymentRequests, remote.paymentRequests || []),
           jobs: hydrated.jobs,
@@ -241,6 +242,7 @@ export const createReferralsSlice: StateCreator<AppState, [], [], ReferralsSlice
         const hydrated = hydrateEntitiesWithMedia(mergedJobs, mergedWorkers, mergedPosters, nextCloudMedia);
         return {
           cloudMedia: nextCloudMedia,
+          nakas: mergeById(state.nakas, remote.nakas || []),
           referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
           jobPaymentRequests: mergeById(state.jobPaymentRequests, remote.paymentRequests || []),
           jobs: hydrated.jobs,

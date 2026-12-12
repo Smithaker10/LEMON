@@ -18,6 +18,7 @@ export const WorkerMapHome: React.FC = () => {
   const {
     jobs,
     posters,
+    nakas,
     profile,
     notifications,
     isAvailableToday,
@@ -218,8 +219,13 @@ export const WorkerMapHome: React.FC = () => {
           center={mapCenter}
           zoom={13}
           jobs={appliedJobOnSelectedDate ? [appliedJobOnSelectedDate] : dateFilteredJobs}
+          nakas={nakas.filter((n) => n.active !== false)}
           selectedJobId={selectedJob?.id}
           onSelectJob={handleSelectJob}
+          onSelectNaka={(naka) => {
+            setMapCenter([naka.lat, naka.lng]);
+            showToast(`📍 ${naka.name}`, 'info');
+          }}
           fullScreen
         />
       </div>

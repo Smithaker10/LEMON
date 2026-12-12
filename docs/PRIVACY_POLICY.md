@@ -1,29 +1,21 @@
-# Privacy Policy — Digital Labour Naka (LEMON)
+# Privacy Policy — Digital Labour Naka
 
-**Effective Date:** December 8, 2026  
-**Contact & Support Email:** `lemonabuses@gmail.com`
+**Last Updated:** December 9, 2026  
+**Package Name:** `com.lemon.digital_labour_naka`  
+**Contact:** `lemonabuses@gmail.com`
 
 ## 1. Information We Collect
-Digital Labour Naka ("we", "our", "the App") collects only the minimum data needed to connect daily-wage workers, work teams, and contractors/job posters:
-- **Account & Profile Info:** Phone number, full name / business name, Naka area, trade skills, unit type (individual/group/family/friends), daily wage rate, and optional profile photo.
-- **Job & Attendance Records:** Job title, work date/shift, site location/coordinates, QR attendance check-in status, and dispute reports.
-- **Audio & Media:** Optional voice job descriptions, group chat voice notes, worker activation proofs, and referral UPI scanner proofs.
+- **Account & Identity Info**: Google email address (via Firebase Google Sign-In), 10-digit mobile phone number (for further communication & account linking), name, gender, and selected role (Worker or Job Poster).
+- **Government ID Verification (Aadhaar)**: Mandatory for Job Posters and optional for Workers. Aadhaar numbers are **masked (`XXXX-XXXX-1234`)** and stored with a **SHA-256 hash** for uniqueness; raw 12-digit Aadhaar numbers are never displayed to other users.
+- **Profile Photo (Live Selfie)**: Compressed on-device to `100×100 px` (`< 100 KB` JPEG) and stored in Supabase Storage (`profile_photos` / `worker_photos` / `poster_photos`).
+- **Location & Naka Selection**: Selected Naka hub (e.g., Akhbar Nagar, Ghatlodia, Paldi, Palak, Gurukul, Sarkhej) and job-site GPS coordinates selected by Job Posters.
+- **Work, Ratings & Chat**: Skills/categories, 4-day availability dates, job assignments, ratings, disputes, and job-scoped chat messages (expired after job completion).
+- **Optional Voice Job Descriptions**: Audio recordings attached to job postings.
 
-## 2. Android Permissions Used (At Point of Use)
-- **Camera (`CAMERA`):** Used only when you actively scan a job attendance QR code or capture a profile/check-in photo.
-- **Microphone (`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`):** Used only when you actively record a voice job description or voice chat message.
-- **Location (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`):** Used only to center the job map and match nearby work/workers.
-- **Internet (`INTERNET`):** Used to sync job listings, profiles, chats, and verification updates over HTTPS.
+## 2. How We Use & Protect Data
+- **Privacy Isolation**: Worker phone numbers and Aadhaar details are **never** shown in Job Poster Naka directories. Posters view Workers by `workerId`, compressed photo, rating, work history, and 4-day availability only.
+- **Infrastructure**: Authentication & structured records run on **Google Firebase** (Auth & Cloud Firestore `asia-south1`) with Firestore Security Rules; compressed media runs on **Supabase Storage** over HTTPS/TLS.
+- **Payments**: Platform fees are paid externally via UPI deep-link (`upi://pay?...`). No payment card numbers or payment screenshots are collected or stored.
 
-## 3. Storage & Security
-- Data is transmitted exclusively over HTTPS (`usesCleartextTraffic="false"`).
-- Application data is stored in AWS DynamoDB (`ap-south-1` Mumbai) behind API Gateway with no AWS IAM credentials bundled in client binaries.
-- Android automatic device cloud backup is disabled (`allowBackup="false"`).
-
-## 4. Data Sharing & Retention
-- Job details (site address, wage, shift) and assigned contact numbers are visible only as needed to coordinate active work between workers and job posters.
-- Media objects uploaded via presigned S3 URLs expire according to the 1-day bucket lifecycle policy unless referenced in an active dispute.
-- We do **not** sell personal data or share it with third-party advertising networks.
-
-## 5. Your Rights & Account Deletion
-You may request deletion of your account and personal records at any time from inside the app (**Settings > Request Data Deletion**) or by emailing **`lemonabuses@gmail.com`**. See [`DATA_DELETION.md`](./DATA_DELETION.md) for full details.
+## 3. Data Deletion
+You may request deletion of your account and personal data at any time from **Settings → Security & Delete My Data** inside the app, or by following `docs/DATA_DELETION.md`.

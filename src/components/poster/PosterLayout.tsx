@@ -181,7 +181,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
           <div className="grid grid-cols-3 h-16 items-center px-2">
             {[
               { id: 'overview' as PosterTab, label: 'Home', icon: Home },
-              { id: 'jobs' as PosterTab, label: 'My Works', icon: Briefcase, badge: pendingCount },
+              { id: 'jobs' as PosterTab, label: 'My Jobs', icon: Briefcase, badge: pendingCount },
               { id: 'profile' as PosterTab, label: 'Profile', icon: User }
             ].map((tab) => {
               const Icon = tab.icon;
@@ -261,7 +261,7 @@ export const PosterLayout: React.FC<PosterLayoutProps> = ({ children, forceOverl
         <div className="grid grid-cols-3 h-16 items-center px-2">
           {[
             { id: 'overview' as PosterTab, label: 'Home', icon: Home },
-            { id: 'jobs' as PosterTab, label: 'My Works', icon: Briefcase, badge: pendingCount },
+            { id: 'jobs' as PosterTab, label: 'My Jobs', icon: Briefcase, badge: pendingCount },
             { id: 'profile' as PosterTab, label: 'Profile', icon: User }
           ].map((tab) => {
             const Icon = tab.icon;

@@ -1,68 +1,57 @@
-import { CLOUD_API_URL, PAYMENT_API_URL } from '../config/api';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import {
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithPopup,
+  User
+} from 'firebase/auth';
+import { auth } from '../config/firebase';
 
-/**
- * OTP Service — Server-Verified SMS OTP via API Gateway / Lambda
- * Zero AWS IAM credentials, zero client-side OTP storage, and zero hardcoded bypass codes.
- */
-
-const OTP_API_BASE = PAYMENT_API_URL || CLOUD_API_URL;
-
-export async function sendOtp(phone: string): Promise<{ success: boolean; error?: string }> {
-  const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-  if (cleanPhone.length !== 10) {
-    return { success: false, error: 'Invalid 10-digit mobile number' };
-  }
-
+export async function signInWithGoogleAuth(): Promise<{
+  success: boolean;
+  user?: User;
+  email?: string;
+  uid?: string;
+  error?: string;
+}> {
   try {
-    const res = await fetch(`${OTP_API_BASE}/auth/send-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: cleanPhone })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.ok) {
-      return {
-        success: false,
-        error: data?.error || `Failed to send OTP (HTTP ${res.status})`
-      };
+    if (Capacitor.isNativePlatform()) {
+      const res = await FirebaseAuthentication.signInWithGoogle();
+      const idToken = res.credential?.idToken;
+      if (idToken) {
+        const cred = GoogleAuthProvider.credential(idToken);
+        const fbRes = await signInWithCredential(auth, cred);
+        return {
+          success: true,
+          user: fbRes.user,
+          email: fbRes.user.email || res.user?.email || '',
+          uid: fbRes.user.uid
+        };
+      }
+      if (res.user) {
+        return {
+          success: true,
+          email: res.user.email || '',
+          uid: res.user.uid
+        };
+      }
+      return { success: false, error: 'Google sign-in did not return credentials' };
     }
-    return { success: true };
-  } catch (err: unknown) {
+
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const result = await signInWithPopup(auth, provider);
     return {
-      success: false,
-      error: err instanceof Error ? err.message : 'Network error sending OTP'
+      success: true,
+      user: result.user,
+      email: result.user.email || '',
+      uid: result.user.uid
     };
-  }
-}
-
-export async function verifyOtpCode(
-  phone: string,
-  code: string
-): Promise<{ success: boolean; error?: string }> {
-  const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-  const cleanCode = code.trim();
-  if (cleanPhone.length !== 10 || !/^\d{6}$/.test(cleanCode)) {
-    return { success: false, error: 'Enter a valid 6-digit OTP' };
-  }
-
-  try {
-    const res = await fetch(`${OTP_API_BASE}/auth/verify-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: cleanPhone, code: cleanCode })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.ok) {
-      return {
-        success: false,
-        error: data?.error || `OTP verification failed (HTTP ${res.status})`
-      };
-    }
-    return { success: true };
   } catch (err: unknown) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'Network error verifying OTP'
+      error: err instanceof Error ? err.message : 'Google Sign-In failed'
     };
   }
 }

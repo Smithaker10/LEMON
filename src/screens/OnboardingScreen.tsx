@@ -8,8 +8,10 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { Button } from '../components/ui/Button';
 import { WorkerProfile, Gender } from '../types';
+import { maskAadhaar, hashAadhaar } from '../utils/aadhaarMask';
 
 const MAJUR_CATEGORY_KEYS = [
+  { id: 'tiles_majur', key: 'worker_categories.majur_tiles', fallback: 'Tiles Majur' },
   { id: 'chantar', key: 'worker_categories.majur_chantar', fallback: 'Chantar' },
   { id: 'plaster', key: 'worker_categories.majur_plaster', fallback: 'Plaster' },
   { id: 'saliya', key: 'worker_categories.majur_saliya', fallback: 'Saliya' },
@@ -22,6 +24,7 @@ const MAJUR_CATEGORY_KEYS = [
 ];
 
 const KAARIGAR_CATEGORY_KEYS = [
+  { id: 'tile_karigar', key: 'worker_categories.kaarigar_tiles', fallback: 'Tiles Kaarigar' },
   { id: 'chantar', key: 'worker_categories.kaarigar_chantar', fallback: 'Chantar' },
   { id: 'plaster', key: 'worker_categories.kaarigar_plaster', fallback: 'Plaster' },
   { id: 'saliya', key: 'worker_categories.kaarigar_saliya', fallback: 'Saliya' },
@@ -36,16 +39,19 @@ export const OnboardingScreen: React.FC = () => {
   const {
     profile,
     phone,
+    nakas,
     setWorkUnitType,
     updateProfile,
     completeOnboarding,
     showToast
   } = useAppStore();
 
+  const activeNakas = nakas.filter((n) => n.active !== false);
   const [step, setStep] = useState<1 | 2>(1);
   const [fullName, setFullName] = useState(profile.name || '');
+  const [selectedNakaId, setSelectedNakaId] = useState(profile.nakaId || activeNakas[0]?.id || 'akhbarnagar');
   const [gender, setGender] = useState<Gender | ''>(profile.gender || '');
-  const [aadhaarNumber, setAadhaarNumber] = useState(profile.aadhaarNumber || '');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [workerType, setWorkerType] = useState<'majur' | 'kaarigar' | null>(profile.workerType || null);
   const [selectedCategories, setSelectedCategories] = useState<string[]>(profile.skills || []);
   const [customCategory, setCustomCategory] = useState('');
@@ -54,6 +60,10 @@ export const OnboardingScreen: React.FC = () => {
     const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
     if (fullName.trim().length < 2) {
       showToast(t('onboarding_v2.name_error', 'કૃપા કરીને તમારું પૂરું નામ દાખલ કરો'), 'error');
+      return;
+    }
+    if (!selectedNakaId) {
+      showToast(t('naka.select_error', 'કૃપા કરીને તમારું નાકું પસંદ કરો'), 'error');
       return;
     }
     if (!gender) {
@@ -73,7 +83,7 @@ export const OnboardingScreen: React.FC = () => {
     );
   };
 
-  const finishOnboarding = () => {
+  const finishOnboarding = async () => {
     if (!workerType) {
       showToast(t('worker_categories.select_type_error', 'કૃપા કરીને પસંદ કરો કે તમે મજૂર છો કે કારીગર'), 'error');
       return;
@@ -89,6 +99,9 @@ export const OnboardingScreen: React.FC = () => {
     }
 
     const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
+    const aadhaarMasked = cleanAadhaar.length === 12 ? maskAadhaar(cleanAadhaar) : undefined;
+    const aadhaarHash = cleanAadhaar.length === 12 ? await hashAadhaar(cleanAadhaar) : undefined;
+    const chosenNaka = activeNakas.find((n) => n.id === selectedNakaId) || activeNakas[0];
     setWorkUnitType('individual');
 
     const activeList = workerType === 'majur' ? MAJUR_CATEGORY_KEYS : KAARIGAR_CATEGORY_KEYS;
@@ -105,11 +118,18 @@ export const OnboardingScreen: React.FC = () => {
       name: fullName.trim(),
       phone: profile.phone || phone,
       gender: (gender || 'male') as Gender,
-      aadhaarNumber: cleanAadhaar || undefined,
+      aadhaarNumber: aadhaarMasked,
+      aadhaarMasked,
+      aadhaarHash,
       workerType,
       skills: finalSkills.length > 0 ? finalSkills : ['general_labour'],
       dailyWage: profile.dailyWage || 500,
-      city: profile.naka || profile.city || 'Akhbarnagar (Kitli Circle)',
+      nakaId: chosenNaka?.id || selectedNakaId,
+      naka: chosenNaka?.name || profile.naka || 'Akhbar Nagar',
+      city: chosenNaka?.name || profile.naka || profile.city || 'Akhbar Nagar',
+      locationCoords: chosenNaka
+        ? { lat: chosenNaka.lat, lng: chosenNaka.lng }
+        : profile.locationCoords,
       workUnitType: 'individual',
       approvalStatus: 'approved',
       activationMethod: 'referral'
@@ -172,6 +192,31 @@ export const OnboardingScreen: React.FC = () => {
                       className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-base font-bold text-primary focus:border-primary focus:bg-white outline-none"
                       autoFocus
                     />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-gray-600 mb-1.5">
+                    {t('naka.title', 'તમારું નાકું પસંદ કરો (Select Your Naka) *')}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {activeNakas.map((naka) => (
+                      <button
+                        key={naka.id}
+                        type="button"
+                        onClick={() => setSelectedNakaId(naka.id)}
+                        className={`py-2.5 px-3 rounded-2xl border-2 text-xs font-bold text-left transition-all ${
+                          selectedNakaId === naka.id
+                            ? 'border-primary bg-primary text-accent shadow-sm'
+                            : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300'
+                        }`}
+                      >
+                        <div>{naka.name}</div>
+                        {naka.nameGu && (
+                          <div className="text-[10px] opacity-80">{naka.nameGu}</div>
+                        )}
+                      </button>
+                    ))}
                   </div>
                 </div>
 

@@ -19,6 +19,7 @@ import {
   GroupMember
 } from '../types';
 import { CloudMediaItem, normalizeCloudPhone } from '../services/cloudSync';
+import { NakaPoint } from '../data/nakasCatalog';
 
 const BACKUP_STORAGE_KEY = 'dlc_backup_v1';
 
@@ -244,6 +245,13 @@ export interface AuthSlice {
   completeRoleSelection: () => void;
   isAuthenticated: boolean;
   phone: string;
+  googleEmail: string;
+  firebaseUid: string;
+  setGoogleSession: (email: string, uid: string) => void;
+  nakas: NakaPoint[];
+  addNaka: (naka: Omit<NakaPoint, 'id' | 'createdAt'>) => NakaPoint;
+  toggleNakaActive: (nakaId: string) => void;
+  removeNaka: (nakaId: string) => void;
   hasSelectedLanguage: boolean;
   isOnboarded: boolean;
   language: Language;

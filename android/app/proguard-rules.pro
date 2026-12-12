@@ -9,4 +9,5 @@
 -keep class com.lemon.app.** { *; }
 -dontwarn com.getcapacitor.**
 -dontwarn org.apache.cordova.**
+-dontwarn com.facebook.**
 -keepattributes SourceFile,LineNumberTable

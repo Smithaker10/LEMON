@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AlertCircle, Briefcase, CheckCircle2, Clock, MapPin, Navigation, Plus, PlusCircle, Sparkles, Users, Phone, Calendar
+  AlertCircle, Briefcase, CheckCircle2, Clock, MapPin, Navigation, Plus, PlusCircle, Sparkles, Users, Calendar, Search, Star, X
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { OpenStreetMap } from '../../components/map/OpenStreetMap';
@@ -9,6 +9,7 @@ import { BottomSheet, SheetTabs, SnapPoint } from '../../components/ui/BottomShe
 import { Button } from '../../components/ui/Button';
 import { DateSelectorBar } from '../../components/ui/DateSelectorBar';
 import { Job, WorkerProfile } from '../../types';
+import { NakaPoint } from '../../data/nakasCatalog';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { formatDateToIso, generateDateStrip, matchesJobDate } from '../../utils/dateUtils';
 import { isJobOwnedByPoster } from '../../utils/jobMatching';
@@ -21,6 +22,7 @@ export const PosterMapHome: React.FC = () => {
   const {
     workers,
     jobs,
+    nakas,
     cloudMedia = [],
     posterProfile,
     phone,
@@ -33,14 +35,46 @@ export const PosterMapHome: React.FC = () => {
 
   const [selectedWorker, setSelectedWorker] = useState<WorkerProfile | null>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [selectedNaka, setSelectedNaka] = useState<NakaPoint | null>(null);
+  const [nakaSearchQuery, setNakaSearchQuery] = useState('');
   const [previewWorkerPhoto, setPreviewWorkerPhoto] = useState<{ name: string; url: string } | null>(null);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
   const [sheetSnap, setSheetSnap] = useState<SnapPoint>('peek');
 
-  const nearbyWorkers = useMemo(
-    () => workers.filter((w) => w.id !== 'worker-empty' && Boolean(w.name && w.name.trim())),
-    [workers]
+  const activeNakas = useMemo(
+    () => nakas.filter((n) => n.active !== false),
+    [nakas]
   );
+
+  const filteredNakas = useMemo(() => {
+    const q = nakaSearchQuery.trim().toLowerCase();
+    if (!q) return activeNakas;
+    return activeNakas.filter(
+      (n) =>
+        n.name.toLowerCase().includes(q) ||
+        (n.nameGu && n.nameGu.toLowerCase().includes(q)) ||
+        (n.nameHi && n.nameHi.toLowerCase().includes(q))
+    );
+  }, [activeNakas, nakaSearchQuery]);
+
+  const nakaWorkers = useMemo(() => {
+    if (!selectedNaka) return [];
+    const targetName = selectedNaka.name.toLowerCase();
+    return workers.filter((w) => {
+      if (w.id === 'worker-empty' || !w.name?.trim()) return false;
+      const wNakaId = (w.nakaId || '').toLowerCase();
+      const wNaka = (w.naka || w.city || '').toLowerCase();
+      return (
+        wNakaId === selectedNaka.id.toLowerCase() ||
+        wNaka === targetName ||
+        wNaka.includes(targetName)
+      );
+    });
+  }, [workers, selectedNaka]);
+
+  const nextFourDays = useMemo(() => {
+    return generateDateStrip(5, language).slice(1, 5);
+  }, [language]);
 
   const resolveWorkerPhoto = (worker: WorkerProfile): string => {
     if (brokenPhotoIds[worker.id]) return '';
@@ -118,13 +152,26 @@ export const PosterMapHome: React.FC = () => {
     setMapCenter([posterProfile.locationCoords.lat, posterProfile.locationCoords.lng]);
   };
 
+  const handleSelectNaka = (naka: NakaPoint) => {
+    setSelectedNaka(naka);
+    setSelectedWorker(null);
+    setSelectedJob(null);
+    setMapCenter([naka.lat, naka.lng]);
+    setSheetTab('workers');
+    setSheetSnap('half');
+  };
+
   const sheetTabs = useMemo(
     () => [
       { id: 'jobs', label: t('map_home_poster.tab_my_jobs'), badge: dateFilteredJobs.length },
-      { id: 'workers', label: t('map_home_poster.tab_workers'), badge: nearbyWorkers.length },
+      {
+        id: 'workers',
+        label: selectedNaka ? `${selectedNaka.name}` : 'Nakas',
+        badge: selectedNaka ? nakaWorkers.length : activeNakas.length
+      },
       { id: 'dashboard', label: t('map_home_poster.tab_dashboard') },
     ],
-    [t, dateFilteredJobs.length, nearbyWorkers.length]
+    [t, dateFilteredJobs.length, selectedNaka, nakaWorkers.length, activeNakas.length]
   );
 
   return (
@@ -133,11 +180,12 @@ export const PosterMapHome: React.FC = () => {
         <OpenStreetMap
           center={mapCenter}
           zoom={13}
-          workers={nearbyWorkers}
+          workers={[]}
+          nakas={filteredNakas}
           jobs={dateFilteredJobs}
-          selectedWorkerId={selectedWorker?.id}
+          selectedNakaId={selectedNaka?.id}
           selectedJobId={selectedJob?.id}
-          onSelectWorker={handleSelectWorker}
+          onSelectNaka={handleSelectNaka}
           onSelectJob={handleSelectJob}
           fullScreen
         />
@@ -184,6 +232,34 @@ export const PosterMapHome: React.FC = () => {
               compact={true}
             />
           </div>
+
+          {/* Naka Search Bar */}
+          <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-soft px-3 py-2 flex items-center gap-2 border border-white/60">
+            <Search className="w-4 h-4 text-gray-400 shrink-0" />
+            <input
+              type="text"
+              value={nakaSearchQuery}
+              onChange={(e) => {
+                setNakaSearchQuery(e.target.value);
+                if (e.target.value.trim()) {
+                  setSheetTab('workers');
+                  setSheetSnap('half');
+                }
+              }}
+              placeholder="નાકું શોધો (Search Naka: Paldi, Gurukul, Sarkhej...)"
+              className="w-full bg-transparent text-xs font-bold text-primary outline-none placeholder:text-gray-400"
+            />
+            {nakaSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setNakaSearchQuery('')}
+                className="text-gray-400 hover:text-primary"
+                aria-label="Clear Naka search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -211,7 +287,9 @@ export const PosterMapHome: React.FC = () => {
                 {t('map_home_poster.active_jobs', { count: dateFilteredJobs.length })}
               </p>
               <p className="text-[11px] font-semibold text-secondary">
-                {t('map_home_poster.workers_nearby', { count: nearbyWorkers.length })}
+                {selectedNaka
+                  ? `📍 ${selectedNaka.name}: ${nakaWorkers.length} Workers`
+                  : `${activeNakas.length} Nakas on Map — Tap a Naka`}
               </p>
             </div>
             <span className="text-[10px] font-bold text-gray-400 flex items-center gap-1">
@@ -279,17 +357,36 @@ export const PosterMapHome: React.FC = () => {
         )}
 
         {sheetTab === 'workers' && (
-          <div className="space-y-2">
+          <div className="space-y-3">
+            {/* Naka Selector Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {filteredNakas.map((naka) => (
+                <button
+                  key={naka.id}
+                  type="button"
+                  onClick={() => handleSelectNaka(naka)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition-all ${
+                    selectedNaka?.id === naka.id
+                      ? 'bg-primary text-accent border-primary'
+                      : 'bg-white text-primary border-gray-200 hover:border-primary'
+                  }`}
+                >
+                  📍 {naka.name}
+                </button>
+              ))}
+            </div>
+
             {selectedWorker && (() => {
               const selectedPhoto = resolveWorkerPhoto(selectedWorker);
+              const availSet = new Set(selectedWorker.availableDates || []);
               return (
-              <div className="rounded-3xl border border-gray-100 bg-gray-50 p-4 space-y-3 mb-2">
+              <div className="rounded-3xl border border-gray-200 bg-gray-50 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div
                       onClick={() =>
                         selectedPhoto &&
-                        setPreviewWorkerPhoto({ name: selectedWorker.name, url: selectedPhoto })
+                        setPreviewWorkerPhoto({ name: selectedWorker.id, url: selectedPhoto })
                       }
                       className={`w-14 h-14 rounded-2xl bg-primary text-white font-heading text-lg font-bold flex items-center justify-center overflow-hidden shrink-0 ${
                         selectedPhoto ? 'cursor-pointer ring-2 ring-accent/70' : ''
@@ -298,7 +395,7 @@ export const PosterMapHome: React.FC = () => {
                       {selectedPhoto ? (
                         <img
                           src={selectedPhoto}
-                          alt={selectedWorker.name}
+                          alt={selectedWorker.id}
                           onError={() =>
                             setBrokenPhotoIds((prev) => ({ ...prev, [selectedWorker.id]: true }))
                           }
@@ -309,14 +406,47 @@ export const PosterMapHome: React.FC = () => {
                       )}
                     </div>
                     <div>
-                      <p className="font-heading text-base font-bold text-primary">{selectedWorker.name}</p>
-                      <p className="text-xs text-secondary capitalize">{selectedWorker.skills.join(', ')}</p>
-                      <p className="text-xs font-semibold text-emerald-700 mt-0.5">
-                        ★ {selectedWorker.rating} • {selectedWorker.attendanceRate}% {t('workers.attendance')}
+                      <p className="font-heading text-base font-bold text-primary">
+                        ID: {selectedWorker.id}
+                      </p>
+                      <p className="text-xs font-semibold text-secondary capitalize">
+                        {selectedWorker.workerType || 'worker'} • {selectedWorker.skills.join(', ')}
+                      </p>
+                      <p className="text-xs font-bold text-emerald-700 mt-0.5 flex items-center gap-1">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                        <span>
+                          {selectedWorker.rating} ({selectedWorker.ratingCount || 1}) •{' '}
+                          {selectedWorker.completedJobsCount} Jobs Completed
+                        </span>
                       </p>
                     </div>
                   </div>
                   <p className="font-heading text-lg font-bold text-primary">₹{selectedWorker.dailyWage}</p>
+                </div>
+
+                {/* 4-Day Availability Calendar Strip */}
+                <div className="bg-white rounded-2xl p-2.5 border border-gray-100">
+                  <p className="text-[10px] font-black uppercase text-gray-500 mb-1.5">
+                    Next 4 Days Availability
+                  </p>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {nextFourDays.map((d) => {
+                      const isAvail = availSet.has(d.dateStr);
+                      return (
+                        <div
+                          key={d.dateStr}
+                          className={`py-1.5 px-1 rounded-xl text-center text-[10px] font-extrabold border ${
+                            isAvail
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                              : 'bg-red-50 border-red-200 text-red-700'
+                          }`}
+                        >
+                          <div>{d.dayOfWeek}</div>
+                          <div>{d.dayNumber}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
@@ -342,12 +472,22 @@ export const PosterMapHome: React.FC = () => {
               );
             })()}
 
-            {nearbyWorkers.length === 0 ? (
+            {!selectedNaka ? (
+              <div className="py-6 text-center space-y-2 bg-gray-50 rounded-2xl p-4">
+                <MapPin className="w-7 h-7 text-amber-500 mx-auto" />
+                <p className="text-sm font-bold text-primary">
+                  નકશા પર કોઈપણ નાકું પસંદ કરો (Select a Naka)
+                </p>
+                <p className="text-xs text-secondary">
+                  તમે પસંદ કરેલા નાકાના રજિસ્ટર્ડ કામદારોની યાદી ID દ્વારા અહીં દેખાશે.
+                </p>
+              </div>
+            ) : nakaWorkers.length === 0 ? (
               <p className="py-8 text-center text-sm font-semibold text-gray-400">
-                {t('map_home_poster.no_nearby_workers')}
+                આ નાકા ({selectedNaka.name}) પર હજુ કોઈ કામદાર રજિસ્ટર નથી.
               </p>
             ) : (
-              nearbyWorkers.map((worker) => {
+              nakaWorkers.map((worker) => {
                 const photo = resolveWorkerPhoto(worker);
                 return (
                 <button
@@ -365,7 +505,7 @@ export const PosterMapHome: React.FC = () => {
                       onClick={(e) => {
                         if (photo) {
                           e.stopPropagation();
-                          setPreviewWorkerPhoto({ name: worker.name, url: photo });
+                          setPreviewWorkerPhoto({ name: worker.id, url: photo });
                         }
                       }}
                       className="w-11 h-11 rounded-xl bg-accent/30 font-heading font-bold flex items-center justify-center text-sm shrink-0 overflow-hidden border border-accent/40"
@@ -373,7 +513,7 @@ export const PosterMapHome: React.FC = () => {
                       {photo ? (
                         <img
                           src={photo}
-                          alt={worker.name}
+                          alt={worker.id}
                           onError={() =>
                             setBrokenPhotoIds((prev) => ({ ...prev, [worker.id]: true }))
                           }
@@ -384,15 +524,19 @@ export const PosterMapHome: React.FC = () => {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-primary truncate">{worker.name}</p>
+                      <p className="text-sm font-extrabold text-primary truncate">
+                        ID: {worker.id}
+                      </p>
                       <p className="text-[11px] text-secondary capitalize truncate">
-                        {worker.skills[0]?.replace('_', ' ') || 'Worker'}
+                        {worker.skills[0]?.replace('_', ' ') || 'Worker'} • ★ {worker.rating}
                       </p>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-xs font-bold">₹{worker.dailyWage}</p>
-                    <p className="text-[10px] font-semibold text-emerald-700">{worker.attendanceRate}%</p>
+                    <p className="text-[10px] font-semibold text-emerald-700">
+                      {worker.completedJobsCount} Jobs
+                    </p>
                   </div>
                 </button>
                 );

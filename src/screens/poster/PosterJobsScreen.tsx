@@ -46,9 +46,14 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
     return counts;
   }, [myJobs, language]);
 
-  // Filter jobs by both status tab AND selected date
+  const isLiveJob = (job: Job) =>
+    matchesJobDate(job, todayIso) &&
+    job.status !== 'completed' &&
+    job.status !== 'cancelled';
+
+  // Filter jobs by both status tab AND selected date, keeping Live Jobs pinned at the top
   const filteredJobs = useMemo(() => {
-    return myJobs.filter((job) => {
+    const matched = myJobs.filter((job) => {
       // 1. Date filter
       if (selectedDate !== 'all') {
         if (!matchesJobDate(job, selectedDate)) return false;
@@ -56,11 +61,17 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
 
       // 2. Status tab filter
       if (activeTab === 'today') return matchesJobDate(job, todayIso);
-      if (activeTab === 'upcoming') return job.status === 'upcoming';
+      if (activeTab === 'upcoming') return job.status === 'upcoming' && !matchesJobDate(job, todayIso);
       if (activeTab === 'completed') return job.status === 'completed';
       if (activeTab === 'cancelled') return job.status === 'cancelled';
       if (activeTab === 'pending_payment') return job.paymentStatus === 'pending' || job.paymentStatus === 'pending_verification';
       return true;
+    });
+
+    return [...matched].sort((a, b) => {
+      const aLive = isLiveJob(a) ? 0 : a.status === 'upcoming' ? 1 : 2;
+      const bLive = isLiveJob(b) ? 0 : b.status === 'upcoming' ? 1 : 2;
+      return aLive - bLive;
     });
   }, [myJobs, selectedDate, activeTab, todayIso]);
 
@@ -154,16 +165,29 @@ export const PosterJobsScreen: React.FC<PosterJobsScreenProps> = ({ onViewJobDet
           {filteredJobs.map((job) => {
             const acceptedWorkersCount = job.assignedWorkers.filter(w => w.status === 'accepted' || w.status === 'checked_in').length;
             const pendingWorkersCount = job.assignedWorkers.filter(w => w.status === 'invited' || w.status === 'applied').length;
+            const live = isLiveJob(job);
 
             return (
               <div
                 key={job.id}
-                className="bg-card rounded-3xl p-5 border border-gray-100 shadow-soft space-y-4 select-none"
+                className={`rounded-3xl p-5 shadow-soft space-y-4 select-none border-2 ${
+                  live
+                    ? 'bg-emerald-50/90 border-emerald-500'
+                    : 'bg-card border-gray-100'
+                }`}
               >
                 {/* Header row */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      {live && (
+                        <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-600 text-white uppercase tracking-wide">
+                          ● LIVE
+                        </span>
+                      )}
+                      <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-primary text-accent">
+                        Code: #{job.id}
+                      </span>
                       <span className="text-xs font-bold text-secondary uppercase">
                         {job.category}
                       </span>

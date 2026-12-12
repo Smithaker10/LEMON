@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email != null &&
+          request.auth.token.email == 'yatharthkoshti@gmail.com')
+      );
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Private user identity & phone/email mapping (never readable by other users)
+    match /users/{uid} {
+      allow read, write: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+    }
+
+    // O(1) phone -> uid lookup for merging same-phone accounts across Google emails
+    match /phoneIndex/{phone} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && (
+        !exists(/databases/$(database)/documents/phoneIndex/$(phone)) ||
+        resource.data.uid == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Public worker directory cards (NO phone or Aadhaar stored here)
+    match /workers/{workerId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && (
+        request.resource.data.uid == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Poster profiles
+    match /posters/{posterId} {
+      allow read: if isSignedIn() && (
+        resource.data.uid == request.auth.uid || isAdmin()
+      );
+      allow create, update: if isSignedIn() && (
+        request.resource.data.uid == request.auth.uid || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Dynamic Nakas managed by Admin, read by all signed-in users
+    match /nakas/{nakaId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Jobs: Posters only see their own jobs; Workers/Admin see live/open jobs
+    match /jobs/{jobId} {
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.posterUid == request.auth.uid ||
+        (resource.data.posterId != null &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          currentUserDoc().posterId == resource.data.posterId) ||
+        resource.data.status in ['open', 'live', 'in_progress', 'completed']
+      );
+      allow create: if isSignedIn() && request.resource.data.posterUid == request.auth.uid;
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.posterUid == request.auth.uid ||
+        // Workers applying / checking in to an open job
+        (resource.data.status in ['open', 'live', 'in_progress'])
+      );
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.posterUid == request.auth.uid);
+    }
+
+    // Job-scoped chat (only active while job is not completed)
+    match /chats/{jobId}/messages/{msgId} {
+      allow read, create: if isSignedIn() &&
+        get(/databases/$(database)/documents/jobs/$(jobId)).data.status != 'completed';
+    }
+
+    match /disputes/{disputeId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /deletionRequests/{reqId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

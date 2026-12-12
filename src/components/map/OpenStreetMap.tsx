@@ -1,16 +1,20 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { WorkerProfile, Job } from '../../types';
+import { NakaPoint } from '../../data/nakasCatalog';
 
 interface OpenStreetMapProps {
   center: [number, number];
   zoom?: number;
   workers?: WorkerProfile[];
   jobs?: Job[];
+  nakas?: NakaPoint[];
   selectedWorkerId?: string;
   selectedJobId?: string;
+  selectedNakaId?: string;
   onSelectWorker?: (worker: WorkerProfile) => void;
   onSelectJob?: (job: Job) => void;
+  onSelectNaka?: (naka: NakaPoint) => void;
   onMapMove?: (newCenter: [number, number]) => void;
   className?: string;
   height?: string;
@@ -22,10 +26,13 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
   zoom = 13,
   workers = [],
   jobs = [],
+  nakas = [],
   selectedWorkerId,
   selectedJobId,
+  selectedNakaId,
   onSelectWorker,
   onSelectJob,
+  onSelectNaka,
   onMapMove,
   className = '',
   height = '400px',
@@ -78,6 +85,42 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
     if (!mapInstanceRef.current || !markersLayerRef.current) return;
 
     markersLayerRef.current.clearLayers();
+
+    // Naka Hub Markers
+    nakas.forEach((naka) => {
+      const isSelected = selectedNakaId === naka.id;
+      const nakaIcon = L.divIcon({
+        className: 'custom-naka-pin',
+        html: `
+          <div style="
+            background: ${isSelected ? '#111111' : '#FFFBEB'};
+            border: 3px solid ${isSelected ? '#10B981' : '#F59E0B'};
+            color: ${isSelected ? '#FFD54A' : '#111111'};
+            border-radius: 14px;
+            padding: 4px 9px;
+            font-size: 11px;
+            font-weight: 900;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+            transform: ${isSelected ? 'scale(1.15)' : 'scale(1)'};
+            white-space: nowrap;
+            cursor: pointer;
+          ">
+            <span>📍 ${naka.name}</span>
+          </div>
+        `,
+        iconSize: [110, 28],
+        iconAnchor: [55, 14]
+      });
+
+      const marker = L.marker([naka.lat, naka.lng], { icon: nakaIcon });
+      marker.on('click', () => {
+        if (onSelectNaka) onSelectNaka(naka);
+      });
+      markersLayerRef.current?.addLayer(marker);
+    });
 
     // Custom Job Marker (Digital Labour Naka Yellow Theme)
     jobs.forEach((job) => {
@@ -171,7 +214,7 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
       }
       markersLayerRef.current?.addLayer(marker);
     });
-  }, [workers, jobs, selectedWorkerId, selectedJobId, onSelectWorker, onSelectJob, fullScreen]);
+  }, [workers, jobs, nakas, selectedWorkerId, selectedJobId, selectedNakaId, onSelectWorker, onSelectJob, onSelectNaka, fullScreen]);
 
   return (
     <div
