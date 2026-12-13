@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   User, Phone, MapPin, Award, CheckCircle2, Clock, 
@@ -9,7 +9,7 @@ import { Avatar } from '../components/ui/Avatar';
 import { SpeechButton } from '../components/ui/SpeechButton';
 import { DisputeModal } from '../components/jobs/DisputeModal';
 import { Button } from '../components/ui/Button';
-import { compressImageUnderLimit } from '../utils/imageCompress';
+import { LiveSelfieModal } from '../components/ui/LiveSelfieModal';
 import { uploadMediaToCloud } from '../utils/s3Upload';
 import { SKILLS_CATALOG } from '../data/skillsCatalog';
 
@@ -42,7 +42,7 @@ interface ProfileScreenProps {
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) => {
   const { t } = useTranslation();
   const { profile, phone, updateProfile, addCloudMediaItem, showToast } = useAppStore();
-  const liveCameraRef = useRef<HTMLInputElement>(null);
+  const [liveSelfieOpen, setLiveSelfieOpen] = useState(false);
   const [isEditingCategory, setIsEditingCategory] = useState(false);
   const [editWorkerType, setEditWorkerType] = useState<'majur' | 'kaarigar'>(profile.workerType || 'majur');
   const [editCatIds, setEditCatIds] = useState<string[]>([]);
@@ -81,14 +81,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
     showToast('✓ કેટેગરી અને કામની વિગત અપડેટ થઈ ગઈ!', 'success');
   };
 
-  const handleLiveSelfieChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const handleLiveSelfieCaptured = async (dataUrl: string) => {
     try {
-      const compressed = await compressImageUnderLimit(file, 480, 70000);
-      updateProfile({ photoUrl: compressed });
-      const uploadRes = await uploadMediaToCloud(compressed, 'worker_photos', {
+      updateProfile({ photoUrl: dataUrl });
+      const uploadRes = await uploadMediaToCloud(dataUrl, 'worker_photos', {
         ownerId: profile.id,
         ownerName: profile.name || 'Worker',
         ownerPhone: profile.phone || phone
@@ -148,21 +144,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
             size="xl"
             verified={true}
           />
-          <input
-            id="worker-profile-selfie-input"
-            ref={liveCameraRef}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={handleLiveSelfieChange}
-          />
-          <label
-            htmlFor="worker-profile-selfie-input"
+          <button
+            type="button"
+            onClick={() => setLiveSelfieOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-primary transition-colors cursor-pointer"
           >
             <Camera className="w-3.5 h-3.5" />
-            <span>{t('profile.change_live_selfie', 'લાઇવ સેલ્ફી બદલો (Change Photo)')}</span>
-          </label>
+            <span>{t('profile.change_live_selfie', 'લાઇવ સેલ્ફી બદલો (Live Camera)')}</span>
+          </button>
         </div>
 
         <h3 className="text-2xl font-extrabold text-primary tracking-tight">
@@ -425,6 +414,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenSettings }) 
           </div>
         </div>
       </div>
+
+      <LiveSelfieModal
+        isOpen={liveSelfieOpen}
+        onClose={() => setLiveSelfieOpen(false)}
+        onCaptureComplete={handleLiveSelfieCaptured}
+        onError={(msg) => showToast(msg, 'error')}
+      />
     </div>
   );
 };

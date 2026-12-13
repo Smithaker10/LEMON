@@ -1,11 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Building2, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check, Briefcase, Users, IndianRupee, CheckCircle2, Camera } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Avatar } from '../../components/ui/Avatar';
-import { compressImageUnderLimit } from '../../utils/imageCompress';
+import { LiveSelfieModal } from '../../components/ui/LiveSelfieModal';
 import { uploadMediaToCloud } from '../../utils/s3Upload';
 import { isJobOwnedByPoster } from '../../utils/jobMatching';
 
@@ -28,16 +28,12 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
   const [city, setCity] = useState(posterProfile.city);
 
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const liveCameraRef = useRef<HTMLInputElement>(null);
+  const [liveSelfieOpen, setLiveSelfieOpen] = useState(false);
 
-  const handleLiveSelfieChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const handleLiveSelfieCaptured = async (dataUrl: string) => {
     try {
-      const compressed = await compressImageUnderLimit(file, 480, 70000);
-      updatePosterProfile({ photoUrl: compressed });
-      const uploadRes = await uploadMediaToCloud(compressed, 'poster_photos', {
+      updatePosterProfile({ photoUrl: dataUrl });
+      const uploadRes = await uploadMediaToCloud(dataUrl, 'poster_photos', {
         ownerId: posterProfile.id,
         ownerName: posterProfile.name || posterProfile.companyName || 'Contractor',
         ownerPhone: posterProfile.phone || phone
@@ -86,21 +82,14 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
                 size="lg"
                 verified={true}
               />
-              <input
-                id="poster-profile-selfie-input"
-                ref={liveCameraRef}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={handleLiveSelfieChange}
-              />
-              <label
-                htmlFor="poster-profile-selfie-input"
+              <button
+                type="button"
+                onClick={() => setLiveSelfieOpen(true)}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[10px] font-bold text-primary cursor-pointer"
               >
                 <Camera className="w-3 h-3" />
-                <span>{t('profile.change_live_selfie', 'સેલ્ફી બદલો')}</span>
-              </label>
+                <span>{t('profile.change_live_selfie', 'લાઇવ સેલ્ફી બદલો')}</span>
+              </button>
             </div>
             <div>
               <h3 className="text-xl font-extrabold text-primary">
@@ -260,6 +249,13 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
           શું તમે ખરેખર જોબ પોસ્ટર ખાતામાંથી બહાર નીકળવા માંગો છો?
         </p>
       </Dialog>
+
+      <LiveSelfieModal
+        isOpen={liveSelfieOpen}
+        onClose={() => setLiveSelfieOpen(false)}
+        onCaptureComplete={handleLiveSelfieCaptured}
+        onError={(msg) => showToast(msg, 'error')}
+      />
     </div>
   );
 };

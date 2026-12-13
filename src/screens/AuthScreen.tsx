@@ -67,7 +67,6 @@ export const AuthScreen: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const nativeCameraRef = useRef<HTMLInputElement>(null);
 
   // ── OPTIONAL ADMIN LOGIN (SEPARATE FROM WORKER/POSTER PHONE FLOW) ────────
 
@@ -178,7 +177,7 @@ export const AuthScreen: React.FC = () => {
   const startCamera = useCallback(async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('કેમેરા ઉપલબ્ધ નથી — નીચેથી ફોટો અપલોડ કરો.', 'info');
+        showToast('લાઇવ કેમેરા ઉપલબ્ધ નથી — કૃપા કરીને કેમેરા પરવાનગી આપો.', 'error');
         return;
       }
       if (streamRef.current) {
@@ -190,22 +189,9 @@ export const AuthScreen: React.FC = () => {
       streamRef.current = stream;
       setCameraActive(true);
     } catch {
-      showToast('કેમેરા પરવાનગી મળી નથી — નીચેથી ફોટો અપલોડ કરો.', 'info');
+      showToast('કેમેરા પરવાનગી જરૂરી છે — માત્ર લાઇવ સેલ્ફી જ માન્ય છે.', 'error');
     }
   }, [facingMode, showToast]);
-
-  const handleNativeCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const { dataUrl } = await compressSelfie100x100(file, 100 * 1024);
-      setCapturedPhoto(dataUrl);
-      stopCamera();
-    } catch {
-      showToast('ફોટો લોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
-    }
-  };
 
   const flipCamera = useCallback(async () => {
     setFacingMode((prev) => (prev === 'user' ? 'environment' : 'user'));
@@ -424,19 +410,11 @@ export const AuthScreen: React.FC = () => {
               <div className="text-center">
                 <h2 className="text-2xl font-extrabold text-primary">લાઇવ સેલ્ફી ફોટો લો</h2>
                 <p className="text-xs font-semibold text-secondary mt-1">
-                  તમારો ચહેરો સ્પષ્ટ દેખાય તેવો ફોટો લો (100×100, &lt;100KB સુરક્ષિત)
+                  માત્ર લાઇવ કેમેરાથી જ ફોટો લો — ગેલેરી ફોટો માન્ય નથી (100×100, &lt;100KB)
                 </p>
               </div>
 
               <canvas ref={canvasRef} className="hidden" />
-              <input
-                ref={nativeCameraRef}
-                type="file"
-                accept="image/*"
-                capture="user"
-                onChange={handleNativeCameraCapture}
-                className="hidden"
-              />
 
               <div className="relative mx-auto w-56 h-56 rounded-3xl overflow-hidden bg-gray-900 border-4 border-gray-200 shadow-inner flex items-center justify-center">
                 {capturedPhoto ? (
@@ -481,15 +459,8 @@ export const AuthScreen: React.FC = () => {
                     onClick={startCamera}
                     leftIcon={<Camera className="w-5 h-5" />}
                   >
-                    કેમેરા ખોલો (Open Camera)
+                    લાઇવ કેમેરા ખોલો (Live Camera Only)
                   </Button>
-                  <button
-                    type="button"
-                    onClick={() => nativeCameraRef.current?.click()}
-                    className="w-full py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-primary font-bold text-xs transition-all"
-                  >
-                    📷 ગેલેરી / ફોન કેમેરાથી ફોટો લો
-                  </button>
                 </div>
               )}
 

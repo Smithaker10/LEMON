@@ -29,7 +29,6 @@ export const PosterOnboardingScreen: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const nativeCameraRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (cameraActive && videoRef.current && streamRef.current) {
@@ -48,7 +47,7 @@ export const PosterOnboardingScreen: React.FC = () => {
   const startCamera = useCallback(async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('કેમેરા ઉપલબ્ધ નથી — નીચેથી ફોટો અપલોડ કરો.', 'info');
+        showToast('લાઇવ કેમેરા ઉપલબ્ધ નથી — કૃપા કરીને કેમેરા પરવાનગી આપો.', 'error');
         return;
       }
       if (streamRef.current) {
@@ -60,22 +59,9 @@ export const PosterOnboardingScreen: React.FC = () => {
       streamRef.current = stream;
       setCameraActive(true);
     } catch {
-      showToast('કેમેરા પરવાનગી મળી નથી — નીચેથી ફોટો અપલોડ કરો.', 'info');
+      showToast('કેમેરા પરવાનગી જરૂરી છે — માત્ર લાઇવ સેલ્ફી જ માન્ય છે.', 'error');
     }
   }, [showToast]);
-
-  const handleNativeCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const { dataUrl } = await compressSelfie100x100(file, 100 * 1024);
-      setPhotoUrl(dataUrl);
-      setCameraActive(false);
-    } catch {
-      showToast('ફોટો લોડ કરવામાં ભૂલ થઈ, ફરી પ્રયાસ કરો.', 'error');
-    }
-  };
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -204,14 +190,6 @@ export const PosterOnboardingScreen: React.FC = () => {
                 <Camera className="w-8 h-8 text-gray-400" />
               )}
               <canvas ref={canvasRef} className="hidden" />
-              <input
-                id="poster-onboarding-photo-input"
-                ref={nativeCameraRef}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={handleNativeCapture}
-              />
             </div>
 
             {cameraActive ? (
@@ -230,15 +208,8 @@ export const PosterOnboardingScreen: React.FC = () => {
                   className="px-3.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>{photoUrl ? 'લાઇવ સેલ્ફી ફરીથી લો' : 'લાઇવ સેલ્ફી લો *'}</span>
+                  <span>{photoUrl ? 'લાઇવ સેલ્ફી ફરીથી લો' : 'લાઇવ કેમેરાથી સેલ્ફી લો *'}</span>
                 </button>
-                <label
-                  htmlFor="poster-onboarding-photo-input"
-                  className="px-3.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>ફોટો અપલોડ કરો</span>
-                </label>
               </div>
             )}
           </div>
