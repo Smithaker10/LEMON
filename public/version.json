@@ -1,12 +1,12 @@
 {
-  "version": "1.9.1",
-  "buildNumber": 11,
+  "version": "2.1.0",
+  "buildNumber": 12,
   "mandatory": false,
-  "title": "Digital Labour Naka Update Available",
-  "titleGu": "ડિજિટલ લેબર નાકા નવું વર્ઝન ઉપલબ્ધ છે!",
-  "releaseNotes": "• Security hardening: removed client-side AWS key references\n• Verified live ap-south-1 backend connectivity",
-  "releaseNotesGu": "• સુરક્ષા અપડેટ અને લાઇવ બેકએન્ડ કનેક્શન",
+  "title": "Digital Labour Naka v2.1 Update",
+  "titleGu": "ડિજિટલ લેબર નાકા v2.1 અપડેટ ઉપલબ્ધ છે!",
+  "releaseNotes": "• Startup reliability fix with resilient Firebase config handling\n• Gmail ID & Password login (Google OAuth removed)\n• Contractor Naka Worker ID visibility with privacy RBAC\n• Admin Panel Worker & Contractor ID deletion with confirmation",
+  "releaseNotesGu": "• Gmail ID અને પાસવર્ડ લોગિન, નાકા પરથી કારીગર ID સુવિધા અને Admin ID ડિલીટ",
   "apkUrl": "https://smithaker10.github.io/LEMON/Digital-Labour-Naka.apk",
   "websiteUrl": "https://smithaker10.github.io/LEMON/",
-  "updatedAt": "2026-12-08"
+  "updatedAt": "2026-12-13"
 }

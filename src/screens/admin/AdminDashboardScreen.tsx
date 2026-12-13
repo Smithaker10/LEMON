@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+ import React, { useState } from 'react';
 import { 
   ShieldCheck, AlertTriangle, Users, Building2, Briefcase, 
   IndianRupee, Check, X, Eye, Phone, Mail, Search,
@@ -35,6 +35,9 @@ export const AdminDashboardScreen: React.FC = () => {
     cancelJobByAdmin, 
     verifyPoster,
     approveWorker,
+    deleteWorkerByAdmin,
+    deletePosterByAdmin,
+    currentPortal,
     verifyReferralPayout,
     addNaka,
     toggleNakaActive,
@@ -60,6 +63,35 @@ export const AdminDashboardScreen: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'paid' | 'cancelled'>('all');
   const [workerFilter, setWorkerFilter] = useState<'all' | 'pending' | 'approved'>('all');
+  const [idToDelete, setIdToDelete] = useState<{
+    type: 'worker' | 'contractor';
+    id: string;
+    name: string;
+    secondary?: string;
+  } | null>(null);
+  const [isDeletingId, setIsDeletingId] = useState(false);
+
+  const handleConfirmDeleteId = async () => {
+    if (!idToDelete || currentPortal !== 'admin' || isDeletingId) return;
+    setIsDeletingId(true);
+    try {
+      const ok =
+        idToDelete.type === 'worker'
+          ? await deleteWorkerByAdmin(idToDelete.id)
+          : await deletePosterByAdmin(idToDelete.id);
+      if (ok) {
+        showToast(
+          `${idToDelete.type === 'worker' ? 'Worker' : 'Contractor'} ID ${idToDelete.id} deleted`,
+          'success'
+        );
+        setIdToDelete(null);
+      } else {
+        showToast('Only authorized admins can delete IDs', 'error');
+      }
+    } finally {
+      setIsDeletingId(false);
+    }
+  };
   
   // Screenshot / Photo modal preview with Job ID context
   const [previewMedia, setPreviewMedia] = useState<{
@@ -304,9 +336,9 @@ export const AdminDashboardScreen: React.FC = () => {
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-heading text-2xl font-bold text-primary">
-                {posters.length}
+                {posters.filter((p) => !p.deleted).length}
               </span>
-              <span className="text-xs text-gray-500 font-semibold">àª•àª‚àªªàª¨à«€àª“ / àª¶à«‡àª </span>
+              <span className="text-xs text-gray-500 font-semibold">àª•àª‚àªªàª¨à«€àª“ / àª¶à«‡àª </span>
             </div>
           </div>
 
@@ -317,7 +349,7 @@ export const AdminDashboardScreen: React.FC = () => {
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-heading text-2xl font-bold text-primary">
-                {workers.length}
+                {workers.filter((w) => !w.deleted).length}
               </span>
               <span className="text-xs text-gray-500 font-semibold">àª¶à«àª°àª®àª¿àª•à«‹</span>
             </div>
@@ -740,7 +772,7 @@ export const AdminDashboardScreen: React.FC = () => {
               àª¤àª®àª¾àª® àª°àªœàª¿àª¸à«àªŸàª°à«àª¡ àª•à«‹àª¨à«àªŸà«àª°àª¾àª•à«àªŸàª°à«àª¸ / àªàª®à«àªªà«àª²à«‹àª¯àª°à«àª¸ ({posters.length})
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {posters.map((poster: PosterProfile) => {
+              {posters.filter((p) => !p.deleted).map((poster: PosterProfile) => {
                 const posterPhoto = resolvePosterPhoto(poster);
                 return (
                 <div
@@ -777,9 +809,14 @@ export const AdminDashboardScreen: React.FC = () => {
                           )}
                         </div>
                         <p className="text-xs font-semibold text-gray-600">{poster.name}</p>
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gray-100 text-gray-700 mt-1 inline-block">
-                          {poster.posterType}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gray-100 text-gray-700 inline-block">
+                            {poster.posterType}
+                          </span>
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 inline-block">
+                            ID: {poster.id}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
@@ -815,12 +852,31 @@ export const AdminDashboardScreen: React.FC = () => {
                       {poster.verified ? 'âœ“ àªšàª•àª¾àª¸àª¾àª¯à«‡àª² (Verified)' : 'Verify Contractor'}
                     </button>
 
-                    <a
-                      href={`tel:${poster.phone}`}
-                      className="p-2 rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors flex items-center gap-1 text-xs font-bold"
-                    >
-                      <Phone className="w-3.5 h-3.5" /> Call
-                    </a>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`tel:${poster.phone}`}
+                        className="p-2 rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors flex items-center gap-1 text-xs font-bold"
+                      >
+                        <Phone className="w-3.5 h-3.5" /> Call
+                      </a>
+                      {currentPortal === 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIdToDelete({
+                              type: 'contractor',
+                              id: poster.id,
+                              name: poster.companyName || poster.name || 'Contractor',
+                              secondary: poster.phone
+                            })
+                          }
+                          aria-label={`Delete Contractor ID ${poster.id}`}
+                          className="px-2.5 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors flex items-center gap-1 text-xs font-bold"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete ID
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
                 );
@@ -863,11 +919,12 @@ export const AdminDashboardScreen: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {workers
                 .filter((w) =>
-                  workerFilter === 'all'
+                  !w.deleted &&
+                  (workerFilter === 'all'
                     ? true
                     : workerFilter === 'pending'
                     ? w.approvalStatus === 'pending_approval'
-                    : w.approvalStatus !== 'pending_approval'
+                    : w.approvalStatus !== 'pending_approval')
                 )
                 .map((worker: WorkerProfile) => {
                   const workerPhoto = resolveWorkerPhoto(worker);
@@ -990,6 +1047,23 @@ export const AdminDashboardScreen: React.FC = () => {
                             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                             <span>ID: {worker.id}</span>
                           </span>
+                          {currentPortal === 'admin' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setIdToDelete({
+                                  type: 'worker',
+                                  id: worker.id,
+                                  name: worker.name,
+                                  secondary: worker.phone
+                                })
+                              }
+                              aria-label={`Delete Worker ID ${worker.id}`}
+                              className="px-2.5 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors flex items-center gap-1 text-xs font-bold"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Delete ID
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1440,7 +1514,7 @@ export const AdminDashboardScreen: React.FC = () => {
               àª¶à«àª‚ àª¤àª®à«‡ àª–àª°à«‡àª–àª° <strong>"{jobToCancel.title}"</strong> ({jobToCancel.company}) àª¨à«àª‚ àª•àª¾àª® àª°àª¦ àª•àª°àªµàª¾ àª®àª¾àª‚àª—à«‹ àª›à«‹?
             </p>
             <div className="p-3 bg-red-50 rounded-2xl border border-red-200 text-xs text-red-900 font-semibold">
-              âš ï¸ àª•àª¾àª® àª°àª¦ àª•àª°àªµàª¾àª¥à«€ àª¤à«‡ àª¶à«àª°àª®àª¿àª•à«‹àª¨à«€ àª¯àª¾àª¦à«€àª®àª¾àª‚àª¥à«€ àª¹àªŸà«€ àªœàª¶à«‡ àª…àª¨à«‡ àª•à«‹àª¨à«àªŸà«àª°àª¾àª•à«àªŸàª°àª¨à«‡ àªœàª¾àª£ àª•àª°àªµàª¾àª®àª¾àª‚ àª†àªµàª¶à«‡.
+              âš ï¸ àª•àª¾àª® àª°àª¦ àª•àª°àªµàª¾àª¥à«€ àª¤à«‡ àª¶à«àª°àª®àª¿àª•à«‹àª¨à«€ àª¯àª¾àª¦à«€àª®àª¾àª‚àª¥à«€ àª¹àªŸà«€ àªœàª¶à«‡ àª…àª¨à«‡ àª•à«‹àª¨à«àªŸà«àª°àª¾àª•à«àªŸàª°àª¨à«‡ àªœàª¾àª£ àª•àª°àªµàª¾àª®àª¾àª‚ àª†àªµàª¶à«‡.
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
@@ -1452,6 +1526,38 @@ export const AdminDashboardScreen: React.FC = () => {
                 onChange={(e) => setCancelReason(e.target.value)}
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs text-primary outline-none focus:ring-2 focus:ring-red-400"
               />
+            </div>
+          </div>
+        )}
+      </Dialog>
+
+      {/* Delete Worker / Contractor ID Confirmation Dialog (Admin Only) */}
+      <Dialog
+        isOpen={Boolean(idToDelete)}
+        onClose={() => !isDeletingId && setIdToDelete(null)}
+        title={
+          idToDelete?.type === 'worker'
+            ? 'Delete Worker ID? (શ્રમિક ID ડિલીટ કરો)'
+            : 'Delete Contractor ID? (કોન્ટ્રાક્ટર ID ડિલીટ કરો)'
+        }
+        confirmText={isDeletingId ? 'Deleting...' : 'Yes, Delete ID'}
+        confirmVariant="danger"
+        cancelText="Cancel"
+        onConfirm={handleConfirmDeleteId}
+      >
+        {idToDelete && (
+          <div className="space-y-3">
+            <p className="text-sm text-gray-800">
+              Are you sure you want to permanently delete{' '}
+              <strong>{idToDelete.type === 'worker' ? 'Worker' : 'Contractor'}</strong>{' '}
+              <strong>{idToDelete.name}</strong>?
+            </p>
+            <div className="p-3 bg-gray-50 rounded-2xl border border-gray-200 text-xs space-y-1">
+              <p className="font-bold text-primary">Target ID: {idToDelete.id}</p>
+              {idToDelete.secondary && <p className="text-gray-600">Phone: {idToDelete.secondary}</p>}
+            </div>
+            <div className="p-3 bg-red-50 rounded-2xl border border-red-200 text-xs text-red-900 font-semibold">
+              This removes the ID from active records and deletes it from the database. Only authorized admins can perform this action.
             </div>
           </div>
         )}

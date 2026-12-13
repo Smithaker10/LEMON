@@ -207,9 +207,9 @@ export const createReferralsSlice: StateCreator<AppState, [], [], ReferralsSlice
           nakas: mergeById(state.nakas, remote.nakas || []),
           referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
           jobPaymentRequests: mergeById(state.jobPaymentRequests, remote.paymentRequests || []),
-          jobs: hydrated.jobs,
-          posters: hydrated.posters,
-          workers: hydrated.workers,
+          jobs: hydrated.jobs.filter((j) => !j.deleted),
+          posters: hydrated.posters.filter((p) => !p.deleted),
+          workers: hydrated.workers.filter((w) => !w.deleted),
           posterProfile: matchedPoster
             ? {
                 ...state.posterProfile,
@@ -245,9 +245,9 @@ export const createReferralsSlice: StateCreator<AppState, [], [], ReferralsSlice
           nakas: mergeById(state.nakas, remote.nakas || []),
           referralAccounts: mergeById(state.referralAccounts, remote.referralAccounts || []),
           jobPaymentRequests: mergeById(state.jobPaymentRequests, remote.paymentRequests || []),
-          jobs: hydrated.jobs,
-          workers: hydrated.workers,
-          posters: hydrated.posters,
+          jobs: hydrated.jobs.filter((j) => !j.deleted),
+          workers: hydrated.workers.filter((w) => !w.deleted),
+          posters: hydrated.posters.filter((p) => !p.deleted),
           disputes: mergeById(state.disputes, remote.disputes),
           dataDeletionRequests: mergeById(state.dataDeletionRequests, remote.dataDeletionRequests)
         };

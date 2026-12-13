@@ -1,47 +1,55 @@
 import React, { useState } from 'react';
 import { 
   Users, Search, Filter, Star, CheckCircle2, Bookmark, 
-  MapPin, ShieldAlert, Check, Plus, ArrowRight, Phone 
+  MapPin, ShieldAlert, Check, Plus, ArrowRight, Copy 
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store/useAppStore';
 import { WorkerProfile } from '../../types';
 import { getWorkerBusySummary } from '../../utils/jobMatching';
+import { doesWorkerBelongToNaka, toContractorSafeWorkerView } from '../../utils/workerNaka';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
-import { normalizeCloudPhone } from '../../services/cloudSync';
 
 export const PosterWorkersScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { workers, jobs, cloudMedia = [], assignWorkerToJob, toggleShortlistWorker, showToast } = useAppStore();
+  const { workers, jobs, nakas, currentPortal, cloudMedia = [], assignWorkerToJob, toggleShortlistWorker, showToast } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTrade, setSelectedTrade] = useState<string>('all');
+  const [selectedNakaId, setSelectedNakaId] = useState<string>('all');
   const [assigningWorker, setAssigningWorker] = useState<WorkerProfile | null>(null);
   const [viewingWorker, setViewingWorker] = useState<WorkerProfile | null>(null);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
 
+  const activeNakas = nakas.filter((n) => n.active !== false);
+  const selectedNakaObj = activeNakas.find((n) => n.id === selectedNakaId) || null;
+
   const resolveWorkerPhoto = (worker: WorkerProfile): string => {
     if (brokenPhotoIds[worker.id]) return '';
     if (worker.photoUrl) return worker.photoUrl;
-    const wPhone = normalizeCloudPhone(worker.phone);
     const match = cloudMedia.find(
-      (m) =>
-        m.folder === 'worker_photos' &&
-        m.dataUrl &&
-        ((worker.id && m.ownerId === worker.id) || (wPhone && normalizeCloudPhone(m.ownerPhone) === wPhone))
+      (m) => m.folder === 'worker_photos' && m.dataUrl && worker.id && m.ownerId === worker.id
     );
     return match?.dataUrl || '';
   };
 
   const filteredWorkers = workers
-    .filter((w) => w.id !== 'worker-empty' && Boolean(w.name && w.name.trim()))
+    .filter((w) => !w.deleted && w.id !== 'worker-empty' && Boolean(w.name && w.name.trim()))
     .filter((worker) => {
-      const matchesSearch = worker.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        worker.skills.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        worker.id.toLowerCase().includes(q) ||
+        worker.name.toLowerCase().includes(q) ||
+        (worker.naka || '').toLowerCase().includes(q) ||
+        worker.skills.some((s) => s.toLowerCase().includes(q));
       const matchesTrade = selectedTrade === 'all' || worker.skills.includes(selectedTrade);
-      return matchesSearch && matchesTrade;
-    });
+      const matchesNaka =
+        selectedNakaId === 'all' || (selectedNakaObj ? doesWorkerBelongToNaka(worker, selectedNakaObj) : false);
+      return matchesSearch && matchesTrade && matchesNaka;
+    })
+    .map((worker) => toContractorSafeWorkerView(worker, currentPortal));
 
   const handleAssignToJob = (jobId: string) => {
     if (assigningWorker) {
@@ -96,6 +104,20 @@ export const PosterWorkersScreen: React.FC = () => {
           <option value="painter">કલરકામ (Painter)</option>
           <option value="general_labour">સામાન્ય મજૂર</option>
         </select>
+
+        <select
+          value={selectedNakaId}
+          onChange={(e) => setSelectedNakaId(e.target.value)}
+          aria-label="Filter by Naka"
+          className="px-4 py-3 rounded-2xl bg-card border border-gray-200 text-xs sm:text-sm font-bold text-primary focus:outline-none focus:border-primary"
+        >
+          <option value="all">બધા નાકા (All Nakas)</option>
+          {activeNakas.map((naka) => (
+            <option key={naka.id} value={naka.id}>
+              📍 {naka.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Worker Cards Grid (Strictly NO phone numbers, NO profile photos) */}
@@ -133,7 +155,7 @@ export const PosterWorkersScreen: React.FC = () => {
                     </span>
                     <span className="text-[11px] font-semibold text-secondary flex items-center gap-1 mt-0.5">
                       <MapPin className="w-3 h-3 text-lemonRed" />
-                      <span>{worker.city.split(' ')[0]} (૨.૪ કિમી દૂર)</span>
+                      <span>{worker.naka || worker.city.split(' ')[0]}</span>
                     </span>
                   </div>
                 </div>
@@ -271,10 +293,28 @@ export const PosterWorkersScreen: React.FC = () => {
               </div>
               <div>
                 <h4 className="text-lg font-bold text-primary">{viewingWorker.name}</h4>
-                <p className="text-xs text-secondary flex items-center gap-1 mt-0.5">
-                  <Phone className="w-3 h-3" /> {viewingWorker.phone}
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="inline-block text-[11px] font-black uppercase bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-md border border-amber-200">
+                    Worker ID: {viewingWorker.id}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard?.writeText(viewingWorker.id);
+                      } catch {
+                        // Ignore clipboard unavailable
+                      }
+                      showToast(`Worker ID ${viewingWorker.id} copied`, 'info');
+                    }}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-primary bg-gray-100 px-2 py-0.5 rounded-md"
+                  >
+                    <Copy className="w-3 h-3" /> Copy
+                  </button>
+                </div>
+                <p className="text-xs text-secondary mt-1">
+                  📍 {viewingWorker.naka || viewingWorker.city} • {viewingWorker.experience} વર્ષ અનુભવ
                 </p>
-                <p className="text-xs text-secondary">{viewingWorker.city} • {viewingWorker.experience} વર્ષ અનુભવ</p>
               </div>
             </div>
 

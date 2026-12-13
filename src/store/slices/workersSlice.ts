@@ -2,7 +2,7 @@ import { StateCreator } from 'zustand';
 import { AppState, DEFAULT_PROFILE, WorkersSlice } from '../types';
 import { SAMPLE_WORKERS } from '../../data/sampleWorkers';
 import { WorkerProfile } from '../../types';
-import { saveRecordToCloud } from '../../services/cloudSync';
+import { deleteRecordFromCloud, saveRecordToCloud } from '../../services/cloudSync';
 import { getWorkerBusySummary } from '../../utils/jobMatching';
 
 export const createWorkersSlice: StateCreator<AppState, [], [], WorkersSlice> = (set, get) => ({
@@ -137,5 +137,33 @@ export const createWorkersSlice: StateCreator<AppState, [], [], WorkersSlice> = 
             : state.profile
       };
     });
+  },
+
+  deleteWorkerByAdmin: async (workerId: string) => {
+    const state = get();
+    if (state.currentPortal !== 'admin' || !workerId?.trim()) {
+      return false;
+    }
+
+    const target = state.workers.find((w) => w.id === workerId);
+    set((prev) => ({
+      workers: prev.workers.filter((w) => w.id !== workerId),
+      profile: prev.profile.id === workerId ? { ...DEFAULT_PROFILE } : prev.profile,
+      jobs: prev.jobs.map((job) => {
+        if (!job.assignedWorkers?.some((aw) => aw.workerId === workerId)) return job;
+        const nextAssigned = job.assignedWorkers.filter((aw) => aw.workerId !== workerId);
+        return {
+          ...job,
+          assignedWorkers: nextAssigned,
+          workersAssignedCount: nextAssigned.length
+        };
+      })
+    }));
+
+    const deletedInCloud = await deleteRecordFromCloud('workers', workerId);
+    if (!deletedInCloud && target) {
+      await saveRecordToCloud('workers', { ...target, deleted: true });
+    }
+    return true;
   }
 });

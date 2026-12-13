@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -8,7 +9,8 @@ import {
   setDoc,
   where
 } from 'firebase/firestore';
-import { ADMIN_EMAILS, auth, db } from '../config/firebase';
+import { ADMIN_EMAILS, auth, db, isFirebaseConfigured } from '../config/firebase';
+import { signInWithEmailPassword } from './otpService';
 import { JobPaymentRequest } from '../types';
 
 export type CloudCollection =
@@ -75,23 +77,63 @@ export function clearAdminSessionToken(): void {
   adminSessionToken = '';
 }
 
-export async function verifyAdminLogin(phoneOrEmail: string, _password?: string): Promise<boolean> {
-  const user = auth.currentUser;
-  const email = (user?.email || phoneOrEmail || '').trim().toLowerCase();
-  if (email && ADMIN_EMAILS.includes(email)) {
-    adminSessionToken = user ? await user.getIdToken().catch(() => 'firebase-admin') : 'firebase-admin';
-    return true;
-  }
-  if (user) {
-    try {
-      const snap = await getDoc(doc(db, 'admins', user.uid));
-      if (snap.exists()) {
-        adminSessionToken = await user.getIdToken().catch(() => 'firebase-admin');
-        return true;
-      }
-    } catch (err) {
-      console.warn('[Firestore] Admin check failed:', err);
+export async function verifyAdminLogin(phoneOrEmail: string, password?: string): Promise<boolean> {
+  const inputEmail = (phoneOrEmail || '').trim().toLowerCase();
+
+  // When password is supplied (e.g. RoleSelectionScreen Admin login modal), always verify credentials first
+  if (typeof password === 'string') {
+    if (!inputEmail || !password) return false;
+    const authRes = await signInWithEmailPassword(inputEmail, password);
+    if (!authRes.success || !authRes.email) return false;
+    const verifiedEmail = authRes.email.trim().toLowerCase();
+    if (ADMIN_EMAILS.includes(verifiedEmail)) {
+      adminSessionToken = authRes.user
+        ? await authRes.user.getIdToken().catch(() => 'firebase-admin')
+        : `local-admin-${Date.now()}`;
+      return true;
     }
+    if (db && authRes.uid) {
+      try {
+        const snap = await getDoc(doc(db, 'admins', authRes.uid));
+        if (snap.exists()) {
+          adminSessionToken = authRes.user
+            ? await authRes.user.getIdToken().catch(() => 'firebase-admin')
+            : `local-admin-${Date.now()}`;
+          return true;
+        }
+      } catch (err) {
+        console.warn('[Firestore] Admin check failed:', err);
+      }
+    }
+    return false;
+  }
+
+  // Session-based Admin check after user has already signed in with Gmail + Password
+  if (isFirebaseConfigured && auth?.currentUser) {
+    const user = auth.currentUser;
+    const email = (user.email || '').trim().toLowerCase();
+    if (email && ADMIN_EMAILS.includes(email)) {
+      adminSessionToken = await user.getIdToken().catch(() => 'firebase-admin');
+      return true;
+    }
+    if (db) {
+      try {
+        const snap = await getDoc(doc(db, 'admins', user.uid));
+        if (snap.exists()) {
+          adminSessionToken = await user.getIdToken().catch(() => 'firebase-admin');
+          return true;
+        }
+      } catch (err) {
+        console.warn('[Firestore] Admin check failed:', err);
+      }
+    }
+    return false;
+  }
+
+  // Local-first session check (only when Firebase is unconfigured and user is signed in)
+  if (!isFirebaseConfigured && inputEmail && ADMIN_EMAILS.includes(inputEmail)) {
+    adminSessionToken = `local-admin-${Date.now()}`;
+    return true;
   }
   return false;
 }
@@ -150,6 +192,7 @@ export async function initiateJobPaymentSession(params: {
     updatedAt: new Date().toISOString()
   };
 
+  if (!db) return { ok: false, status: 'failed', error: 'Offline mode — Firestore disabled' };
   try {
     await setDoc(doc(db, 'jobPayments', record.id), JSON.parse(JSON.stringify(record)), { merge: true });
     return { ok: true, status: 'pending', paymentRef };
@@ -165,6 +208,9 @@ export async function initiateJobPaymentSession(params: {
 }
 
 export async function checkJobPaymentStatus(jobId: string): Promise<PaymentVerificationResult> {
+  if (!db) {
+    return { ok: true, verified: false, status: 'not_found' };
+  }
   try {
     const snap = await getDoc(doc(db, 'jobPayments', `pay-${jobId}`));
     if (!snap.exists()) {
@@ -195,6 +241,14 @@ export async function verifyJobPaymentInCloud(
   status: 'verified' | 'failed' = 'verified',
   reason?: string
 ): Promise<JobPaymentRequest | null> {
+  if (!db) {
+    return {
+      ...target,
+      status,
+      verifiedAt: new Date().toISOString(),
+      ...(reason ? { rejectionReason: reason } : {})
+    };
+  }
   try {
     const updated: JobPaymentRequest = {
       ...target,
@@ -221,17 +275,22 @@ export async function verifyJobPaymentInCloud(
 export async function submitVerifiedJobToCloud<
   T extends { id: string; workersRequired?: number; paymentVerificationToken?: string }
 >(job: T): Promise<AuthorizedJobSubmitResult> {
-  const saved = await saveRecordToCloud('jobs', {
+  const payload = {
     ...job,
-    posterUid: auth.currentUser?.uid || (job as any).posterUid || ''
-  });
-  return saved ? { ok: true, job } : { ok: false, error: 'Failed to save job to Firestore' };
+    posterUid: auth?.currentUser?.uid || (job as any).posterUid || ''
+  };
+  if (!db) {
+    return { ok: true, job: payload };
+  }
+  const saved = await saveRecordToCloud('jobs', payload);
+  return saved ? { ok: true, job: payload } : { ok: false, error: 'Failed to save job to Firestore' };
 }
 
 export async function saveRecordToCloud<T extends { id: string }>(
   collectionName: CloudCollection,
   record: T
 ): Promise<boolean> {
+  if (!db) return true;
   try {
     const fsCollection = COLLECTION_MAP[collectionName];
     const clean = JSON.parse(JSON.stringify(record));
@@ -243,11 +302,28 @@ export async function saveRecordToCloud<T extends { id: string }>(
   }
 }
 
+export async function deleteRecordFromCloud(
+  collectionName: CloudCollection,
+  id: string
+): Promise<boolean> {
+  if (!id) return false;
+  if (!db) return true;
+  try {
+    const fsCollection = COLLECTION_MAP[collectionName];
+    await deleteDoc(doc(db, fsCollection, id));
+    return true;
+  } catch (err) {
+    console.warn(`[Firestore] Failed to delete ${collectionName}/${id}:`, err);
+    return false;
+  }
+}
+
 export async function fetchCollectionFromCloud<T>(collectionName: CloudCollection): Promise<T[]> {
+  if (!db) return [];
   try {
     const fsCollection = COLLECTION_MAP[collectionName];
     const snap = await getDocs(collection(db, fsCollection));
-    return snap.docs.map((d) => d.data() as T);
+    return snap.docs.map((d) => d.data() as T).filter((item: any) => !item?.deleted);
   } catch (err) {
     console.warn(`[Firestore] Failed to fetch ${collectionName}:`, err);
     return [];
@@ -255,6 +331,7 @@ export async function fetchCollectionFromCloud<T>(collectionName: CloudCollectio
 }
 
 export async function saveCloudMediaItem(item: CloudMediaItem): Promise<boolean> {
+  if (!db) return false;
   try {
     const clean = JSON.parse(JSON.stringify(item));
     await setDoc(doc(db, 'media', item.id), clean, { merge: true });
@@ -266,6 +343,7 @@ export async function saveCloudMediaItem(item: CloudMediaItem): Promise<boolean>
 }
 
 export async function fetchCloudMediaItems(): Promise<CloudMediaItem[]> {
+  if (!db) return [];
   try {
     const snap = await getDocs(collection(db, 'media'));
     return snap.docs.map((d) => d.data() as CloudMediaItem);
@@ -288,7 +366,7 @@ export async function syncJobsAndPostersFromCloud() {
     fetchCloudMediaItems()
   ]);
 
-  const paymentSnap = await getDocs(collection(db, 'jobPayments')).catch(() => null);
+  const paymentSnap = db ? await getDocs(collection(db, 'jobPayments')).catch(() => null) : null;
   const paymentRequests = paymentSnap ? paymentSnap.docs.map((d) => d.data() as JobPaymentRequest) : [];
 
   return {
@@ -313,7 +391,7 @@ export async function findExistingUserByPhone(phone: string): Promise<{
   uid?: string;
 } | null> {
   const normalized = normalizeCloudPhone(phone);
-  if (normalized.length !== 10) return null;
+  if (normalized.length !== 10 || !db) return null;
 
   try {
     const idxSnap = await getDoc(doc(db, 'phoneIndex', normalized));
@@ -390,7 +468,7 @@ export async function syncAllFromCloud() {
     fetchCloudMediaItems()
   ]);
 
-  const paymentSnap = await getDocs(collection(db, 'jobPayments')).catch(() => null);
+  const paymentSnap = db ? await getDocs(collection(db, 'jobPayments')).catch(() => null) : null;
   const paymentRequests = paymentSnap ? paymentSnap.docs.map((d) => d.data() as JobPaymentRequest) : [];
 
   return {

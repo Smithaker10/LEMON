@@ -81,6 +81,7 @@ export interface WorkerProfile {
   activationMethod?: 'referral' | 'paid_50' | 'pending';
   referralCount?: number; // Target 4 referrals to unlock or pay ₹50
   paymentScreenshotUrl?: string; // If paid ₹50
+  deleted?: boolean;
 }
 
 export type JobStatus = 'upcoming' | 'assigned' | 'accepted' | 'declined' | 'completed' | 'cancelled';
@@ -271,6 +272,7 @@ export interface PosterProfile {
   gender?: Gender;
   rating?: number;
   ratingCount?: number;
+  deleted?: boolean;
 }
 
 export interface DataDeletionRequest {

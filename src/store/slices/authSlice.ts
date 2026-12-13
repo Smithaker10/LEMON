@@ -3,6 +3,7 @@ import i18n from '../../i18n';
 import { AppState, AuthSlice, DEFAULT_POSTER, DEFAULT_PROFILE } from '../types';
 import { DataDeletionRequest, Language, PosterProfile, WorkerProfile } from '../../types';
 import { clearAdminSessionToken, normalizeCloudPhone, saveRecordToCloud } from '../../services/cloudSync';
+import { signOutEmailAuth } from '../../services/otpService';
 import { DEFAULT_NAKAS, NakaPoint } from '../../data/nakasCatalog';
 
 export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, get) => ({
@@ -58,10 +59,10 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
       const cleanOld = normalizeCloudPhone(state.phone);
       const isDifferentNumber = cleanNew !== cleanOld;
       const existingWorker = state.workers.find(
-        (w) => normalizeCloudPhone(w.phone) === cleanNew && w.name
+        (w) => !w.deleted && normalizeCloudPhone(w.phone) === cleanNew && w.name
       );
       const existingPoster = state.posters.find(
-        (p) => normalizeCloudPhone(p.phone) === cleanNew && p.name
+        (p) => !p.deleted && normalizeCloudPhone(p.phone) === cleanNew && p.name
       );
       return {
         phone: cleanNew,
@@ -141,6 +142,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
   },
 
   restoreFoundProfile: (type, record, partnerRecord) => {
+    if ((record as { deleted?: boolean })?.deleted) return;
     const cleanPhone = normalizeCloudPhone(record.phone);
     if (type === 'worker') {
       const workerRec = record as WorkerProfile;
@@ -214,6 +216,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
 
   logout: () => {
     clearAdminSessionToken();
+    void signOutEmailAuth();
     set({
       isAuthenticated: false,
       hasSelectedLanguage: false,

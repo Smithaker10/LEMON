@@ -269,7 +269,7 @@ export const App: React.FC = () => {
     );
   }
 
-  // 2. Authentication Flow (Google Sign-In -> Phone OTP -> Role -> Live Selfie)
+  // 2. Authentication Flow (Gmail & Password -> Phone -> Role -> Live Selfie)
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-background text-primary">

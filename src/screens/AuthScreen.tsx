@@ -9,7 +9,10 @@ import {
   RefreshCw,
   Briefcase,
   HardHat,
-  Mail
+  Mail,
+  Lock,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
@@ -22,11 +25,14 @@ import {
   saveRecordToCloud,
   verifyAdminLogin
 } from '../services/cloudSync';
-import { signInWithGoogleAuth } from '../services/otpService';
+import {
+  registerWithEmailPassword,
+  signInWithEmailPassword
+} from '../services/otpService';
 import { ADMIN_EMAILS, db } from '../config/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 
-type AuthStep = 'google' | 'phone' | 'role' | 'photo';
+type AuthStep = 'email' | 'phone' | 'role' | 'photo';
 
 export const AuthScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -53,7 +59,11 @@ export const AuthScreen: React.FC = () => {
     posters
   } = useAppStore();
 
-  const [step, setStep] = useState<AuthStep>(googleEmail ? 'phone' : 'google');
+  const [step, setStep] = useState<AuthStep>(googleEmail ? 'phone' : 'email');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [emailInput, setEmailInput] = useState(googleEmail || '');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -94,7 +104,7 @@ export const AuthScreen: React.FC = () => {
 
       await Promise.allSettled([
         saveRecordToCloud(role === 'worker' ? 'workers' : 'posters', updatedPrimary),
-        uid
+        db && uid
           ? setDoc(
               doc(db, 'users', uid),
               {
@@ -110,18 +120,20 @@ export const AuthScreen: React.FC = () => {
               { merge: true }
             )
           : Promise.resolve(),
-        setDoc(
-          doc(db, 'phoneIndex', cleanPhone),
-          {
-            uid: uid || record?.firebaseUid || '',
-            role: role === 'job_poster' ? 'poster' : 'worker',
-            ...(workerId ? { workerId } : {}),
-            ...(posterId ? { posterId } : {}),
-            associatedEmails,
-            updatedAt: new Date().toISOString()
-          },
-          { merge: true }
-        )
+        db
+          ? setDoc(
+              doc(db, 'phoneIndex', cleanPhone),
+              {
+                uid: uid || record?.firebaseUid || '',
+                role: role === 'job_poster' ? 'poster' : 'worker',
+                ...(workerId ? { workerId } : {}),
+                ...(posterId ? { posterId } : {}),
+                associatedEmails,
+                updatedAt: new Date().toISOString()
+              },
+              { merge: true }
+            )
+          : Promise.resolve()
       ]);
 
       return updatedPrimary;
@@ -129,14 +141,18 @@ export const AuthScreen: React.FC = () => {
     []
   );
 
-  // ── STEP 1: GOOGLE AUTH ──────────────────────────────────────────────────
+  // ── STEP 1: GMAIL ID & PASSWORD AUTH (NO GOOGLE OAUTH) ──────────────────
 
-  const handleGoogleSignIn = async () => {
+  const handleEmailAuth = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setIsLoading(true);
     try {
-      const res = await signInWithGoogleAuth();
+      const res =
+        authMode === 'register'
+          ? await registerWithEmailPassword(emailInput, passwordInput)
+          : await signInWithEmailPassword(emailInput, passwordInput);
       if (!res.success || !res.email) {
-        showToast(res.error || 'Google Sign-In failed. Please try again.', 'error');
+        showToast(res.error || 'Email authentication failed. Please try again.', 'error');
         return;
       }
       setGoogleSession(res.email, res.uid || '');
@@ -155,7 +171,7 @@ export const AuthScreen: React.FC = () => {
         enterAdminViaCode(phoneNumber || googleEmail);
         showToast('✓ Admin Access Granted!', 'success');
       } else {
-        showToast('This Google account is not authorized as Admin.', 'error');
+        showToast('This email account is not authorized as Admin.', 'error');
       }
     } finally {
       setIsLoading(false);
@@ -399,39 +415,108 @@ export const AuthScreen: React.FC = () => {
       {/* Main Card */}
       <div className="bg-card rounded-4xl p-6 sm:p-8 border border-gray-100 shadow-soft-lg my-auto">
         <AnimatePresence mode="wait">
-          {/* ── STEP 1: Google Sign-In ── */}
-          {step === 'google' && (
-            <motion.div
-              key="google"
+          {/* ── STEP 1: Gmail ID & Password Login / Register ── */}
+          {step === 'email' && (
+            <motion.form
+              key="email"
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 20 }}
-              className="space-y-6"
+              onSubmit={handleEmailAuth}
+              className="space-y-5"
             >
               <div>
                 <h2 className="text-2xl font-extrabold text-primary">
-                  {t('auth.google_title', 'Google એકાઉન્ટથી સાઇન ઇન કરો')}
+                  {authMode === 'login'
+                    ? 'Gmail ID અને Password થી લોગિન કરો'
+                    : 'નવું Gmail એકાઉન્ટ બનાવો (Register)'}
                 </h2>
                 <p className="text-sm font-semibold text-secondary mt-1">
-                  {t(
-                    'auth.google_subtitle',
-                    'તમારી ઓળખ સુરક્ષિત રાખવા માટે પહેલા Google થી લોગિન કરો'
-                  )}
+                  {authMode === 'login'
+                    ? 'Sign in with your registered Gmail address and password'
+                    : 'Register using your Gmail address and a password (min 6 characters)'}
                 </p>
+              </div>
+
+              <div className="flex rounded-2xl bg-gray-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('login')}
+                  className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                    authMode === 'login' ? 'bg-primary text-white shadow-xs' : 'text-gray-600'
+                  }`}
+                >
+                  Login (Sign In)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('register')}
+                  className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                    authMode === 'register' ? 'bg-primary text-white shadow-xs' : 'text-gray-600'
+                  }`}
+                >
+                  Create Account
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-secondary tracking-wider mb-1.5">
+                    Gmail / Email ID
+                  </label>
+                  <div className="relative flex items-center">
+                    <Mail className="w-4 h-4 text-gray-400 absolute left-3.5" />
+                    <input
+                      type="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="yourname@gmail.com"
+                      required
+                      autoComplete="email"
+                      className="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-sm font-bold text-primary focus:border-primary focus:bg-white focus:outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-secondary tracking-wider mb-1.5">
+                    Password
+                  </label>
+                  <div className="relative flex items-center">
+                    <Lock className="w-4 h-4 text-gray-400 absolute left-3.5" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      minLength={6}
+                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                      className="w-full pl-10 pr-11 py-3.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-sm font-bold text-primary focus:border-primary focus:bg-white focus:outline-none transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 text-gray-400 hover:text-primary p-1"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <Button
                 variant="primary"
                 size="xl"
-                type="button"
-                onClick={handleGoogleSignIn}
+                type="submit"
                 isLoading={isLoading}
                 leftIcon={<Mail className="w-5 h-5" />}
                 rightIcon={<ArrowRight className="w-5 h-5" />}
               >
-                {t('auth.continue_google', 'Continue with Google')}
+                {authMode === 'login' ? 'Login with Gmail & Password' : 'Register & Continue'}
               </Button>
-            </motion.div>
+            </motion.form>
           )}
 
           {/* ── STEP 2: Phone Number (No OTP) ── */}
@@ -699,7 +784,7 @@ export const AuthScreen: React.FC = () => {
       <div className="pb-6 text-center space-y-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-secondary">
           <ShieldCheck className="w-4 h-4 text-lemonGreen" />
-          <span>{t('auth.secure_notice', '100% સુરક્ષિત — Google & Firebase Verified')}</span>
+          <span>{t('auth.secure_notice', '100% સુરક્ષિત — Gmail ID & Password Protected')}</span>
         </div>
       </div>
     </div>

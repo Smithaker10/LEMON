@@ -2,7 +2,7 @@ import { StateCreator } from 'zustand';
 import { AppState, DEFAULT_POSTER, PostersSlice } from '../types';
 import { SAMPLE_POSTERS } from '../../data/samplePosters';
 import { PosterProfile } from '../../types';
-import { saveRecordToCloud } from '../../services/cloudSync';
+import { deleteRecordFromCloud, saveRecordToCloud } from '../../services/cloudSync';
 
 export const createPostersSlice: StateCreator<AppState, [], [], PostersSlice> = (set, get) => ({
   posters: SAMPLE_POSTERS,
@@ -86,5 +86,25 @@ export const createPostersSlice: StateCreator<AppState, [], [], PostersSlice> = 
       if (target) saveRecordToCloud('posters', target);
       return { posters: updated };
     });
+  },
+
+  deletePosterByAdmin: async (posterId: string) => {
+    const state = get();
+    if (state.currentPortal !== 'admin' || !posterId?.trim()) {
+      return false;
+    }
+
+    const target = state.posters.find((p) => p.id === posterId);
+    set((prev) => ({
+      posters: prev.posters.filter((p) => p.id !== posterId),
+      posterProfile: prev.posterProfile.id === posterId ? { ...DEFAULT_POSTER } : prev.posterProfile,
+      isPosterOnboarded: prev.posterProfile.id === posterId ? false : prev.isPosterOnboarded
+    }));
+
+    const deletedInCloud = await deleteRecordFromCloud('posters', posterId);
+    if (!deletedInCloud && target) {
+      await saveRecordToCloud('posters', { ...target, deleted: true });
+    }
+    return true;
   }
 });

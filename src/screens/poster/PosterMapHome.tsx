@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AlertCircle, Briefcase, CheckCircle2, Clock, MapPin, Navigation, Plus, PlusCircle, Sparkles, Users, Calendar, Search, Star, X
+  AlertCircle, Briefcase, CheckCircle2, Clock, Copy, MapPin, Navigation, Plus, PlusCircle, Sparkles, Users, Calendar, Search, Star, X
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { OpenStreetMap } from '../../components/map/OpenStreetMap';
@@ -13,6 +13,7 @@ import { NakaPoint } from '../../data/nakasCatalog';
 import { usePosterMenu } from '../../components/poster/PosterLayout';
 import { formatDateToIso, generateDateStrip, matchesJobDate } from '../../utils/dateUtils';
 import { isJobOwnedByPoster } from '../../utils/jobMatching';
+import { doesWorkerBelongToNaka, toContractorSafeWorkerView } from '../../utils/workerNaka';
 import { normalizeCloudPhone } from '../../services/cloudSync';
 import { Dialog } from '../../components/ui/Dialog';
 
@@ -27,6 +28,7 @@ export const PosterMapHome: React.FC = () => {
     posterProfile,
     phone,
     language,
+    currentPortal,
     assignWorkerToJob,
     toggleShortlistWorker,
     setPosterTab,
@@ -59,18 +61,27 @@ export const PosterMapHome: React.FC = () => {
 
   const nakaWorkers = useMemo(() => {
     if (!selectedNaka) return [];
-    const targetName = selectedNaka.name.toLowerCase();
-    return workers.filter((w) => {
-      if (w.id === 'worker-empty' || !w.name?.trim()) return false;
-      const wNakaId = (w.nakaId || '').toLowerCase();
-      const wNaka = (w.naka || w.city || '').toLowerCase();
-      return (
-        wNakaId === selectedNaka.id.toLowerCase() ||
-        wNaka === targetName ||
-        wNaka.includes(targetName)
-      );
-    });
-  }, [workers, selectedNaka]);
+    return workers
+      .filter((w) => doesWorkerBelongToNaka(w, selectedNaka))
+      .map((w) => toContractorSafeWorkerView(w, currentPortal));
+  }, [workers, selectedNaka, currentPortal]);
+
+  const workerCountByNaka = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const naka of activeNakas) {
+      counts[naka.id] = workers.filter((w) => doesWorkerBelongToNaka(w, naka)).length;
+    }
+    return counts;
+  }, [activeNakas, workers]);
+
+  const handleCopyWorkerId = async (workerId: string) => {
+    try {
+      await navigator.clipboard?.writeText(workerId);
+    } catch {
+      // Clipboard API may be unavailable on non-HTTPS previews
+    }
+    showToast(`Worker ID ${workerId} copied`, 'info');
+  };
 
   const nextFourDays = useMemo(() => {
     return generateDateStrip(5, language).slice(1, 5);
@@ -371,7 +382,7 @@ export const PosterMapHome: React.FC = () => {
                       : 'bg-white text-primary border-gray-200 hover:border-primary'
                   }`}
                 >
-                  📍 {naka.name}
+                  📍 {naka.name} ({workerCountByNaka[naka.id] || 0})
                 </button>
               ))}
             </div>
@@ -406,11 +417,25 @@ export const PosterMapHome: React.FC = () => {
                       )}
                     </div>
                     <div>
-                      <p className="font-heading text-base font-bold text-primary">
-                        ID: {selectedWorker.id}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-heading text-base font-bold text-primary">
+                          ID: {selectedWorker.id}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyWorkerId(selectedWorker.id)}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300"
+                          title="Copy Worker ID"
+                        >
+                          <Copy className="w-3 h-3" />
+                          Copy ID
+                        </button>
+                      </div>
+                      <p className="text-xs font-bold text-gray-800 mt-0.5">
+                        {selectedWorker.name}
                       </p>
                       <p className="text-xs font-semibold text-secondary capitalize">
-                        {selectedWorker.workerType || 'worker'} • {selectedWorker.skills.join(', ')}
+                        📍 {selectedWorker.naka || selectedNaka?.name || selectedWorker.city} • {selectedWorker.workerType || 'worker'} • {selectedWorker.skills.join(', ')}
                       </p>
                       <p className="text-xs font-bold text-emerald-700 mt-0.5 flex items-center gap-1">
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
@@ -473,14 +498,33 @@ export const PosterMapHome: React.FC = () => {
             })()}
 
             {!selectedNaka ? (
-              <div className="py-6 text-center space-y-2 bg-gray-50 rounded-2xl p-4">
+              <div className="py-4 text-center space-y-3 bg-gray-50 rounded-2xl p-4">
                 <MapPin className="w-7 h-7 text-amber-500 mx-auto" />
-                <p className="text-sm font-bold text-primary">
-                  નકશા પર કોઈપણ નાકું પસંદ કરો (Select a Naka)
-                </p>
-                <p className="text-xs text-secondary">
-                  તમે પસંદ કરેલા નાકાના રજિસ્ટર્ડ કામદારોની યાદી ID દ્વારા અહીં દેખાશે.
-                </p>
+                <div>
+                  <p className="text-sm font-bold text-primary">
+                    નકશા પર કોઈપણ નાકું પસંદ કરો (Select a Naka)
+                  </p>
+                  <p className="text-xs text-secondary mt-0.5">
+                    તમે પસંદ કરેલા નાકાના રજિસ્ટર્ડ કામદારોની યાદી ID દ્વારા અહીં દેખાશે.
+                  </p>
+                </div>
+                {filteredNakas.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 text-left pt-1">
+                    {filteredNakas.map((naka) => (
+                      <button
+                        key={naka.id}
+                        type="button"
+                        onClick={() => handleSelectNaka(naka)}
+                        className="p-2.5 rounded-xl bg-white border border-gray-200 hover:border-primary flex items-center justify-between"
+                      >
+                        <span className="text-xs font-extrabold text-primary truncate">📍 {naka.name}</span>
+                        <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                          {workerCountByNaka[naka.id] || 0}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : nakaWorkers.length === 0 ? (
               <p className="py-8 text-center text-sm font-semibold text-gray-400">

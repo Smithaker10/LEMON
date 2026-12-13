@@ -285,6 +285,7 @@ export interface WorkersSlice {
   setAvailability: (available: boolean) => void;
   submitWorkerActivation: (method: 'referral' | 'paid_50', screenshotUrl?: string) => void;
   approveWorker: (workerId: string) => void;
+  deleteWorkerByAdmin: (workerId: string) => Promise<boolean>;
 }
 
 export interface PostersSlice {
@@ -299,6 +300,7 @@ export interface PostersSlice {
   completePosterOnboarding: (profile: PosterProfile) => void;
   toggleShortlistWorker: (workerId: string) => void;
   verifyPoster: (posterId: string) => void;
+  deletePosterByAdmin: (posterId: string) => Promise<boolean>;
 }
 
 export interface JobsSlice {
