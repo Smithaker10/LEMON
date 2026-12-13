@@ -1,6 +1,9 @@
 function loadImageFromSrc(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (!/^(data:|blob:)/i.test(src)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => {
       if ((img.naturalWidth || img.width) <= 0 || (img.naturalHeight || img.height) <= 0) {
         reject(new Error('Image has zero dimensions'));
@@ -181,13 +184,20 @@ export async function compressSelfie100x100(
 
   const qualities = [0.85, 0.72, 0.6, 0.48, 0.35, 0.25];
   let bestDataUrl = '';
-  for (const q of qualities) {
-    const candidate = canvas.toDataURL('image/jpeg', q);
-    bestDataUrl = candidate;
-    const approxBytes = Math.ceil(((candidate.split(',')[1] || '').length * 3) / 4);
-    if (approxBytes <= maxBytes) {
-      break;
+  try {
+    for (const q of qualities) {
+      const candidate = canvas.toDataURL('image/jpeg', q);
+      bestDataUrl = candidate;
+      const approxBytes = Math.ceil(((candidate.split(',')[1] || '').length * 3) / 4);
+      if (approxBytes <= maxBytes) {
+        break;
+      }
     }
+  } catch (err) {
+    if (/^https?:\/\//i.test(src)) {
+      return { dataUrl: src, blob: new Blob() };
+    }
+    throw err;
   }
 
   const base64 = bestDataUrl.split(',')[1] || '';

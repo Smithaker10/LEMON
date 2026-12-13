@@ -134,13 +134,17 @@ export const PosterOnboardingScreen: React.FC = () => {
 
     const cleanPhone = contactPhone.replace(/\D/g, '') || phone;
     const posterId = posterProfile.id && posterProfile.id !== 'poster-empty' ? posterProfile.id : `PST-${cleanPhone || Date.now()}`;
-    const { dataUrl: compactPhoto } = await compressSelfie100x100(photoUrl, 100 * 1024);
-    const uploadRes = await uploadMediaToCloud(compactPhoto, 'poster_photos', {
-      ownerId: posterId,
-      ownerName: name.trim() || companyName.trim(),
-      ownerPhone: cleanPhone
-    });
-    addCloudMediaItem(uploadRes.item);
+    let finalPhotoUrl = photoUrl;
+    if (!/^https?:\/\//i.test(photoUrl)) {
+      const { dataUrl: compactPhoto } = await compressSelfie100x100(photoUrl, 100 * 1024);
+      const uploadRes = await uploadMediaToCloud(compactPhoto, 'poster_photos', {
+        ownerId: posterId,
+        ownerName: name.trim() || companyName.trim(),
+        ownerPhone: cleanPhone
+      });
+      addCloudMediaItem(uploadRes.item);
+      finalPhotoUrl = uploadRes.url || compactPhoto;
+    }
 
     const aadhaarMasked = maskAadhaar(cleanAadhaar);
     const aadhaarHash = await hashAadhaar(cleanAadhaar);
@@ -157,7 +161,7 @@ export const PosterOnboardingScreen: React.FC = () => {
       phone: cleanPhone,
       city: city.trim() || 'અમદાવાદ',
       posterType,
-      photoUrl: uploadRes.url || compactPhoto,
+      photoUrl: finalPhotoUrl,
       verified: true
     };
 
