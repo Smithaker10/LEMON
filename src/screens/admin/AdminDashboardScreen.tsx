@@ -833,10 +833,12 @@ export const AdminDashboardScreen: React.FC = () => {
                       <Phone className="w-3.5 h-3.5 text-emerald-600" />
                       <span>{poster.phone}</span>
                     </p>
-                    <p className="flex items-center gap-1.5 text-gray-700">
-                      <Mail className="w-3.5 h-3.5 text-blue-600" />
-                      <span>{poster.email}</span>
-                    </p>
+                    {poster.email && (
+                      <p className="flex items-center gap-1.5 text-gray-700">
+                        <Mail className="w-3.5 h-3.5 text-blue-600" />
+                        <span>{poster.email}</span>
+                      </p>
+                    )}
                     <p className="text-[11px] text-gray-500">ðŸ“ {poster.city}</p>
                   </div>
 

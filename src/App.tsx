@@ -76,7 +76,7 @@ export const App: React.FC = () => {
   const isGitHubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
   const [showDownloadPage, setShowDownloadPage] = useState(
     typeof window !== 'undefined' && (
-      isGitHubPages ||
+      (isGitHubPages && window.location.hash !== '#app') ||
       window.location.hash === '#download' ||
       window.location.pathname === '/download'
     )
@@ -269,7 +269,7 @@ export const App: React.FC = () => {
     );
   }
 
-  // 2. Authentication Flow (Gmail & Password -> Phone -> Role -> Live Selfie)
+  // 2. Authentication Flow (Direct Phone Number -> Role -> Live Selfie)
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-background text-primary">

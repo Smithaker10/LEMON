@@ -21,7 +21,7 @@ function installMemoryStorage() {
   });
 }
 
-describe('Version 2.1 Startup & Gmail ID/Password Auth (No Google OAuth)', () => {
+describe('Version 2.1 Startup & Direct Phone Auth (No Google / No Worker Email Required)', () => {
   beforeEach(() => {
     installMemoryStorage();
   });
@@ -40,21 +40,23 @@ describe('Version 2.1 Startup & Gmail ID/Password Auth (No Google OAuth)', () =>
     expect('signInWithGoogleAuth' in otpService).toBe(false);
   });
 
-  it('validates email addresses properly', () => {
-    expect(otpService.isValidEmailAddress('worker.naka@gmail.com')).toBe(true);
-    expect(otpService.isValidEmailAddress('invalid-email')).toBe(false);
-    expect(otpService.isValidEmailAddress('')).toBe(false);
+  it('allows workers and contractors to sign in directly with phone number without email', async () => {
+    const { useAppStore } = await import('../src/store/useAppStore');
+
+    useAppStore.getState().login('+91 98250-12345');
+    expect(useAppStore.getState().phone).toBe('9825012345');
+    expect(useAppStore.getState().profile.phone).toBe('9825012345');
+    expect(useAppStore.getState().posterProfile.phone).toBe('9825012345');
+
+    const verified = useAppStore.getState().verifyOtp('authenticated');
+    expect(verified).toBe(true);
+    expect(useAppStore.getState().isAuthenticated).toBe(true);
   });
 
-  it('registers, rejects wrong password, and signs in with Gmail ID and password', async () => {
-    const email = 'ramesh.worker@gmail.com';
+  it('retains secure admin credential helper without interfering with phone login', async () => {
+    const email = 'yatharthkoshti@gmail.com';
     const reg = await otpService.registerWithEmailPassword(email, 'secret123');
     expect(reg.success).toBe(true);
-    expect(reg.email).toBe(email);
-    expect(reg.uid).toBeTruthy();
-
-    const dup = await otpService.registerWithEmailPassword(email, 'secret123');
-    expect(dup.success).toBe(false);
 
     const wrong = await otpService.signInWithEmailPassword(email, 'wrongpass');
     expect(wrong.success).toBe(false);

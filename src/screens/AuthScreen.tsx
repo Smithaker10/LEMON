@@ -9,30 +9,23 @@ import {
   RefreshCw,
   Briefcase,
   HardHat,
-  Mail,
   Lock,
   Eye,
   EyeOff
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
+import { Dialog } from '../components/ui/Dialog';
 import { useAppStore } from '../store/useAppStore';
 import { compressSelfie100x100 } from '../utils/imageCompress';
 import { uploadMediaToCloud } from '../utils/mediaUpload';
 import {
   findExistingUserByPhone,
   normalizeCloudPhone,
-  saveRecordToCloud,
   verifyAdminLogin
 } from '../services/cloudSync';
-import {
-  registerWithEmailPassword,
-  signInWithEmailPassword
-} from '../services/otpService';
-import { ADMIN_EMAILS, db } from '../config/firebase';
-import { doc, setDoc } from 'firebase/firestore';
 
-type AuthStep = 'email' | 'phone' | 'role' | 'photo';
+type AuthStep = 'phone' | 'role' | 'photo';
 
 export const AuthScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -48,9 +41,6 @@ export const AuthScreen: React.FC = () => {
     enterAdminViaCode,
     restoreFoundProfile,
     addCloudMediaItem,
-    setGoogleSession,
-    googleEmail,
-    firebaseUid,
     currentPortal,
     profile,
     posterProfile,
@@ -59,13 +49,16 @@ export const AuthScreen: React.FC = () => {
     posters
   } = useAppStore();
 
-  const [step, setStep] = useState<AuthStep>(googleEmail ? 'phone' : 'email');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [emailInput, setEmailInput] = useState(googleEmail || '');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [step, setStep] = useState<AuthStep>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Admin Login modal state (separate from worker/contractor phone login)
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminUsername, setAdminUsername] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [adminError, setAdminError] = useState(false);
 
   // Camera state
   const [cameraActive, setCameraActive] = useState(false);
@@ -76,144 +69,46 @@ export const AuthScreen: React.FC = () => {
   const streamRef = useRef<MediaStream | null>(null);
   const nativeCameraRef = useRef<HTMLInputElement>(null);
 
-  const linkEmailToPhoneRecords = useCallback(
-    async (
-      cleanPhone: string,
-      email: string,
-      uid: string,
-      role: 'worker' | 'job_poster',
-      record: any,
-      partnerRecord?: any
-    ) => {
-      const normalizedEmail = email.trim().toLowerCase();
-      const existingEmails: string[] = Array.isArray(record?.associatedEmails)
-        ? record.associatedEmails
-        : [];
-      const associatedEmails = normalizedEmail
-        ? Array.from(new Set([...existingEmails, normalizedEmail]))
-        : existingEmails;
-
-      const updatedPrimary = {
-        ...record,
-        associatedEmails,
-        firebaseUid: uid || record?.firebaseUid || ''
-      };
-
-      const workerId = role === 'worker' ? record?.id : partnerRecord?.id;
-      const posterId = role === 'job_poster' ? record?.id : partnerRecord?.id;
-
-      await Promise.allSettled([
-        saveRecordToCloud(role === 'worker' ? 'workers' : 'posters', updatedPrimary),
-        db && uid
-          ? setDoc(
-              doc(db, 'users', uid),
-              {
-                uid,
-                phone: cleanPhone,
-                primaryEmail: normalizedEmail,
-                associatedEmails,
-                role: role === 'job_poster' ? 'poster' : 'worker',
-                ...(workerId ? { workerId } : {}),
-                ...(posterId ? { posterId } : {}),
-                updatedAt: new Date().toISOString()
-              },
-              { merge: true }
-            )
-          : Promise.resolve(),
-        db
-          ? setDoc(
-              doc(db, 'phoneIndex', cleanPhone),
-              {
-                uid: uid || record?.firebaseUid || '',
-                role: role === 'job_poster' ? 'poster' : 'worker',
-                ...(workerId ? { workerId } : {}),
-                ...(posterId ? { posterId } : {}),
-                associatedEmails,
-                updatedAt: new Date().toISOString()
-              },
-              { merge: true }
-            )
-          : Promise.resolve()
-      ]);
-
-      return updatedPrimary;
-    },
-    []
-  );
-
-  // ── STEP 1: GMAIL ID & PASSWORD AUTH (NO GOOGLE OAUTH) ──────────────────
-
-  const handleEmailAuth = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setIsLoading(true);
-    try {
-      const res =
-        authMode === 'register'
-          ? await registerWithEmailPassword(emailInput, passwordInput)
-          : await signInWithEmailPassword(emailInput, passwordInput);
-      if (!res.success || !res.email) {
-        showToast(res.error || 'Email authentication failed. Please try again.', 'error');
-        return;
-      }
-      setGoogleSession(res.email, res.uid || '');
-      showToast(`✓ Signed in as ${res.email}`, 'success');
-      setStep('phone');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // ── OPTIONAL ADMIN LOGIN (SEPARATE FROM WORKER/POSTER PHONE FLOW) ────────
 
   const handleEnterAdmin = async () => {
     setIsLoading(true);
     try {
-      const isAdmin = await verifyAdminLogin(googleEmail);
-      if (isAdmin) {
-        enterAdminViaCode(phoneNumber || googleEmail);
+      const ok = await verifyAdminLogin(adminUsername, adminPassword);
+      if (ok) {
+        setAdminModalOpen(false);
+        setAdminError(false);
+        enterAdminViaCode(phoneNumber || adminUsername.trim());
         showToast('✓ Admin Access Granted!', 'success');
       } else {
-        showToast('This email account is not authorized as Admin.', 'error');
+        setAdminError(true);
+        showToast('Invalid Admin credentials.', 'error');
       }
     } finally {
       setIsLoading(false);
     }
   };
 
-  // ── STEP 2: PHONE + OTP + PROFILE LINKING ────────────────────────────────
+  // ── STEP 1: DIRECT PHONE NUMBER LOGIN / SIGNUP ───────────────────────────
 
   const resolvePhoneAndProceed = async (cleanPhone: string) => {
     const normalizedClean = normalizeCloudPhone(cleanPhone);
     const localWorker = workers.find(
-      (w) => normalizeCloudPhone(w.phone) === normalizedClean && w.name
+      (w) => !w.deleted && normalizeCloudPhone(w.phone) === normalizedClean && w.name
     );
     const localPoster = posters.find(
-      (p) => normalizeCloudPhone(p.phone) === normalizedClean && p.name
+      (p) => !p.deleted && normalizeCloudPhone(p.phone) === normalizedClean && p.name
     );
 
     if (localWorker) {
-      const linked = await linkEmailToPhoneRecords(
-        normalizedClean,
-        googleEmail,
-        firebaseUid,
-        'worker',
-        localWorker,
-        localPoster
-      );
-      restoreFoundProfile('worker', linked, localPoster);
-      showToast('✓ Profile found & email linked!', 'success');
+      restoreFoundProfile('worker', localWorker, localPoster);
+      showToast('✓ પ્રોફાઇલ મળી ગઈ!', 'success');
       return;
     }
 
     if (localPoster) {
-      const linked = await linkEmailToPhoneRecords(
-        normalizedClean,
-        googleEmail,
-        firebaseUid,
-        'job_poster',
-        localPoster,
-        localWorker
-      );
-      restoreFoundProfile('job_poster', linked, localWorker);
-      showToast('✓ Profile found & email linked!', 'success');
+      restoreFoundProfile('job_poster', localPoster, localWorker);
+      showToast('✓ પ્રોફાઇલ મળી ગઈ!', 'success');
       return;
     }
 
@@ -221,29 +116,12 @@ export const AuthScreen: React.FC = () => {
     if (cloudMatch) {
       const partner =
         cloudMatch.type === 'worker' ? cloudMatch.posterRecord : cloudMatch.workerRecord;
-      const linked = await linkEmailToPhoneRecords(
-        normalizedClean,
-        googleEmail,
-        firebaseUid,
-        cloudMatch.type,
-        cloudMatch.record,
-        partner
-      );
-      restoreFoundProfile(cloudMatch.type, linked, partner);
-      showToast('✓ Profile found & email linked!', 'success');
+      restoreFoundProfile(cloudMatch.type, cloudMatch.record, partner);
+      showToast('✓ પ્રોફાઇલ મળી ગઈ!', 'success');
       return;
     }
 
     login(normalizedClean);
-    updateProfile({
-      firebaseUid,
-      associatedEmails: googleEmail ? [googleEmail.toLowerCase()] : []
-    });
-    updatePosterProfile({
-      firebaseUid,
-      email: googleEmail || '',
-      associatedEmails: googleEmail ? [googleEmail.toLowerCase()] : []
-    });
     setStep('role');
   };
 
@@ -395,8 +273,6 @@ export const AuthScreen: React.FC = () => {
     }
   };
 
-  const isAdminGoogleAccount = ADMIN_EMAILS.includes((googleEmail || '').trim().toLowerCase());
-
   return (
     <div className="min-h-screen bg-background flex flex-col justify-between p-4 max-w-lg mx-auto">
       {/* Brand */}
@@ -415,111 +291,7 @@ export const AuthScreen: React.FC = () => {
       {/* Main Card */}
       <div className="bg-card rounded-4xl p-6 sm:p-8 border border-gray-100 shadow-soft-lg my-auto">
         <AnimatePresence mode="wait">
-          {/* ── STEP 1: Gmail ID & Password Login / Register ── */}
-          {step === 'email' && (
-            <motion.form
-              key="email"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              onSubmit={handleEmailAuth}
-              className="space-y-5"
-            >
-              <div>
-                <h2 className="text-2xl font-extrabold text-primary">
-                  {authMode === 'login'
-                    ? 'Gmail ID અને Password થી લોગિન કરો'
-                    : 'નવું Gmail એકાઉન્ટ બનાવો (Register)'}
-                </h2>
-                <p className="text-sm font-semibold text-secondary mt-1">
-                  {authMode === 'login'
-                    ? 'Sign in with your registered Gmail address and password'
-                    : 'Register using your Gmail address and a password (min 6 characters)'}
-                </p>
-              </div>
-
-              <div className="flex rounded-2xl bg-gray-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setAuthMode('login')}
-                  className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition-all ${
-                    authMode === 'login' ? 'bg-primary text-white shadow-xs' : 'text-gray-600'
-                  }`}
-                >
-                  Login (Sign In)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthMode('register')}
-                  className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition-all ${
-                    authMode === 'register' ? 'bg-primary text-white shadow-xs' : 'text-gray-600'
-                  }`}
-                >
-                  Create Account
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-secondary tracking-wider mb-1.5">
-                    Gmail / Email ID
-                  </label>
-                  <div className="relative flex items-center">
-                    <Mail className="w-4 h-4 text-gray-400 absolute left-3.5" />
-                    <input
-                      type="email"
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      placeholder="yourname@gmail.com"
-                      required
-                      autoComplete="email"
-                      className="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-sm font-bold text-primary focus:border-primary focus:bg-white focus:outline-none transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-secondary tracking-wider mb-1.5">
-                    Password
-                  </label>
-                  <div className="relative flex items-center">
-                    <Lock className="w-4 h-4 text-gray-400 absolute left-3.5" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={passwordInput}
-                      onChange={(e) => setPasswordInput(e.target.value)}
-                      placeholder="••••••••"
-                      required
-                      minLength={6}
-                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                      className="w-full pl-10 pr-11 py-3.5 rounded-2xl bg-gray-50 border-2 border-gray-200 text-sm font-bold text-primary focus:border-primary focus:bg-white focus:outline-none transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 text-gray-400 hover:text-primary p-1"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <Button
-                variant="primary"
-                size="xl"
-                type="submit"
-                isLoading={isLoading}
-                leftIcon={<Mail className="w-5 h-5" />}
-                rightIcon={<ArrowRight className="w-5 h-5" />}
-              >
-                {authMode === 'login' ? 'Login with Gmail & Password' : 'Register & Continue'}
-              </Button>
-            </motion.form>
-          )}
-
-          {/* ── STEP 2: Phone Number (No OTP) ── */}
+          {/* ── STEP 1: Direct Phone Number Login ── */}
           {step === 'phone' && (
             <motion.form
               key="phone"
@@ -529,21 +301,6 @@ export const AuthScreen: React.FC = () => {
               onSubmit={handleContinueWithPhone}
               className="space-y-5"
             >
-              {googleEmail && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
-                  <span className="truncate">✓ {googleEmail}</span>
-                  {isAdminGoogleAccount && (
-                    <button
-                      type="button"
-                      onClick={handleEnterAdmin}
-                      className="px-2.5 py-1 rounded-lg bg-gray-900 text-white text-[11px] font-extrabold shrink-0"
-                    >
-                      Admin
-                    </button>
-                  )}
-                </div>
-              )}
-
               <div>
                 <h2 className="text-2xl font-extrabold text-primary">{t('auth.phone_title')}</h2>
                 <p className="text-sm font-semibold text-secondary mt-1">
@@ -552,7 +309,10 @@ export const AuthScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase text-secondary tracking-wider mb-2">
+                <label
+                  htmlFor="auth-phone-input"
+                  className="block text-xs font-bold uppercase text-secondary tracking-wider mb-2"
+                >
                   {t('onboarding.phone_label')}
                 </label>
                 <div className="relative flex items-center">
@@ -560,6 +320,8 @@ export const AuthScreen: React.FC = () => {
                     +91
                   </span>
                   <input
+                    id="auth-phone-input"
+                    name="phone"
                     type="tel"
                     inputMode="numeric"
                     maxLength={10}
@@ -784,9 +546,98 @@ export const AuthScreen: React.FC = () => {
       <div className="pb-6 text-center space-y-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-secondary">
           <ShieldCheck className="w-4 h-4 text-lemonGreen" />
-          <span>{t('auth.secure_notice', '100% સુરક્ષિત — Gmail ID & Password Protected')}</span>
+          <span>{t('auth.secure_notice', '100% સુરક્ષિત — મોબાઇલ નંબર દ્વારા ચકાસાયેલ (Phone Verified)')}</span>
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              setAdminUsername('');
+              setAdminPassword('');
+              setAdminError(false);
+              setAdminModalOpen(true);
+            }}
+            className="text-[11px] font-bold text-gray-400 hover:text-primary underline"
+          >
+            Admin Portal Login
+          </button>
         </div>
       </div>
+
+      {/* Admin Login Modal */}
+      <Dialog
+        isOpen={adminModalOpen}
+        onClose={() => setAdminModalOpen(false)}
+        title="Admin Login (એડમિન)"
+        confirmText="Login"
+        cancelText="રદ કરો"
+        onConfirm={handleEnterAdmin}
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-gray-600">
+            એડમિન Control Center ખોલવા માટે credentials દાખલ કરો:
+          </p>
+          <div>
+            <label
+              htmlFor="auth-admin-user"
+              className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wide"
+            >
+              Admin ID
+            </label>
+            <input
+              id="auth-admin-user"
+              type="text"
+              value={adminUsername}
+              onChange={(e) => {
+                setAdminUsername(e.target.value);
+                setAdminError(false);
+              }}
+              placeholder="Admin ID"
+              className={`w-full px-4 py-3 bg-gray-50 border-2 rounded-2xl text-sm font-semibold text-primary outline-none ${
+                adminError ? 'border-red-500' : 'border-gray-200 focus:border-primary'
+              }`}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="auth-admin-pass"
+              className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wide"
+            >
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
+              <input
+                id="auth-admin-pass"
+                type={showAdminPassword ? 'text' : 'password'}
+                value={adminPassword}
+                onChange={(e) => {
+                  setAdminPassword(e.target.value);
+                  setAdminError(false);
+                }}
+                placeholder="••••••••"
+                className={`w-full pl-10 pr-12 py-3 bg-gray-50 border-2 rounded-2xl text-sm font-semibold text-primary outline-none ${
+                  adminError ? 'border-red-500' : 'border-gray-200 focus:border-primary'
+                }`}
+                onKeyDown={(e) => e.key === 'Enter' && handleEnterAdmin()}
+              />
+              <button
+                type="button"
+                onClick={() => setShowAdminPassword((p) => !p)}
+                aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-3 text-gray-400"
+              >
+                {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          {adminError && (
+            <p className="text-xs text-red-600 font-semibold text-center">
+              ❌ ખોટા credentials
+            </p>
+          )}
+        </div>
+      </Dialog>
     </div>
   );
 };

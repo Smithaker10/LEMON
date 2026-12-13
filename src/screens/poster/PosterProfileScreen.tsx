@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Building2, Mail, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check, Briefcase, Users, IndianRupee, CheckCircle2, Camera } from 'lucide-react';
+import { Building2, Phone, MapPin, ShieldCheck, LogOut, Edit3, Check, Briefcase, Users, IndianRupee, CheckCircle2, Camera } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
@@ -25,7 +25,6 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(posterProfile.name);
   const [companyName, setCompanyName] = useState(posterProfile.companyName);
-  const [email, setEmail] = useState(posterProfile.email);
   const [city, setCity] = useState(posterProfile.city);
 
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -59,7 +58,7 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
   };
 
   const handleSave = () => {
-    updatePosterProfile({ name, companyName, email, city });
+    updatePosterProfile({ name, companyName, city });
     setIsEditing(false);
     showToast('પ્રોફાઇલ સાચવવામાં આવી!', 'success');
   };
@@ -170,27 +169,12 @@ export const PosterProfileScreen: React.FC<PosterProfileScreenProps> = ({ onOpen
                 className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 border text-sm font-bold"
               />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-secondary uppercase mb-1">ઈમેઇલ</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 border text-sm font-bold"
-              />
-            </div>
             <Button variant="primary" size="lg" onClick={handleSave}>
               સાચવો (Save Changes)
             </Button>
           </div>
         ) : (
           <div className="space-y-2.5 pt-2 text-xs font-semibold text-gray-700">
-            {posterProfile.email && (
-              <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl">
-                <Mail className="w-4 h-4 text-secondary" />
-                <span>{posterProfile.email}</span>
-              </div>
-            )}
             <div className="flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl">
               <Phone className="w-4 h-4 text-secondary" />
               <span>+91 {posterProfile.phone || phone}</span>
